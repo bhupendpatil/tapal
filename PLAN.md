@@ -1,10 +1,10 @@
 # Tapal plan
 
-Last updated: 2026-12-22. Phase 1 is in progress.
+Last updated: 2026-12-22. Phase 1 is in progress. API facts, with a source for each, are in `docs/api/`. Items marked **(test)** are not settled by the platforms' docs and must be tried with a real account before the feature is promised.
 
 ## 1. What it is
 
-A small, fast, self-hosted social post scheduler for one person. One binary, one data folder, one `.env` file.
+A small, fast, self-hosted social post scheduler for one person who does their own marketing. One binary, one data folder, one `.env` file.
 
 - Written in Go. Runs on Windows, macOS and Linux (x86 and ARM). Main target: a Proxmox CT.
 - Licence: AGPL-3.0.
@@ -37,49 +37,100 @@ How long publishing takes after that depends on the platform.
 
 | Platform | Posts to | Media | Catch |
 |---|---|---|---|
-| Facebook | Pages | Text, images, video, Reels, Stories | No personal profiles |
-| Instagram | Business and Creator accounts | Images, carousels, Reels, Stories | Images must be JPEG at a public URL |
-| Threads | Own profile | Text, images, video, carousels, chains | Media at a public URL; 500 characters |
-| LinkedIn personal | Own profile | Text, images, video, PDF | Reconnect every 60 days |
-| LinkedIn Page | Company Page | Same as personal | Needs LinkedIn's approval |
-| X | Own account | Text, images, GIF, video, chains | $0.015 per post, $0.20 with a link |
+| Facebook | Pages | Text, link, 1 or more photos, video, Reels, Stories | No personal profiles |
+| Instagram | Business and Creator accounts | Image, carousel, Reel, Story | Images must be JPEG at a public URL |
+| Threads | Own profile | Text, image, video, carousel (2 to 20), chains | All media at a public URL. Text alone needs no public URL |
+| LinkedIn profile | Own profile | Text, link card, 1 to 20 images, video, PDF, poll | Log in again every 60 days. Posts cannot be looked up afterwards |
+| LinkedIn Page | Company Page | Same as the profile | A separate app, approved by LinkedIn, for registered organisations only |
+| X | Own account | Text, up to 20 photos **(test)**, GIF, video, poll, chains | $0.015 per post, $0.20 with a link, $0.005 per alt text |
 | YouTube | Own channel | Video | Uploads stay private until Google audits the app |
 
-Documented limits that Tapal checks before scheduling include:
+### Limits checked before scheduling
 
-- LinkedIn PDF: 100 MB and 300 pages
-- Facebook Reels: 3 to 90 seconds
-- Threads: images 8 MB; video 1 GB and 5 minutes
-- X: images 5 MB; video 512 MB and 20 minutes without Premium
+The server checks these, not only the browser, because folder import and the API skip the browser.
 
-Each platform's full limits are confirmed against its docs when that platform is built.
+| | Text | Images | Video | Other |
+|---|---|---|---|---|
+| Facebook | 63,206 (not in the API docs) | **(test)** | Reels 3 to 90 s, 30 a day; Stories 60 s | |
+| Instagram | 2,200, 30 hashtags | JPEG, 8 MB, 20 per carousel | see `docs/api/meta.md` | Needs media; the daily limit is read from Meta |
+| Threads | 500; an emoji counts as its UTF-8 bytes; 5 links | JPEG or PNG, 8 MB | MP4 or MOV, 1 GB, 5 min, 1920 px wide, 23 to 60 fps | |
+| LinkedIn | 3,000 UTF-16 units | JPG, PNG, GIF, 36 megapixels | MP4, 500 MB, 3 s to 30 min | PDF 100 MB, 300 pages, title required |
+| X | 280 weighted; link 23, emoji 2; 25,000 with Premium | JPG, PNG, WebP, 5 MB; GIF 15 MB | MP4 or MOV, 512 MB, 20 min | 1 cashtag |
+
+### Alt text
+
+| Platform | Images | Video | Longest |
+|---|---|---|---|
+| Facebook | yes, each photo | no | not documented |
+| Instagram | yes, each carousel image | no | 1,000 |
+| Threads | yes, each carousel item | yes | 1,000 |
+| LinkedIn | yes, each image | **(test)** | 4,086 |
+| X | yes; GIF **(test)** | no | 1,000 |
+
+Tapal allows 1,000 characters everywhere, and reminds the user when an image has none. No platform's API lets it be fixed after posting, so the reminder comes before scheduling.
 
 ## 3. Features
 
-**Writing**
-- One post to many accounts, with optional different text for each
-- Live preview, character count and media checks before scheduling
-- Autosave
-- Paste or drag in images, videos and PDFs
-- Saved hashtag groups and signatures
-- Duplicate a post with one click
-- Chains on X and Threads; first comment where the platform's API allows it
-- Warning when the same text was recently posted or is already scheduled
+### Built around how marketing is really done
 
-**Scheduling**
-- Exact time, the next free slot in a queue, or now, with a few seconds to undo
+One idea becomes several posts: a PDF on LinkedIn in the morning, a carousel on Instagram in the evening, a shorter text on X. Most schedulers force one post, one time and one set of files onto every platform.
+
+- **Idea:** a name that holds the posts made from one idea. Every post still stands alone, with its own time, files, text, first comment and accounts. An idea can be moved to another day as one: its posts keep their times of day.
+- **Separate version:** one tap in the composer takes a platform out of the current post and gives it its own copy in the same idea. This replaces "Write different text", so there is one way to do it, not two.
+- **Usual time** for each account and kind of post, such as LinkedIn 10:30 and Instagram Reels 13:30. New posts and separate versions start there.
+- **Notes** on an idea, such as "check the source again that morning", shown before scheduling and on the day.
+- **One card per idea per day** on the home screen, so a busy day stays short.
+- **Schedule all** posts of an idea at once, after they have been looked through.
+- **Kind of post:** post, Reel or Story, where Facebook and Instagram have them.
+- **First comment** (Facebook, Instagram, LinkedIn) or **first reply** (Threads, X), sent right after the post. It has its own status.
+- **Folder import:** drop in a folder with one subfolder per platform, each holding its files and a caption. A folder of such folders, such as a month, works too. Tapal makes one idea with its posts as **drafts** to look through. It never schedules by itself. Format in section 6.
+- **After it is live:** a list of links to the live posts, and an optional reminder to answer comments.
+- **Posted log:** what went out, where and when, with the idea's name, the kind of post and links, as a CSV file.
+
+### Writing
+
+- Live preview, character count and media checks for each platform
+- Alt text for each image, with a reminder when it is missing
+- Autosave
+- Paste or drag in images, videos and PDFs; change their order
+- Saved hashtag groups and signatures
+- Duplicate a post or a whole idea
+- Chains on X and Threads
+- Warning when the same text was recently posted or is already scheduled. LinkedIn and X refuse exact repeats.
+
+### Options per platform
+
+Shown only when that platform is picked, behind "More options".
+
+| Platform | Options |
+|---|---|
+| Instagram | Reel cover, show Reel in feed, AI label, paid label |
+| Facebook | Reel title and cover |
+| Threads | Topic, who can reply, AI label |
+| LinkedIn | PDF title (required), who can see it, no reshares, video cover |
+| X | Who can reply, AI label, paid label |
+| Later, if someone asks | Collaborators, polls, link cards, LinkedIn video captions, Threads spoilers |
+
+Left out: native drafts and native scheduling (Tapal does this), locations and tagging by ID (need lookups or review), GIF search, quote posts (X sells them only to enterprises), communities, ghost posts, reshares.
+
+### Scheduling
+
+- Exact time, usual time, the next free slot in a queue, or now, with a few seconds to undo
 - Recurring posts
 - Calendar with drag to reschedule, plus a list view
 
-**Reliability**
+### Reliability
+
 - No double posts after a crash
 - Missed-post rule after downtime
 - Alerts for failed posts and expiring logins, sent to a webhook address
+- A warning **when scheduling** a post dated after the account's login ends
 
-**Running it**
-- Setup checker for keys, redirect URLs, media link and logins
+### Running it
+
+- Setup checker for keys, redirect URLs, media link, logins and the age of the API version
 - `tapal backup` and `tapal restore`
-- X cost per post and a monthly cap
+- X cost per post, **including the first reply**, and a monthly cap, kept in Tapal's own ledger because X's usage endpoint does not report spending
 - Mock mode
 - Small REST API for creating and listing posts
 
@@ -109,27 +160,87 @@ Each post has one **target** per account, so Facebook can succeed while X fails.
 | Status | Meaning |
 |---|---|
 | `scheduled` | Waiting for its time |
-| `publishing` | Saved before the first request is sent |
+| `publishing` | Saved before the final request is sent |
 | `published` | Done, with a link to the live post |
 | `failed` | Definitely not posted; safe to retry |
-| `unknown` | May have been posted; the user checks |
+| `unknown` | May have been posted; Tapal checks if it can, otherwise the user does |
 | `missed` | More than 1 hour late; the user decides |
 
-- If Tapal restarts and finds a target in `publishing`, it becomes `unknown`. It is never resent blindly.
-- Automatic retries happen only when the platform clearly did not accept the post, such as a rate limit. Three tries at most.
-- Chains record each published part, so a retry continues from the next part.
-- Uploading and processing media happens before the final publish step and is safe to repeat.
-- X posts that would exceed the monthly cap are stopped and reported.
+### Three steps
+
+1. **Prepare**, from 1 hour before the time (10 minutes is too short for a large video): upload files, set alt text, create containers, wait for processing. Nothing is public yet, so this is safe to repeat. What the platform returns (container and media IDs, and when they expire) is saved on the target after every call. Prepare has its own state and error, so a slow upload is never called "missed". Every post has a revision number that goes up with each edit. A result from an older revision is thrown away, so old content can never go out. Chain parts after the first are prepared only once the part before them is live.
+2. **Publish**, at the time: one request makes it public. `publishing` is saved first.
+3. **First comment**, once the post is `published` and its ID is saved. Its own status: waiting, sending, done, failed or unknown. A comment problem never changes the post's status and never resends the post.
+
+Only LinkedIn, X and Facebook's simple posts publish and create in one request. For Instagram and Threads the two are separate, which is what makes checking possible.
+
+### When no clear answer comes back
+
+Timeouts, dropped connections and every 5xx from the **publish** request become `unknown`, even where the platform's docs say to retry: they do not promise that nothing was posted.
+
+| Platform | Can Tapal find out? |
+|---|---|
+| Threads, Instagram | Yes. Ask for the saved container's status. `PUBLISHED`: done. Expired or error: not posted. `FINISHED`: wait a minute, ask again, then publish **the same** container, never a new one |
+| Facebook Reels and Stories | Yes, by the saved video or photo ID |
+| Facebook text, link and photo posts | Look through the Page's recent posts. **(test)** Creating them hidden and then making them public would give the same safety as Instagram |
+| X | Look through own recent posts, at most $0.005. Finding it proves it; not finding it proves nothing |
+| LinkedIn Page | Look through the Page's recent posts |
+| LinkedIn profile | **No.** LinkedIn does not let apps read them. The user checks |
+
+- If Tapal restarts and finds a target in `publishing`, it becomes `unknown` and the same check runs. It is never resent blindly.
+- Each account is checked on its own. One answer never settles another platform.
+- A refusal as a "duplicate" does not prove that this post went out: it may match last week's. LinkedIn names the post it matches, so Tapal looks at that; for X it looks it up or stays `unknown`.
+- A LinkedIn profile post is shown as "accepted by LinkedIn" with a link, because LinkedIn can still fail it later and does not let Tapal see that.
+- Instagram can publish a post without its caption or tags (`config_issue`). That is `published`, with a warning.
+- X gets an `Idempotency-Key` with each part, but Tapal never relies on it, since X may ignore it.
+
+### Rules
+
+- Automatic retries happen only when the platform clearly did not accept the post, such as a rate limit. Three tries, spaced as the platform asks. A daily limit waits for its reset instead of using up tries.
+- A login that has ended is `failed` with "Reconnect", without retries.
+- Chains record each published part, and those parts are locked. A chain that stops halfway is "partly posted", not `failed`, and a retry continues from the next part.
+- What really went out (text, files, comment, time) is kept on the target, so later edits never rewrite history.
+- A post or a retry more than 1 hour late is `missed`, except when it was waiting for a daily limit.
+- Error text is cleaned of addresses before it is saved, shown or sent, because some platforms put logins in them.
+- Data made in mock mode is never used for real posting.
+- Logins are refreshed well before a post is due, one refresh at a time per account. X and its single-use refresh tokens make this necessary.
+- X posts that would exceed the monthly cap are stopped and reported. Costs are kept in a list that edits and deletes cannot shorten.
 - **Post now** waits a few seconds on the server before publishing, so undo works even if the browser is closed.
-- Times are stored in UTC. Queues and recurring posts use the time zone in Settings, so daylight saving changes do not move them.
+- Times are stored in UTC. Usual times, queues and recurring posts use the time zone in Settings, so daylight saving changes do not move them.
 
 ## 6. Media
 
 - Files are stored on disk and streamed, never loaded whole into memory.
-- Images are converted to JPEG and resized when a platform needs it.
+- Go's own library cannot read WebP or resize images, so `golang.org/x/image` is the one extra dependency. Picture size is checked before a picture is opened, so a small file cannot fill the memory. PDF pages and most video details are not checked.
+- Images are sent unchanged when they already fit. They are converted to JPEG or resized only when a platform needs it, such as PNG for Instagram.
 - Video is checked but not converted. Unsupported files are refused with the reason.
 - **Sent directly:** Facebook, LinkedIn, X.
-- **Through a public link:** Instagram images and Threads media. Instagram video can be uploaded directly with Meta's business login; otherwise it uses the link too.
+- **Through a public link:** Instagram images and all Threads media, from the first container request until processing has finished. Instagram video can be uploaded directly with Meta's business login; otherwise it uses the link too.
+
+### Folder import
+
+```
+2027-01-15-spring-menu/        date and name of the idea
+  linkedin/       caption.md  menu.pdf
+  linkedin-page/  caption.md  menu.pdf
+  instagram/      caption.md  slide-01.png  slide-02.png
+  x/              caption.md  cover.png
+```
+
+The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test.
+
+- **Folders:** `facebook`, `instagram`, `threads`, `linkedin`, `linkedin-page`, `x`. Others are listed as ignored.
+- **Caption:** the first block of quoted lines (`>`), including empty lines inside it. Without quotes, everything before the first heading.
+- **Company page:** a heading that starts with "Company page" starts a separate LinkedIn Page post with the same files. With no caption before that heading, there is no profile post. The two are never joined.
+- **First comment or reply:** any bold label containing "comment" or "reply".
+- **Alt text:** a list with one entry per file, or a paragraph. The first full version is used, not a short one. A Threads video without its own uses Instagram's.
+- **Files:** in name order, with `cover` first. Beside a video, `cover` is the video's cover instead.
+- **Stories:** made only when the folder holds nothing but `story` files. A `story` file beside others is listed as left out.
+- **Reels:** a lone upright video on Facebook or Instagram. Elsewhere it is a normal video.
+- **Time:** a `When:` line in the caption, else the platform's row in a `Time | Platform` table in `post.md`, else the usual time on the folder's date.
+- **PDF title and Threads topic:** `Title:` and `Topic tag:`.
+- **Notes:** a "Before posting" section in `post.md`.
+- Each imported post has one account. Everything Tapal did not use or was unsure about is listed after the import.
 
 ## 7. Data
 
@@ -137,14 +248,23 @@ SQLite in the data folder, with media beside it.
 
 | Table | Holds |
 |---|---|
-| `accounts` | platform, name, platform ID, encrypted tokens, expiry |
-| `posts` | text and chain parts, scheduled time, repeat rule, draft flag |
-| `targets` | post, account, own text, status, error, published part IDs, link, X cost |
-| `media` | post, random file name, type, size, alt text, order |
+| `accounts` | platform, name, platform ID, encrypted tokens, expiry, scopes, usual time |
+| `ideas` | name, notes |
+| `posts` | idea, text and chain parts, first comment, options, scheduled time, draft flag, revision |
+| `post_media` | post, chain part, file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
+| `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, published chain parts, comment status, copy of what was sent |
+| `costs` | X charges by date; only ever added to |
+| `media` | random file name, original name, type, size, width, height, length |
 | `slots` | account, weekday, time |
 | `snippets` | saved hashtag groups and signatures |
-| `settings` | time zone, X cap, alert address |
+| `settings` | mock or live, time zone, X cap, alert address |
 | `sessions` | hashed login session, expiry |
+
+Accounts have real IDs, so two accounts on one platform are possible later. Targets are changed in place, never deleted and made again. The `posts` table is never rebuilt, because that would delete its targets.
+
+A restore holds posts still to come as drafts, because one that was moved after the backup may already have gone out. `keep-schedule` turns that off.
+
+The database has a version number. A new Tapal upgrades older data on start; an old Tapal refuses newer data.
 
 `tapal backup` works while Tapal is running and creates one zip of the database and media. It leaves out `.env`, which must be saved separately: without `TAPAL_SECRET_KEY` the tokens cannot be read and accounts must be reconnected.
 
@@ -152,7 +272,7 @@ SQLite in the data folder, with media beside it.
 
 ```
 TAPAL_PASSWORD=
-TAPAL_SECRET_KEY=            # encrypts tokens
+TAPAL_SECRET_KEY=            # encrypts tokens; 32 random bytes, made by Tapal on request
 TAPAL_API_TOKEN=             # empty = API off
 TAPAL_ADDR=127.0.0.1:8080    # dashboard
 TAPAL_MEDIA_ADDR=127.0.0.1:8081
@@ -161,11 +281,9 @@ TAPAL_MEDIA_URL=             # public HTTPS address of the media port
 TAPAL_DATA_DIR=./data
 TAPAL_MOCK=true              # pretend to publish
 
-META_SYSTEM_USER_TOKEN=      # optional, if the phase 0 test works
-FACEBOOK_APP_ID=
+META_SYSTEM_USER_TOKEN=      # Facebook and Instagram, tried first; needs no login address
+FACEBOOK_APP_ID=             # fallback: Facebook Login for Business
 FACEBOOK_APP_SECRET=
-INSTAGRAM_APP_ID=
-INSTAGRAM_APP_SECRET=
 THREADS_APP_ID=
 THREADS_APP_SECRET=
 LINKEDIN_CLIENT_ID=          # personal profile
@@ -181,9 +299,20 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 ## 9. Network and security
 
 - Everything runs locally. **No domain is needed.**
-- **Two ports.** Tailscale Funnel makes only the media port public, for Instagram and Threads. The dashboard uses a separate port.
-- Media files have random names and are served only while a post using them is publishing.
-- Platform logins need an HTTPS address for the dashboard, reachable only from the user's own browser. Tailscale Serve provides it privately.
+- **Two ports.** Tailscale Serve gives the dashboard on 443, private. Tailscale Funnel makes only the media port public, on 8443, for Instagram and Threads. Funnel opens a whole port, so the setup checker fails if the public address ever answers `/login`.
+- Media files have random names and are public only while a post using them is being prepared or published.
+- Addresses for platform logins, which only the user's own browser visits:
+
+  | Platform | On the same computer | On a CT |
+  |---|---|---|
+  | LinkedIn | `http://localhost:8080` (not `127.0.0.1`) | HTTPS through Tailscale Serve |
+  | X | `http://127.0.0.1:8080` (not `localhost`) | HTTPS through Tailscale Serve |
+  | Threads | HTTPS only | HTTPS through Tailscale Serve **(test)** |
+  | Facebook, Instagram | None with a system user token; otherwise HTTPS | HTTPS through Tailscale Serve **(test)** |
+
+  If none works, the user pastes the final address into Tapal, which reads it but never opens it. This is no use for X, whose codes last 30 seconds.
+- Each login starts on the same address it returns to, because the browser keeps `localhost` and `127.0.0.1` apart.
+- The login's `state` is kept on the server, works once, lasts 10 minutes and belongs to one session and one platform. Tapal shows the account's name before saving it, so nobody can slip in their own account.
 - Tapal refuses to start without a password and key. Login attempts are rate limited.
 - Forms are protected against cross-site requests, and platform logins check `state`.
 - Tokens are encrypted with AES-GCM and never logged. Anyone with root on the CT can still read them.
@@ -193,6 +322,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and JS, embedded in the binary. Another dependency needs a strong reason.
 
 ```
+docs/api/       what each platform's API allows, with sources
 main.go         start-up, config, commands
 backup.go       backup, restore, cleaning up unused media
 store.go        SQLite
@@ -211,32 +341,47 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0. Access (user) | Create the developer apps; publish one test post on each platform by hand | Each post is visible to people with no role on the app |
-| 1. Core and UI | Home and composer first, then login, scheduler, autosave, media upload, previews, undo, duplicate, mock mode, backup and restore, `systemd` unit | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
-| 2. Facebook and LinkedIn | All their media types, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both |
-| 3. Instagram and Threads | Funnel guide, carousels, Reels, Stories, chains, token refresh | Every media type is posted for real |
-| 4. X | Media, chains, cost and monthly cap | Real posts appear, and the cost shown matches the bill |
-| 5. Workflow | Queue, recurring posts, first comment, saved hashtags and signatures, duplicate warning, phone install, API | Each works in mock mode and on one real platform |
+| 0. Access (user) | Create the developer apps; run the tests in the checklist below | Each post is visible to people with no role on the app |
+| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment. **Left:** automatic memory and start-up tests, a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
+| 1b. Marketing core | `post_media` and targets changed in place, then ideas, separate versions, a small Settings page (time zone, usual times), kinds of post, covers and options, file order, folder import, schedule all, first reply on every platform, the three publishing steps with checking, limits checked on the server. All in mock mode | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
+| 2. Facebook and LinkedIn | Token encryption, account connection, all their media types, alt text, first comment, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both; an ended login shows "Reconnect"; an alert arrives; a restore works |
+| 3. Instagram and Threads | Public media port and Funnel guide, carousels, Reels, Stories, topics, first comment and reply, chains, token refresh | Every media type is posted for real |
+| 4. X | Media, alt text, cost ledger and monthly cap; reply and chains only if the test passes | Real posts appear, and the cost shown matches the bill |
+| 5. Workflow | Posted log, reminders, saved hashtags and signatures, duplicate warning, phone install. Then queue, recurring posts and API, if they are missed | Each works in mock mode and on one real platform |
 | 6. First release | Builds for every OS, setup guides, README | Someone else installs it using only the guide |
-| 7. More | YouTube, then others | Per platform |
+| 7. More | YouTube, polls, link cards, then others | Per platform |
 
 Phase 1 does not wait for phase 0. Phase 2 does.
 
 ### Phase 0 checklist
 
-- **Meta:** app owned by the company's business portfolio, Page and Instagram account connected, user is an admin, app is Live. Set up Threads as well.
-- **Meta test:** try a system user token for Facebook and Instagram. If it works, the Facebook login and redirect setup can be skipped.
-- **LinkedIn:** one app for the personal profile, verified by the company Page. Apply now for Page posting, probably with a second app.
-- **X:** read and write permission, billing, and a spending limit if X offers one.
+- **Meta:** app owned by the company's business portfolio, Page and Instagram account connected, user is an admin. Make a system user token. Going Live needs an icon, a privacy policy address and a data deletion address. For Threads, also invite the account as a Threads Tester and accept.
+- **LinkedIn:** one app with "Share on LinkedIn" and "Sign in with LinkedIn using OpenID Connect" for the profile. A second, new app with no other product to apply for the Community Management API: registered organisation, business email, privacy policy.
+- **X:** Web App type, credits bought, spending limit set in the Console.
+
+Tests that decide what gets built, most important first:
+
+1. **Meta:** post while the app is in Development mode, then Live. Can someone logged out see each post?
+2. **X:** post a two-part chain. Since February 2026 cheap access allows replies only when the original author mentioned you, and X does not say whether your own posts are an exception. If it fails, X gets no chains and no first reply.
+3. **LinkedIn profile:** add a first comment with only `w_member_social`. LinkedIn's own pages disagree on whether this is allowed.
+4. **LinkedIn profile:** text with every reserved character, one image, several images, a video and a PDF through `/rest/posts`.
+5. **Meta:** a system user token for a Page post, an Instagram post and a direct Instagram video upload. If it works, no login or redirect setup is needed. Also: a Facebook post created hidden and then made public.
+6. **Meta:** can the app go Live without a verified business? Meta's pages disagree.
+7. **Threads and Instagram:** a 1 GB video through Funnel.
+8. **Threads:** a login through a `*.ts.net` address, and how Hindi letters count towards 500.
 
 ## 12. Risks
 
 | Risk | Plan |
 |---|---|
-| Meta hides posts while the app is in Development mode; sources conflict on whether going Live needs review | Test in phase 0; submit for review if needed |
-| Postiz users report that new Meta apps force a "Unified login" that breaks Instagram connections | Support the new login, or use the system user token |
+| Meta hides posts while the app is in Development mode | Meta's docs say people with a role on the app need no review; go Live and test in phase 0 |
+| X does not allow replying to your own post through cheap access | Test in phase 0; without it, no chains or first reply on X |
+| LinkedIn does not allow a first comment on profiles without a restricted permission | Test in phase 0; otherwise Tapal shows the comment to paste, with a link to the post |
+| LinkedIn cuts a post off silently at an unescaped bracket | Escape all 15 reserved characters; test with a real post |
+| New Meta apps cannot use the separate Instagram login | Use a system user token, with Facebook Login for Business as the fallback |
+| Meta ends logins of apps that are idle for 90 days | Check every login once a week |
 | LinkedIn rejects Page access | Personal profiles still work |
-| LinkedIn retires old API versions (202601 ends on 2027-01-15) | Keep the version in one constant; start on the newest |
+| LinkedIn retires API versions after a year: 202611 ends on 2027-11-16, and then posting stops | Version in one constant; the setup checker warns 60 days before |
 | X changes its prices | Keep prices in one place and label them as estimates |
 | X logins last 2 hours | Refresh automatically; save the new refresh token before using the new login |
 | The machine is off when a post is due | Missed-post rule; recommend an always-on CT |
