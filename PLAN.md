@@ -82,7 +82,7 @@ One idea becomes several posts: a PDF on LinkedIn in the morning, a carousel on 
 - **One card per idea per day** on the home screen, so a busy day stays short.
 - **Schedule all** posts of an idea at once, after they have been looked through.
 - **Kind of post:** post, Reel or Story, where Facebook and Instagram have them.
-- **First comment** (Facebook, Instagram, LinkedIn) or **first reply** (Threads, X), sent right after the post. It has its own status.
+- **First comment** (Facebook, Instagram, LinkedIn) or **first reply** (Threads, X), sent right after the post. It has its own status. Stories have none.
 - **Folder import:** drop in a folder with one subfolder per platform, each holding its files and a caption. A folder of such folders, such as a month, works too. Tapal makes one idea with its posts as **drafts** to look through. It never schedules by itself. Format in section 6.
 - **After it is live:** a list of links to the live posts, and an optional reminder to answer comments.
 - **Posted log:** what went out, where and when, with the idea's name, the kind of post and links, as a CSV file.
@@ -245,12 +245,12 @@ The first version of these rules was tried on a real month of 131 platform folde
 
 ## 7. Data
 
-SQLite in the data folder, with media beside it.
+SQLite in the data folder, with media beside it. This is the target; `store.go` holds what exists today, and phase 1b step 1 closes most of the gap.
 
 | Table | Holds |
 |---|---|
 | `accounts` | platform, name, platform ID, encrypted tokens, expiry, scopes, usual time |
-| `ideas` | name, notes |
+| `ideas` | name, notes, the folder it was imported from |
 | `posts` | idea, text and chain parts, first comment, options, scheduled time, draft flag, revision |
 | `post_media` | post, chain part, file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
 | `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, published chain parts, comment status, copy of what was sent |
@@ -289,7 +289,7 @@ THREADS_APP_ID=
 THREADS_APP_SECRET=
 LINKEDIN_CLIENT_ID=          # personal profile
 LINKEDIN_CLIENT_SECRET=
-LINKEDIN_PAGE_CLIENT_ID=     # company Page, probably a separate app
+LINKEDIN_PAGE_CLIENT_ID=     # company Page, must be a separate app
 LINKEDIN_PAGE_CLIENT_SECRET=
 X_CLIENT_ID=
 X_CLIENT_SECRET=
@@ -344,8 +344,8 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | Phase | Work | Done when |
 |---|---|---|
 | 0. Access (user) | Create the developer apps; run the tests in the checklist below | Each post is visible to people with no role on the app |
-| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment. **Left:** automatic memory and start-up tests, a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
-| 1b. Marketing core | *Built so far: ideas, folder import, schedule all, kinds, covers, PDF title, Threads topic, first reply everywhere.* `post_media` and targets changed in place, then ideas, separate versions, a small Settings page (time zone, usual times), kinds of post, covers and options, file order, folder import, schedule all, first reply on every platform, the three publishing steps with checking, limits checked on the server. All in mock mode | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
+| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment. **Left:** automatic memory and start-up tests, a browser-tab icon, a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
+| 1b. Marketing core | Ideas, folder import and safer publishing, all in mock mode. **About half done**, see the list below | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
 | 2. Facebook and LinkedIn | Token encryption, account connection, all their media types, alt text, first comment, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both; an ended login shows "Reconnect"; an alert arrives; a restore works |
 | 3. Instagram and Threads | Public media port and Funnel guide, carousels, Reels, Stories, topics, first comment and reply, chains, token refresh | Every media type is posted for real |
 | 4. X | Media, alt text, cost ledger and monthly cap; reply and chains only if the test passes | Real posts appear, and the cost shown matches the bill |
@@ -353,7 +353,22 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, setup guides, README | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-Phase 1 does not wait for phase 0. Phase 2 does.
+Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot reach any platform: only mock mode exists.
+
+### Phase 1b, in order
+
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply.
+
+Left, one at a time:
+
+1. **Storage groundwork:** `post_media`, targets changed in place, a revision number on each post.
+2. **Three publishing steps:** prepare, publish, first comment, with checking.
+3. **Limits checked on the server** as well as in the page.
+4. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
+5. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
+6. **File order.**
+
+Ideas and import were built before step 1, so files are still stored as a list on the post. Step 1 moves them without losing anything.
 
 ### Phase 0 checklist
 
