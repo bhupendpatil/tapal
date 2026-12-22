@@ -23,11 +23,11 @@ func Backup(dir, out string) (err error) {
 	if _, err := os.Stat(db); err != nil {
 		return fmt.Errorf("there is nothing to back up: %w", err)
 	}
-	store, err := OpenStore(db)
+	live, err := openDB(db) // not OpenStore: a backup must not upgrade the data it is copying
 	if err != nil {
 		return err
 	}
-	defer store.Close()
+	defer live.Close()
 
 	tmp, err := os.MkdirTemp(dir, "backup-")
 	if err != nil {
@@ -35,7 +35,7 @@ func Backup(dir, out string) (err error) {
 	}
 	defer os.RemoveAll(tmp)
 	snap := filepath.Join(tmp, "tapal.db")
-	if _, err := store.db.Exec(`VACUUM INTO ?`, snap); err != nil {
+	if _, err := live.Exec(`VACUUM INTO ?`, snap); err != nil {
 		return err
 	}
 
@@ -84,7 +84,10 @@ func addFile(z *zip.Writer, name, from string, method uint16) error {
 
 // Restore fills an empty data folder from a backup. The database is put in place last,
 // so an interrupted restore can simply be run again.
-func Restore(dir, from string, now time.Time) error {
+//
+// Posts still to come are held as drafts: one that was moved earlier after the backup was made
+// has already gone out. keepSchedule is for when nothing has been posted since the backup.
+func Restore(dir, from string, now time.Time, keepSchedule bool) error {
 	db := filepath.Join(dir, "tapal.db")
 	if _, err := os.Stat(db); !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("%s already has posts in it: stop Tapal and move that folder away first", dir)
@@ -124,6 +127,9 @@ func Restore(dir, from string, now time.Time) error {
 	// Posts due since the backup was made may already have gone out, so none are sent without asking.
 	_, err = store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status IN (?, ?) AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at <= ?)`,
 		unknown, "This was due before the backup was restored, so it may already have gone out.", scheduled, publishing, now.UnixMilli())
+	if err == nil && !keepSchedule {
+		_, err = store.db.Exec(`UPDATE posts SET draft = 1 WHERE id IN (SELECT post_id FROM targets WHERE status = ?)`, scheduled)
+	}
 	if err == nil {
 		_, err = store.db.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE comment_status IN (?, ?)`,
 			unknown, "This was waiting when the backup was made, so it may already be there.", scheduled, publishing)
@@ -168,7 +174,8 @@ func CleanMedia(s *Store, mediaDir string, now time.Time) error {
 		if err != nil || now.Sub(info.ModTime()) < unusedFor {
 			continue
 		}
-		if _, err := s.db.Exec(`DELETE FROM media WHERE file = ? AND id NOT IN (SELECT j.value FROM posts, json_each(posts.media) j)`, f.Name()); err != nil {
+		if _, err := s.db.Exec(`DELETE FROM media WHERE file = ? AND id NOT IN (SELECT j.value FROM posts, json_each(posts.media) j
+			UNION SELECT j.value FROM targets, json_each(targets.sent, '$.media') j WHERE targets.sent <> '')`, f.Name()); err != nil {
 			return err
 		}
 		var n int

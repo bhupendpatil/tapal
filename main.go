@@ -38,14 +38,17 @@ func run() error {
 		}
 		log.Printf("saved %s. Keep a copy of your .env as well: it is not inside.", args[1])
 		return nil
-	case len(args) == 2 && args[0] == "restore":
-		if err := Restore(dir, args[1], time.Now()); err != nil {
+	case len(args) == 2 && args[0] == "restore", len(args) == 3 && args[0] == "restore" && args[2] == "keep-schedule":
+		if err := Restore(dir, args[1], time.Now(), len(args) == 3); err != nil {
 			return err
+		}
+		if len(args) == 2 {
+			log.Printf("Posts still to come are now drafts, so none goes out twice. If nothing was posted since this backup, restore it with: tapal restore %s keep-schedule", args[1])
 		}
 		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", dir)
 		return nil
 	}
-	return errors.New("usage: tapal | tapal backup <new file.zip> | tapal restore <file.zip>")
+	return errors.New("usage: tapal | tapal backup <new file.zip> | tapal restore <file.zip> [keep-schedule]")
 }
 
 func serve(dir string) error {
@@ -70,6 +73,9 @@ func serve(dir string) error {
 		return err
 	}
 	defer store.Close()
+	if err := store.UseMode("mock"); err != nil {
+		return err
+	}
 	if err := addMockAccounts(store); err != nil {
 		return err
 	}

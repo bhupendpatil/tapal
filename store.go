@@ -29,6 +29,7 @@ var (
 	errBusy      = errors.New("this post is being sent right now, so it cannot be changed")
 	errCheck     = errors.New("check whether this post went out before changing it")
 	errNoTarget  = errors.New("pick at least one place to post that has not had this post yet")
+	errPosted    = errors.New("this post has already gone out, so it cannot be stopped")
 	errNoComment = errors.New("Tapal cannot send this comment: add it on the platform yourself")
 	errNotFound  = errors.New("this post no longer exists")
 )
@@ -64,6 +65,17 @@ var migrations = []string{
 	ALTER TABLE targets ADD COLUMN remote_id TEXT NOT NULL DEFAULT '';
 	ALTER TABLE targets ADD COLUMN comment_status TEXT NOT NULL DEFAULT '';
 	ALTER TABLE targets ADD COLUMN comment_error TEXT NOT NULL DEFAULT ''`,
+	`ALTER TABLE targets ADD COLUMN sent TEXT NOT NULL DEFAULT '';
+	CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`,
+}
+
+// Sent is exactly what went out. The post itself can still be edited for its other accounts.
+type Sent struct {
+	At      time.Time        `json:"at"`
+	Text    string           `json:"text"`
+	Media   []int64          `json:"media"`
+	Alt     map[int64]string `json:"alt"`
+	Comment string           `json:"comment"`
 }
 
 type Target struct {
@@ -73,6 +85,7 @@ type Target struct {
 	// The first comment has its own result, so a comment that fails never makes a live post look unsent.
 	Comment      string `json:"comment,omitempty"`
 	CommentError string `json:"commentError,omitempty"`
+	Sent         *Sent  `json:"sent,omitempty"`
 }
 
 type Post struct {
@@ -90,7 +103,21 @@ type Post struct {
 
 type Store struct{ db *sql.DB }
 
+// OpenStore opens the database and brings it up to date.
 func OpenStore(path string) (*Store, error) {
+	db, err := openDB(path)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db}
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func openDB(path string) (*sql.DB, error) {
 	p := filepath.ToSlash(path)
 	if filepath.VolumeName(path) != "" {
 		p = "/" + p
@@ -102,20 +129,29 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // one writer, so changes never interleave
-	if _, err := db.Exec(schema); err != nil {
-		db.Close()
-		return nil, err
+	return db, nil
+}
+
+// UseMode ties the data to mock or real publishing, so pretend posts are never sent for real.
+func (s *Store) UseMode(mode string) error {
+	if _, err := s.db.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES ('mode', ?)`, mode); err != nil {
+		return err
 	}
-	s := &Store{db}
-	if err := s.migrate(); err != nil {
-		db.Close()
-		return nil, err
+	var have string
+	if err := s.db.QueryRow(`SELECT value FROM settings WHERE key = 'mode'`).Scan(&have); err != nil {
+		return err
 	}
-	return s, nil
+	if have != mode {
+		return fmt.Errorf("this data folder was used in %s mode and cannot be used in %s mode: set TAPAL_DATA_DIR to a new folder", have, mode)
+	}
+	return nil
 }
 
 func (s *Store) migrate() error {
 	return s.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(schema); err != nil {
+			return err
+		}
 		var have int
 		if err := tx.QueryRow(`PRAGMA user_version`).Scan(&have); err != nil {
 			return err
@@ -181,6 +217,9 @@ func (s *Store) SavePost(p *Post, asDraft bool) error {
 			}
 			for acc, st := range statuses {
 				done[acc] = st == published
+				if done[acc] && asDraft {
+					return errPosted
+				}
 			}
 			if _, err := tx.Exec(`UPDATE posts SET text = ?, media = ?, alt = ?, comment = ?, run_at = ?, draft = ? WHERE id = ?`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), p.Date.UnixMilli(), asDraft, id); err != nil {
 				return err
@@ -255,28 +294,27 @@ func (s *Store) DeletePost(id int64) error {
 	})
 }
 
-// Resolve records what the user found when they checked an unknown post.
-// If it is not there, it becomes a draft, so nothing is sent until they schedule it again.
-func (s *Store) Resolve(id int64, wasPosted bool) error {
+// Resolve records what the user found when they checked one account of an unknown post.
+// If it is not there, it counts as failed, so nothing is sent until they schedule it again.
+func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 	return s.tx(func(tx *sql.Tx) error {
-		to := scheduled
+		to, why := failed, "You checked, and it was not there."
 		if wasPosted {
-			to = published
+			to, why = published, ""
 		}
-		r, err := tx.Exec(`UPDATE targets SET status = ?, error = '', tries = 0, next_try = 0 WHERE post_id = ? AND status = ?`, to, id, unknown)
+		r, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0 WHERE post_id = ? AND account_id = ? AND status = ?`, to, why, id, account, unknown)
 		if err != nil {
 			return err
 		}
 		if n, err := r.RowsAffected(); err != nil || n == 0 {
 			return errors.Join(err, errNotFound)
 		}
-		if wasPosted {
-			_, err = tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE post_id = ? AND status = ? AND remote_id = '' AND comment_status = ''
-				AND account_id IN (SELECT id FROM accounts WHERE platform IN (`+commentPlatforms+`)) AND (SELECT comment FROM posts WHERE id = post_id) <> ''`,
-				failed, "Tapal got no link to this post, so it cannot add the comment.", id, published)
-			return err
+		if !wasPosted {
+			return nil
 		}
-		_, err = tx.Exec(`UPDATE posts SET draft = 1 WHERE id = ?`, id)
+		_, err = tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE post_id = ? AND account_id = ? AND remote_id = '' AND comment_status = ''
+			AND account_id IN (SELECT id FROM accounts WHERE platform IN (`+commentPlatforms+`)) AND (SELECT comment FROM posts WHERE id = post_id) <> ''`,
+			failed, "Tapal got no link to this post, so it cannot add the comment.", id, account)
 		return err
 	})
 }
@@ -300,26 +338,23 @@ func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
 }
 
 func (s *Store) Posts() ([]*Post, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.alt, p.comment, p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error
+	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.alt, p.comment, p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []*Post{}
+	out, drafts := []*Post{}, map[int64]bool{}
 	for rows.Next() {
 		var id, runAt int64
 		var text, media, alt, comment string
 		var isDraft bool
-		var acc, own, st, msg, link, cst, cmsg sql.NullString
-		if err := rows.Scan(&id, &text, &media, &alt, &comment, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg); err != nil {
+		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
+		if err := rows.Scan(&id, &text, &media, &alt, &comment, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
 			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
-			if isDraft {
-				p.Status = draft
-			}
 			if err := json.Unmarshal([]byte(media), &p.Media); err != nil {
 				return nil, err
 			}
@@ -327,18 +362,29 @@ func (s *Store) Posts() ([]*Post, error) {
 				return nil, err
 			}
 			out = append(out, p)
+			drafts[id] = isDraft
 		}
 		if !acc.Valid {
 			continue
 		}
 		p := out[len(out)-1]
 		p.Acc = append(p.Acc, acc.String)
-		p.Targets[acc.String] = Target{st.String, msg.String, link.String, cst.String, cmsg.String}
+		t := Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String}
+		if sent.String != "" {
+			if err := json.Unmarshal([]byte(sent.String), &t.Sent); err != nil {
+				return nil, err
+			}
+		}
+		p.Targets[acc.String] = t
 		if own.Valid {
 			p.Per[acc.String] = own.String
 		}
-		if p.Status != draft {
-			p.Status = worse(p.Status, st.String)
+		p.Status = worse(p.Status, st.String)
+	}
+	for _, p := range out {
+		// Anything that already went wrong or went out must stay visible.
+		if drafts[p.ID] && (p.Status == "" || p.Status == scheduled) {
+			p.Status = draft
 		}
 	}
 	return out, rows.Err()

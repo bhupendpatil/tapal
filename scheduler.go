@@ -99,9 +99,9 @@ func (s *Scheduler) Run(ctx context.Context) {
 // Tick starts every post that is due. Sending happens in the background.
 func (s *Scheduler) Tick() error {
 	now := s.now()
-	if _, err := s.store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ? AND tries = 0
+	if _, err := s.store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ? AND next_try < ?
 		AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at < ?)`,
-		missed, "Tapal was not running at this time, so this was not sent.", scheduled, now.Add(-missedAfter).UnixMilli()); err != nil {
+		missed, "Tapal was not running at this time, so this was not sent.", scheduled, now.Add(-missedAfter).UnixMilli(), now.Add(-missedAfter).UnixMilli()); err != nil {
 		return err
 	}
 	ids, err := s.claimPosts(now)
@@ -166,9 +166,13 @@ func (s *Scheduler) send(id int64) {
 	case job.Comment != "":
 		comment = scheduled
 	}
+	sent, err := json.Marshal(Sent{s.now().UTC(), job.Text, append([]int64{}, job.Media...), job.Alt, job.Comment})
+	if err != nil {
+		log.Printf("keeping a copy of what was sent: %v", err)
+	}
 	// Saved together, so a crash can never leave a live post without its comment waiting.
-	s.save(id, `UPDATE targets SET status = ?, error = '', url = ?, remote_id = ?, comment_status = ?, comment_error = ?, tries = 0, next_try = 0 WHERE id = ? AND status = ?`,
-		published, got.URL, got.ID, comment, why, id, publishing)
+	s.save(id, `UPDATE targets SET status = ?, error = '', url = ?, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = 0 WHERE id = ? AND status = ?`,
+		published, got.URL, got.ID, comment, why, string(sent), id, publishing)
 }
 
 func (s *Scheduler) comment(id int64) {
@@ -176,10 +180,8 @@ func (s *Scheduler) comment(id int64) {
 	status, msg, next := published, "", int64(0)
 	if err != nil {
 		status, msg = failed, "Tapal could not read this comment: "+err.Error()
-	} else if job.Comment != "" { // empty if it was removed while waiting
-		if err := guard(func(ctx context.Context) error { return s.pub.Comment(ctx, job) }); err != nil {
-			status, msg, next = s.outcome(err, tries+1, "the comment may or may not be there")
-		}
+	} else if err := guard(func(ctx context.Context) error { return s.pub.Comment(ctx, job) }); err != nil {
+		status, msg, next = s.outcome(err, tries+1, "the comment may or may not be there")
 	}
 	s.save(id, `UPDATE targets SET comment_status = ?, comment_error = ?, tries = ?, next_try = ? WHERE id = ? AND comment_status = ?`,
 		status, msg, tries+1, next, id, publishing)
@@ -218,7 +220,7 @@ func (s *Scheduler) load(id int64) (Job, int, error) {
 	var media, alt string
 	var own sql.NullString
 	err := s.store.db.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, p.media, p.alt, t.tries, t.remote_id,
-		CASE WHEN a.platform IN (`+commentPlatforms+`) THEN p.comment ELSE '' END FROM targets t
+		CASE WHEN a.platform IN (`+commentPlatforms+`) THEN coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment) ELSE '' END FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
 		Scan(&job.Account, &job.Platform, &job.Text, &own, &media, &alt, &tries, &job.RemoteID, &job.Comment)
 	if err != nil {

@@ -38,7 +38,7 @@ func TestBackupAndRestore(t *testing.T) {
 	if err := Backup(dir, out); err == nil {
 		t.Fatal("an existing backup was overwritten")
 	}
-	if err := Restore(dir, out, r.clock); err == nil {
+	if err := Restore(dir, out, r.clock, false); err == nil {
 		t.Fatal("restored over existing posts")
 	}
 
@@ -49,17 +49,44 @@ func TestBackupAndRestore(t *testing.T) {
 	r.must(r.store.Close())
 	fresh := filepath.Join(t.TempDir(), "new")
 	r.clock = r.clock.Add(10 * time.Minute)
-	r.must(Restore(fresh, out, r.clock))
+	kept := filepath.Join(t.TempDir(), "kept")
+	r.must(Restore(kept, out, r.clock, true))
+	r.must(Restore(fresh, out, r.clock, false))
+	r.path = filepath.Join(kept, "tapal.db")
+	r.open()
+	r.want(later.ID, scheduled, 1)
+	r.must(r.store.Close())
 	r.path = filepath.Join(fresh, "tapal.db")
 	r.open()
 	r.must(r.s.Recover())
 	r.tick()
 	r.want(soon.ID, unknown, 1)
-	if got := r.want(later.ID, scheduled, 1); got.Per["fb"] != "own" || len(got.Media) != 1 {
+	if got := r.want(later.ID, draft, 1); got.Per["fb"] != "own" || len(got.Media) != 1 {
 		t.Fatalf("%+v", got)
 	}
 	if b, err := os.ReadFile(filepath.Join(fresh, "media", "cat.png")); err != nil || string(b) != "data of cat.png" {
 		t.Fatal(string(b), err)
+	}
+}
+
+func TestBackupDoesNotUpgradeLiveData(t *testing.T) {
+	r, dir := dataDir(t)
+	_, err := r.store.db.Exec(`PRAGMA user_version = 0`)
+	r.must(err)
+	r.must(Backup(dir, filepath.Join(t.TempDir(), "b.zip")))
+	var v int
+	r.must(r.store.db.QueryRow(`PRAGMA user_version`).Scan(&v))
+	if v != 0 {
+		t.Fatal("the backup upgraded the data to version", v)
+	}
+}
+
+func TestMockDataIsNeverUsedForReal(t *testing.T) {
+	r := newRig(t)
+	r.must(r.store.UseMode("mock"))
+	r.must(r.store.UseMode("mock"))
+	if r.store.UseMode("live") == nil {
+		t.Fatal("pretend posts could be sent for real")
 	}
 }
 
@@ -72,7 +99,7 @@ func TestRestoreRefusesOtherZips(t *testing.T) {
 		z.Close()
 		f.Close()
 		dir := filepath.Join(t.TempDir(), "data")
-		if err := Restore(dir, out, time.Now()); err == nil {
+		if err := Restore(dir, out, time.Now(), false); err == nil {
 			t.Errorf("accepted %q", name)
 		}
 		if _, err := os.Stat(filepath.Join(dir, "tapal.db")); err == nil {

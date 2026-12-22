@@ -406,7 +406,8 @@ func (w *Web) resolvePost(rw http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var in struct {
-		Posted *bool `json:"posted"`
+		Account string `json:"account"`
+		Posted  *bool  `json:"posted"`
 	}
 	if err := readJSON(rw, r, &in); err != nil {
 		return err
@@ -414,7 +415,7 @@ func (w *Web) resolvePost(rw http.ResponseWriter, r *http.Request) error {
 	if in.Posted == nil {
 		return userError{"Say whether the post is there."}
 	}
-	if err := w.store.Resolve(id, *in.Posted); err != nil {
+	if err := w.store.Resolve(id, in.Account, *in.Posted); err != nil {
 		return err
 	}
 	return w.reply(rw, id)

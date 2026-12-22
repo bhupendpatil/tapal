@@ -51,7 +51,9 @@ function apply({ accounts, media, posts: list }) {
   seen = text;
   for (const a of accounts) if (ACC[a.id]) ACC[a.id].who = a.name;
   const files = new Map(media.map(m => [m.id, m]));
-  posts = list.map(p => ({ ...p, date: new Date(p.date), media: p.media.map(id => files.get(id)).filter(Boolean) }));
+  const real = ids => ids.map(id => files.get(id)).filter(Boolean);
+  posts = list.map(p => ({ ...p, date: new Date(p.date), media: real(p.media) }));
+  for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: real(t.sent.media) };
   render();
 }
 async function api(method, path, body) {
@@ -156,7 +158,8 @@ const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', {
 // A preview that is only for looking at, for posts that can no longer be changed.
 function shown(p) {
   const box = h('div', { class: 'shown' });
-  const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment)].filter(Boolean)); };
+  const view = id => { const s = p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment); };
+  const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), view(id)].filter(Boolean)); };
   draw(p.acc[0]);
   return box;
 }
@@ -253,17 +256,21 @@ function mover(p) {
   let d = p.date < now() ? soon() : p.date;
   sheet('Move this post', h('p', { class: 'quote' }, p.text), picker(() => d, v => { d = v; }), pill('Move', closing(() => move(p, d)), 'primary'), cancel());
 }
+// Asked one place at a time: a post can be on one and missing on another.
 function check(p) {
-  const where = which(p, 'unknown');
+  const id = p.acc.find(a => p.targets[a].status === 'unknown'), where = ACC[id].name;
   const answer = posted => async () => {
     $('sheet').close();
     try {
-      apply((await api('POST', `/posts/${p.id}/resolve`, { posted })).state);
+      apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted })).state);
       const q = posts.find(x => x.id === p.id);
-      if (posted) { focusPost(q); toast('Marked as posted.'); } else compose(q, q);
+      if (q.status === 'unknown') return check(q);
+      if (q.status === 'failed') return compose(q, q);
+      focusPost(q);
+      toast('Marked as posted.');
     } catch (e) { tell(e); }
   };
-  sheet(`Is this post on ${where}?`, shown(p), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
+  sheet(`Is this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
 }
 function checkComment(p, id) {

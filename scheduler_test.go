@@ -104,6 +104,66 @@ func TestFirstComment(t *testing.T) {
 	want(p.ID, published, 5)
 }
 
+func TestEachAccountIsCheckedOnItsOwn(t *testing.T) {
+	r := newRig(t)
+	r.pub.reply = func(Job) error { return errors.New("lost") }
+	p := r.add(0, false, "fb", "x")
+	r.tick()
+	r.want(p.ID, unknown, 2)
+	r.pub.reply = nil
+	r.must(r.store.Resolve(p.ID, "fb", true))
+	r.want(p.ID, unknown, 2) // X still has to be checked
+	r.must(r.store.Resolve(p.ID, "x", false))
+	r.want(p.ID, failed, 2)
+	r.tick()
+	r.must(r.store.SavePost(p, false))
+	r.tick()
+	r.want(p.ID, published, 3)
+	if last := r.pub.sent[2].Account; last != "x" {
+		t.Fatal("sent again to", last)
+	}
+}
+
+func TestLateUndoDoesNotHideALivePost(t *testing.T) {
+	r := newRig(t)
+	p := r.add(0, false, "fb")
+	r.tick()
+	if err := r.store.SavePost(p, true); !errors.Is(err, errPosted) {
+		t.Fatal(err)
+	}
+	r.want(p.ID, published, 1)
+}
+
+func TestOldRetryIsMissed(t *testing.T) {
+	r := newRig(t)
+	r.pub.reply = func(Job) error { return RetryLater{"busy", time.Minute} }
+	p := r.add(0, false, "fb")
+	r.tick()
+	r.clock = r.clock.Add(72 * time.Hour)
+	r.tick()
+	r.want(p.ID, missed, 1)
+}
+
+func TestSentCopyIsKept(t *testing.T) {
+	r := newRig(t)
+	r.pub.reply = func(j Job) error {
+		if j.Account == "x" {
+			return Rejected{"no"}
+		}
+		return nil
+	}
+	p := &Post{Date: r.clock, Text: "first", Acc: []string{"fb", "x"}, Comment: "link"}
+	r.must(r.store.SavePost(p, false))
+	r.tick()
+	p.Text, p.Comment = "second", "" // edited for X while Facebook's comment waits
+	r.must(r.store.SavePost(p, false))
+	r.tick()
+	got := r.want(p.ID, failed, 3).Targets["fb"]
+	if got.Sent == nil || got.Sent.Text != "first" || got.Sent.Comment != "link" || got.Comment != published || r.pub.comments[0].Comment != "link" {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestAltText(t *testing.T) {
 	r := newRig(t)
 	for _, f := range []string{"a.png", "b.png"} {
@@ -251,9 +311,9 @@ func TestCrashWhilePublishingNeverSendsTwice(t *testing.T) {
 		t.Fatalf("an unknown post was rescheduled without a check: %v", err)
 	}
 
-	r.must(r.store.Resolve(p.ID, false))
+	r.must(r.store.Resolve(p.ID, "fb", false))
 	r.tick()
-	r.want(p.ID, draft, 0)
+	r.want(p.ID, failed, 0)
 	r.must(r.store.SavePost(p, false))
 	r.tick()
 	r.want(p.ID, published, 1)
@@ -282,7 +342,7 @@ func TestUnclearAnswerIsNotRetried(t *testing.T) {
 			r.clock = r.clock.Add(30 * time.Minute)
 			r.tick()
 			r.want(p.ID, unknown, 1)
-			r.must(r.store.Resolve(p.ID, true))
+			r.must(r.store.Resolve(p.ID, "fb", true))
 			r.want(p.ID, published, 1)
 		})
 	}
