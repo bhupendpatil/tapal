@@ -28,9 +28,14 @@
       <button id="c-now" class="pill" type="button">Post now</button>
       <button id="c-go" class="pill primary" type="submit">Schedule</button>
     </header>
+    <div id="c-mode" role="group" aria-label="Show">
+      <button type="button" data-mode="write">Write</button>
+      <button type="button" data-mode="preview">Preview</button>
+    </div>
     <div class="cols">
       <div class="write">
         <div id="c-acc" role="group" aria-label="Post to"></div>
+        <div id="c-issue" class="issue" tabindex="-1" hidden></div>
         <p id="c-only" hidden></p>
         <textarea id="c-text" aria-label="Post text" placeholder="What do you want to post?"></textarea>
         <ul id="c-media" aria-label="Attached files"></ul>
@@ -39,6 +44,7 @@
           <span id="c-count"></span>
           <input id="c-file" type="file" accept="image/*,video/*,application/pdf" multiple hidden>
         </div>
+        <p id="c-cost" hidden></p>
         <fieldset id="c-when"><legend>When</legend></fieldset>
       </div>
       <section class="look" aria-label="Preview"></section>

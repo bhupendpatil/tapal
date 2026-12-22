@@ -107,7 +107,55 @@ const badge = id => h('span', { class: 'badge', 'data-p': id, title: ACC[id].nam
 function pic(m) {
   if (m.kind === 'image') return h('img', { class: 'pic', src: m.url, alt: '', draggable: 'false' });
   if (m.kind === 'video') return h('video', { class: 'pic', src: m.url, muted: true, playsinline: true, preload: 'metadata' });
-  return h('div', { class: 'pic' }, 'PDF');
+  return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
+}
+
+/* Previews. Close to the real thing, using our own simple icons. */
+const ICON = {
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.300a4.100 4.100 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z',
+  thumb: 'M7 11v9H4v-9zm0 0 4-8c2 0 3 1.300 2.600 3L13 9h6l-1.600 11H7',
+  talk: 'M4 5h16v11H10l-5 4v-4H4z',
+  again: 'm4 9 3-3 3 3M7 6v9a3 3 0 0 0 3 3h3m7-3-3 3-3-3m3 3V9a3 3 0 0 0-3-3h-3',
+  send: 'M4 11 20 4l-6 16-3-7z',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  path.setAttribute('d', ICON[name]);
+  svg.append(path);
+  return svg;
+}
+const row = (...items) => h('div', { class: 'acts', 'aria-hidden': 'true' }, items.map(([i, label]) => h('span', {}, icon(i), label)));
+function shots(id, list) {
+  if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
+  const slide = ['ig', 'th'].includes(id) && list.length > 1, shown = slide ? list : list.slice(0, 4);
+  return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
+    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
+}
+function postView(id, text, list, date) {
+  const a = ACC[id], over = size(id, text) > a.limit, fits = over ? (id === 'x' && /https?:/.test(text) ? text.length : [...text].slice(0, a.limit).join('').length) : text.length;
+  const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
+  const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
+  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list);
+  const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), sub && h('small', {}, sub)));
+  const body = {
+    fb: () => [head(`${time} · Public`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
+    ig: () => [head(), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
+    th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ' ' + time)), words, media, row(['heart'], ['talk'], ['again'], ['send']))],
+    x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
+    li: () => [head(`${time} · Anyone`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['again', 'Repost'], ['send', 'Send'])],
+  }[id === 'lp' ? 'li' : id]();
+  return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body);
+}
+const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', { class: 'tabs', role: 'group', 'aria-label': 'Preview for' }, ids.map(id =>
+  h('button', { type: 'button', 'data-p': id, 'data-tab': id, 'aria-pressed': String(id === now), 'aria-label': ACC[id].name + (bad(id) ? ', needs a fix' : ''), onclick: () => pick(id) }, h('span', { class: 'badge' }, ACC[id].mark), id === now && ACC[id].name, bad(id) && h('b', {}, '!'))));
+// A preview that is only for looking at, for posts that can no longer be changed.
+function shown(p) {
+  const box = h('div', { class: 'shown' });
+  const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), postView(id, p.per[id] ?? p.text, p.media, p.date)].filter(Boolean)); };
+  draw(p.acc[0]);
+  return box;
 }
 const TAG = { draft: 'Draft', publishing: 'Sending', published: 'Posted', missed: 'Missed', failed: 'Failed', unknown: 'Check this' };
 const BAD = ['missed', 'failed', 'unknown'];
@@ -118,8 +166,8 @@ function card(p) {
     ondragend: () => { dragged = null; el.classList.remove('dragging'); } },
     p.media[0] && pic(p.media[0]),
     h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
-      h('span', {}, h('time', {}, clock(p.date)), TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status])),
-      h('span', { class: 'words' }, p.text || 'No text yet'), h('span', { class: 'badges' }, p.acc.map(badge))),
+      h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status])),
+      h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet'))),
     h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
   return el;
 }
@@ -190,10 +238,10 @@ async function remove(p, sure) {
   } catch (e) { tell(e); }
 }
 const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], per: { ...p.per }, date: slot(at(1, 9)) });
-function picker(get, set) {
+function picker(get, set, days = 14) {
   const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
   const date = h('input', { type: 'date', 'aria-label': 'Another date', onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (!isNaN(d)) { set(d); draw(); } } });
-  const draw = () => { box.replaceChildren(...Array.from({ length: 14 }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); time.value = hm(get()); date.value = key(get()); };
+  const draw = () => { box.replaceChildren(...Array.from({ length: days }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); time.value = hm(get()); date.value = key(get()); };
   draw();
   return [box, h('div', { class: 'time' }, 'at', time, 'or on', date)];
 }
@@ -211,13 +259,13 @@ function check(p) {
       if (posted) { focusPost(q); toast('Marked as posted.'); } else compose(q, q);
     } catch (e) { tell(e); }
   };
-  sheet(`Is this post on ${where}?`, h('p', { class: 'quote' }, p.text), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
+  sheet(`Is this post on ${where}?`, shown(p), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
 }
 function open(p) {
   if (p.status === 'unknown') return check(p);
   if (p.status === 'publishing') return toast('This post is being sent right now.');
-  if (p.status === 'published') return sheet('Posted', h('p', { class: 'quote' }, p.text), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
+  if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
   compose(p, p);
 }
 $('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div', { class: 'todo' }, h('strong', {}, t), h('p', { class: 'quote' }, d), pill(l, run))), cancel());
@@ -235,12 +283,19 @@ function issue(id) {
   if (id === 'ig' && !w.media.length && (t || tried)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-file').click()];
   if (tried && !t.trim() && !w.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
 }
+// Narrow windows show writing or preview, one at a time. Wide ones show both.
+function mode(m) {
+  $('composer').dataset.mode = m;
+  for (const b of $('c-mode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
+}
+$('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
 function compose(from = {}, post = null) {
   orig = post;
   w = { id: post?.id, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], date: from.date > now() ? from.date : soon() };
   view = w.acc[0]; only = null; tried = finished = dirty = false;
   $('c-saved').textContent = '';
-  $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }));
+  $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7));
+  mode('write');
   draw();
   if (!$('composer').open) $('composer').showModal();
   $('composer').scrollTop = 0;
@@ -290,31 +345,33 @@ function draw() {
   look();
 }
 function look() {
-  const box = document.querySelector('.look');
-  if (!w.acc.length) return box.replaceChildren(h('p', { class: tried ? 'issue' : 'quote', tabindex: '-1' }, 'Pick at least one place to post.'));
-  const i = w.acc.indexOf(view), a = ACC[view], bad = issue(view), t = textOf(view);
-  const step = n => { view = w.acc[(i + n + w.acc.length) % w.acc.length]; if (only) only = null; draw(); box.querySelectorAll('nav .round')[n < 0 ? 0 : 1].focus(); };
-  const cut = view === 'x' && /https?:/.test(t) ? t.length : [...t].slice(0, a.limit).join('').length;
-  const many = w.acc.length > 1;
-  box.replaceChildren(...[
-    h('nav', { 'aria-label': 'Previews' }, many && h('button', { type: 'button', class: 'round', 'aria-label': 'Previous preview', onclick: () => step(-1) }, '‹'), h('h2', { 'aria-live': 'polite' }, a.name, many && h('small', {}, `${i + 1} of ${w.acc.length}`)), many && h('button', { type: 'button', class: 'round', 'aria-label': 'Next preview', onclick: () => step(1) }, '›')),
-    bad && h('div', { class: 'issue', tabindex: '-1' }, bad[0], bad[1] && link(bad[1], bad[2])),
-    h('article', { class: 'pv', 'data-p': view }, h('header', {}, badge(view), a.who),
-      h('p', { class: t ? '' : 'none' }, t ? [t.slice(0, cut), cut < t.length && h('mark', {}, t.slice(cut))] : 'Your words appear here.'),
-      w.media.length > 0 && h('div', { class: 'shots', tabindex: w.media.length > 1 ? '0' : null, role: 'group', 'aria-label': 'Media' }, w.media.map(pic))),
-    view === 'x' && h('p', { class: 'cost' }, hasLink(t) ? 'X charges $0.20 for this post because it has a link.' : 'X charges $0.015 for this post.'),
-    many && only !== view && h('div', {}, link(view in w.per ? `Edit the text for ${a.name}` : `Write different text for ${a.name}`, () => { only = view; draw(); $('c-text').focus(); }))].filter(Boolean));
-  let x0;
+  const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.'];
+  $('c-issue').hidden = !bad;
+  $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], bad[2])].filter(Boolean) : []));
+  const x = w.acc.includes('x');
+  $('c-cost').hidden = !x;
+  $('c-cost').textContent = x && hasLink(textOf('x')) ? 'X charges about $0.20 for this post because it has a link.' : 'X charges about $0.015 for this post.';
+  // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), only, view in w.per, w.media.map(m => m.url), w.date.toDateString()]);
+  if (w.acc.length && box.dataset.key === key) return box.querySelector('.say').replaceWith(postView(view, textOf(view), [], w.date).querySelector('.say'));
+  box.dataset.key = w.acc.length ? key : '';
+  if (!w.acc.length) return box.replaceChildren(h('p', { class: 'quote' }, 'Pick a place to post, and its preview shows here.'));
+  const pick = id => { view = id; only = null; draw(); box.querySelector(`[data-tab=${id}]`)?.focus(); }, i = w.acc.indexOf(view), many = w.acc.length > 1;
+  const keep = box.querySelector('.slide')?.scrollLeft;
+  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date),
+    many && only !== view && link(view in w.per ? `Edit the text for ${ACC[view].name}` : `Write different text for ${ACC[view].name}`, () => { only = view; mode('write'); draw(); $('c-text').focus(); })].filter(Boolean));
+  if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
+  let from;
   const pv = box.querySelector('.pv');
-  pv.addEventListener('touchstart', e => { x0 = e.target.closest('.shots') && w.media.length > 1 ? null : e.touches[0].clientX; }, { passive: true });
-  pv.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - x0; if (x0 != null && many && Math.abs(d) > 60) step(d < 0 ? 1 : -1); });
+  pv.addEventListener('touchstart', e => { from = e.target.closest('.slide') ? null : e.touches[0].clientX; }, { passive: true });
+  pv.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - from; if (from != null && many && Math.abs(d) > 60) pick(w.acc[(i + (d < 0 ? 1 : -1) + w.acc.length) % w.acc.length]); });
 }
 function ready(checkTime) {
   tried = true;
   const bad = w.acc.find(issue);
   if (bad) view = bad;
   draw();
-  if (bad || !w.acc.length) { const el = document.querySelector('.look .issue'); el.focus(); el.scrollIntoView({ block: 'center' }); return false; }
+  if (bad || !w.acc.length) { const el = $('c-issue'); mode('write'); el.focus(); el.scrollIntoView({ block: 'center' }); return false; }
   if (checkTime && w.date < now()) { toast('That time has already passed. Pick a later one.'); $('c-when').querySelector('input').focus(); return false; }
   return true;
 }

@@ -473,6 +473,7 @@ func (w *Web) serveMedia(rw http.ResponseWriter, r *http.Request) error {
 	}
 	rw.Header().Set("Content-Type", mediaTypes[filepath.Ext(file)])
 	rw.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	rw.Header().Set("Content-Security-Policy", "frame-ancestors 'self'") // lets the preview show PDFs
 	http.ServeFile(rw, r, filepath.Join(w.mediaDir, file))
 	return nil
 }
