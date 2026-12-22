@@ -241,16 +241,17 @@ async function remove(p, sure) {
   try {
     apply((await api('DELETE', '/posts/' + p.id)).state);
     $('write').focus();
-    toast('Deleted.', !live && 'Undo', () => save({ ...p, id: 0 }, { draft: p.status !== 'scheduled' }).then(focusPost, tell));
+    toast('Deleted.', !live && 'Undo', () => save({ ...p, id: 0 }, { draft: p.status !== 'scheduled' || p.date < now() }).then(focusPost, tell));
   } catch (e) { tell(e); }
 }
 const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, per: { ...p.per }, date: slot(at(1, 9)) });
 function picker(get, set, days = 14) {
   const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
   const date = h('input', { type: 'date', 'aria-label': 'Another date', onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (!isNaN(d)) { set(d); draw(); } } });
-  const draw = () => { box.replaceChildren(...Array.from({ length: days }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); time.value = hm(get()); date.value = key(get()); };
+  const late = h('p', { class: 'issue late', role: 'status', hidden: true }, 'That time has already passed. Pick a later one.');
+  const draw = () => { late.hidden = get() >= now(); date.min = key(now()); box.replaceChildren(...Array.from({ length: days }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); time.value = hm(get()); date.value = key(get()); };
   draw();
-  return [box, h('div', { class: 'time' }, 'at', time, 'or on', date)];
+  return [box, h('div', { class: 'time' }, 'at', time, 'or on', date), late];
 }
 function mover(p) {
   let d = p.date < now() ? soon() : p.date;

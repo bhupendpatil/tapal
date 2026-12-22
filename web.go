@@ -331,7 +331,7 @@ func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
 		p.Date = now.Add(undoTime) // the server's clock, as the browser's may be wrong
 	case p.Date.Year() < 2000 || p.Date.Year() > 2200:
 		return userError{"Pick a date and time."}
-	case !in.Draft && p.Date.Before(now.Add(-5*time.Minute)):
+	case !in.Draft && p.Date.Before(now):
 		return userError{"That time has already passed. Pick a later one."}
 	}
 	if !in.Draft {

@@ -205,6 +205,7 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
 - Data made in mock mode is never used for real posting.
 - Logins are refreshed well before a post is due, one refresh at a time per account. X and its single-use refresh tokens make this necessary.
 - X posts that would exceed the monthly cap are stopped and reported. Costs are kept in a list that edits and deletes cannot shorten.
+- **Nothing is scheduled in the past.** The server refuses it, whichever way the post arrives: composer, drag, "schedule all", folder import or API. An imported post whose time has passed stays a draft until it gets a new time. "Schedule all" skips such posts and says which.
 - **Post now** waits a few seconds on the server before publishing, so undo works even if the browser is closed.
 - Times are stored in UTC. Usual times, queues and recurring posts use the time zone in Settings, so daylight saving changes do not move them.
 

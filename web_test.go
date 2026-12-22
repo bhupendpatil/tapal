@@ -104,6 +104,7 @@ func TestPosts(t *testing.T) {
 		t.Fatal("post text was not escaped inside the page")
 	}
 	c.want(c.do("POST", "/posts", postJSON(-time.Hour, "hi", "")), 400, "already passed")
+	c.want(c.do("POST", "/posts", postJSON(-time.Second, "hi", "")), 400, "already passed")
 	c.want(c.do("POST", "/posts", postJSON(-time.Hour, "hi", `,"now":true`)), 200, "")
 	c.want(c.do("POST", "/posts", postJSON(time.Hour, " ", "")), 400, "nothing to post")
 	c.want(c.do("POST", "/posts", postJSON(time.Hour, "hi", `,"media":[99]`)), 400, "missing")
