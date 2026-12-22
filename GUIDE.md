@@ -1,0 +1,196 @@
+# Using Tapal
+
+Not installed yet? Start with the [README](README.md).
+
+**This version only practises.** The accounts you see are samples, and nothing reaches a real platform.
+
+- [Your first post, in two minutes](#your-first-post-in-two-minutes)
+- [A simple weekly routine](#a-simple-weekly-routine)
+- [Writing a post](#writing-a-post)
+- [Moving, copying and deleting](#moving-copying-and-deleting)
+- [Importing from folders](#importing-from-folders)
+- [When something needs you](#when-something-needs-you)
+- [What each platform takes](#what-each-platform-takes)
+- [Common questions](#common-questions)
+
+## Your first post, in two minutes
+
+1. Tap **What do you want to post?**, or press `N`.
+2. Pick where it goes, such as Facebook and Instagram.
+3. Write your text. Add a photo with **+ Photo, video or PDF**, by dragging it in, or by pasting it. Instagram always needs one.
+4. Look at the preview. On a phone, tap **Preview**.
+5. Under **When**, pick a day and a time.
+6. Tap **Schedule**.
+
+The post now shows under its day. When it has gone out, it says **Posted**.
+
+**Post now** sends it straight away. You have about five seconds to tap **Undo**.
+
+## A simple weekly routine
+
+**Once, at the start:** open **Settings** at the bottom of the page. Check your time zone, and fill in the usual posting time for each platform. New posts then start at that time.
+
+**Once a week, about half an hour:**
+
+1. **Look at the two weeks** at the top. A **+** marks a free day. **Month** shows further ahead.
+2. **Fill the gaps.** Tap a free day and write, or [import a folder](#importing-from-folders) you prepared. Unfinished posts are kept as drafts, so write first and polish later.
+3. **Adapt it.** Go through the preview of each platform. If one needs other words, tap **Make a separate version**.
+4. **Finish the details:** alt text, first comment, video cover.
+5. **Schedule.** Anything still marked **Draft** will not go out.
+6. **Make a [backup](README.md#back-up).**
+
+**Every day, one minute:** open Tapal. If the top of the page says **to fix**, tap it.
+
+**Before you schedule, check:**
+
+- [ ] The text and links are right on every platform
+- [ ] Every picture has alt text
+- [ ] Photos are in the right order
+- [ ] The day and time are right
+- [ ] The machine running Tapal will be on at that time
+
+## Writing a post
+
+**Drafts save themselves.** Close the window at any time. A post that is already scheduled is different: tap **Save changes**, or your changes are lost.
+
+**Different words per platform.** Tap **Make a separate version** under a preview. That platform gets its own copy, with its own text, files and time. Both stay together as one idea.
+
+**Order of photos.** Drag them, or use the **‹** and **›** buttons.
+
+**Alt text.** Tap **+ Alt text** on a picture and say what is in it, for people who cannot see it.
+
+**First comment.** Tap **+ First comment** to add a link or more details right after the post goes out. On Threads and X it is a reply.
+
+**Kind,** for Facebook and Instagram: a normal post, a **Reel** (one video) or a **Story** (one photo or video, without your text).
+
+**LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.
+
+**Video cover, PDF title, Threads topic.** These show up when they apply.
+
+**X costs money.** X charges for each post made through an app, and more for one with a link. Tapal shows an estimate as you write.
+
+## Moving, copying and deleting
+
+Tap **⋯** on a post to move, duplicate or delete it. On a computer you can also drag it to another day.
+
+Posts from one idea share a card. Tap it to see them all, and to:
+
+- **Schedule all drafts.** What is not ready stays a draft, and Tapal says why.
+- **Move to another day** or **Copy to another day.** Posts keep their times and their distance from each other. Copies are drafts.
+- **Edit name and notes.** Notes are for you and are never posted.
+
+Nothing can be scheduled in the past. Deleting a post in Tapal does not remove it from the platform.
+
+## Importing from folders
+
+Useful if you prepare posts as files, or someone else does. Make one folder per idea. Its name starts with the date:
+
+```
+2027-01-15-spring-menu/
+  post.md
+  facebook/
+    caption.md
+    photo.jpg
+  instagram/
+    caption.md
+    slide-1.png
+    slide-2.png
+  linkedin/
+    caption.md
+    menu.pdf
+```
+
+The platform folders are `facebook`, `instagram`, `threads`, `x`, `linkedin` and `linkedin-page`. Add only the ones you need.
+
+**`caption.md`** holds the words for one platform. Start each line of the post with `>`:
+
+```markdown
+When: 15 Jan, 18:30
+
+> Our spring menu is here.
+>
+> Come and try it this weekend.
+
+**First comment:** Book a table at example.com
+
+**Alt text:**
+- slide-1.png: A bowl of green soup on a wooden table
+- slide-2.png: Two people sharing a dessert
+```
+
+Everything except the post itself is optional. Without a time, the post gets your usual time on the folder's date. For a PDF, add a line such as `Title: "Spring menu"`. For Threads, you can add `Topic: Food`.
+
+**`post.md`** is optional. Its first heading names the idea, and what is under **Before posting** becomes your notes:
+
+```markdown
+# Spring menu
+
+## Before posting
+
+Check the prices with the kitchen.
+```
+
+**Files** go in by name, so number them: `slide-1`, `slide-2`. A picture with `cover` in its name comes first, or becomes the cover if there is a video. One video on its own becomes a Reel on Facebook and Instagram. A folder with only files whose names start with `story` becomes a Story.
+
+**Then import it:**
+
+1. Tap **Import** and pick one idea folder, or a folder that holds many.
+2. Check the list. It says what was left out, what is in the past and what had no time.
+3. Tap the **Add … as drafts** button. Nothing goes out yet.
+4. Open each idea, check it, and tap **Schedule all**.
+
+Your own files are not changed.
+
+## When something needs you
+
+| You see | What it means | What to do |
+|---|---|---|
+| **Draft** | It will not go out | Finish it and tap **Schedule** |
+| **Failed** | The platform did not take it | Read the reason, fix it, schedule it again |
+| **Missed** | Tapal was not running, and it was over an hour late | Pick a new time |
+| **Check this** | It was sent, but no clear answer came back | **Look on the platform first**, then tell Tapal whether it is there |
+| **Comment missing** | The post is out, its first comment is not | Try again, or add it yourself |
+
+Tapal never guesses. When it is unsure whether a post went out, it asks you, so nothing is posted twice.
+
+**Try it safely.** In practice mode, a post with `[fail]` in its text fails on purpose, and one with `[unknown]` ends as **Check this**.
+
+## What each platform takes
+
+Tapal checks these before it schedules, and says what is wrong.
+
+| | Text | Files in one post | Good to know |
+|---|---|---|---|
+| Facebook | 63,206 | 10 photos, or 1 video | Reels from 3 to 90 seconds |
+| Instagram | 2,200 | 20 photos and videos | Always needs one. Up to 30 hashtags. Photos from 4:5 (tall) to 1.91:1 (wide) |
+| Threads | 500 | 20 photos and videos | Up to 5 links. Videos up to 5 minutes |
+| X | 280 | 20 photos, or 1 video or GIF | A link counts as 23 characters |
+| LinkedIn | 3,000 | 20 photos, or 1 video or PDF | PDFs up to 100 MB, with a title |
+
+**Pictures:** use JPEG, PNG, GIF or WebP. Tapal converts a copy only where a platform needs it, and leaves the rest as they are. GIFs move only on X and LinkedIn, and other platforms refuse them.
+
+**Too tall for Instagram?** Many phone photos are 3:4. Crop them to 4:5, such as 1080 x 1350.
+
+**Videos:** use MP4. Tapal checks videos but does not convert them. One file can be up to 1 GB.
+
+Platforms change their rules, so these can become out of date.
+
+## Common questions
+
+**Can I post for real?** Not yet. See [PLAN.md](PLAN.md) for what comes next.
+
+**Will my practice posts go out later?** No. Practice data can never be used for real posting.
+
+**Can my team use it?** Tapal is made for one person, with one password. Anyone who has it can do everything.
+
+**Does the browser have to stay open?** No, only Tapal itself has to keep running.
+
+**The page does not open.** Check that Tapal is still running and look at its last message. If the address is in use, close the other copy or change `TAPAL_ADDR`.
+
+**I forgot my password.** It is `TAPAL_PASSWORD` in `.env`. You can change it there and restart Tapal.
+
+**It says there were too many wrong tries.** Wait a minute, then try again.
+
+**It says the post was changed somewhere else.** It is open in another tab or on another device. Close the window and open the post again, so nobody's work is lost.
+
+**The times look wrong.** The calendar uses the time zone of the computer you are looking at. Usual times and imports use the one in **Settings**.
