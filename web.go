@@ -365,7 +365,10 @@ func (w *Web) check(p *Post, asDraft bool) error {
 			return userError{"One of the files is missing. Remove it and add it again."}
 		}
 	}
-	return nil
+	if asDraft {
+		return nil
+	}
+	return w.checkLimits(p)
 }
 
 // readFolder says what an idea's folder holds. The browser sends the names of all files,

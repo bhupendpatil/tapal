@@ -139,9 +139,16 @@ function shots(id, list, alt) {
   return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
     shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
 }
+// How much of a text that is too long still fits.
+function fitting(id, text) {
+  const c = [...text];
+  let lo = 0, hi = c.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (size(id, c.slice(0, m).join('')) > ACC[id].limit) hi = m - 1; else lo = m; }
+  return c.slice(0, lo).join('').length;
+}
 function postView(id, text, list, date, alt, comment, options) {
   const kind = kindOf(id, options);
-  const a = ACC[id], over = size(id, text) > a.limit, fits = over ? (id === 'x' && /https?:/.test(text) ? text.length : [...text].slice(0, a.limit).join('').length) : text.length;
+  const a = ACC[id], over = size(id, text) > a.limit, fits = over ? fitting(id, text) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
   const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
   const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt);
@@ -349,8 +356,23 @@ $('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div',
 /* Composer */
 let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, only = null, tried = false, finished = false, dirty = false, commenting = false;
 const textOf = (id, v = w) => v.per[id] ?? v.text;
-const hasLink = t => /https?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(com|org|net|in|io|co|shop|app|dev)\b/i.test(t);
-const size = (id, t) => id === 'x' ? [...t.replace(/https?:\/\/\S+/g, 'x'.repeat(23))].length : [...t].length;
+// Counts text the way each platform does. limits.go does the same and has the last word.
+const LINK = /(?:https?:\/\/|\bwww\.)\S*[^\s.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu)\b(?:\/\S*[^\s.,!?;:)'"])?/gi;
+const E = '[\\u{1F000}-\\u{1FAFF}\\u2300-\\u23FF\\u2600-\\u27BF\\u2B00-\\u2BFF](?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])?';
+const EMOJI = new RegExp(`[\\u{1F1E6}-\\u{1F1FF}]{2}|[0-9#*]\\uFE0F?\\u20E3|${E}[\\u{E0020}-\\u{E007F}]*(?:\\u200D${E})*|[\\u203C-\\u3299]\\uFE0F`, 'gu');
+const links = t => t.match(LINK) || [], hasLink = t => links(t).length > 0;
+function size(id, t) {
+  if (id === 'li' || id === 'lp') return t.length;
+  let n = 0;
+  if (id === 'x') {
+    t = t.replace(LINK, () => { n += 23; return ''; }).replace(EMOJI, () => { n += 2; return ''; });
+    for (const c of t) { const u = c.codePointAt(0); n += u <= 0x10FF || u >= 0x2000 && u <= 0x200D || u >= 0x2010 && u <= 0x201F || u >= 0x2032 && u <= 0x2037 ? 1 : 2; }
+    return n;
+  }
+  if (id === 'th') t = t.replace(EMOJI, e => { n += new TextEncoder().encode(e).length; return ''; });
+  return n + [...t].length;
+}
+const FILES = { fb: 10, ig: 20, th: 20, x: 20, li: 20, lp: 20 };
 function issue(id, v = w, strict = tried) {
   const kind = kindOf(id, v.options), t = kind === 'Story' ? '' : textOf(id, v), over = size(id, t) - ACC[id].limit, pdf = v.media.some(m => m.kind === 'pdf');
   const long = (id === 'x' || id === 'th') && size(id, v.comment || '') - ACC[id].limit;
@@ -360,6 +382,15 @@ function issue(id, v = w, strict = tried) {
   if (pdf && !linked(id)) return ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)];
   if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];
   if (pdf && v.media.length > 1) return ['LinkedIn takes a PDF on its own.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
+  const has = f => v.media.some(f), name = linked(id) ? 'LinkedIn' : ACC[id].name, gif = m => /\.gif$/.test(m.url), video = m => m.kind === 'video';
+  const no = has(gif) && !linked(id) && id !== 'x' ? `A GIF does not move on ${name}. Use a video or a picture.`
+    : has(gif) && id === 'x' && v.media.length > 1 ? 'X takes a GIF on its own.'
+    : has(video) && id !== 'ig' && id !== 'th' && v.media.length > 1 ? `${name} takes one video on its own.`
+    : v.media.length > FILES[id] ? `${name} takes at most ${FILES[id]} files in one post.`
+    : id === 'ig' && (t.match(/#[\p{L}\p{M}\p{N}_]+/gu) || []).length > 30 ? 'Instagram takes at most 30 hashtags.'
+    : id === 'th' && new Set(links(t)).size > 5 ? 'Threads takes at most 5 links.'
+    : id === 'th' && /[.&]/.test(v.options?.topic || '') ? 'A Threads topic cannot contain a full stop or &.' : '';
+  if (no) return [no, `Leave out ${ACC[id].name}`, () => toggle(id)];
   if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-file').click()];
   if (strict && !t.trim() && !v.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
 }

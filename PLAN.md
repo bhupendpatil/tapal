@@ -47,15 +47,19 @@ How long publishing takes after that depends on the platform.
 
 ### Limits checked before scheduling
 
-The server checks these, not only the browser, because folder import and the API skip the browser.
+The server checks these, not only the browser, because folder import and the API skip the browser. `limits.go` holds them, and `testdata/lengths.json` keeps the text counting of the page and the server the same.
 
 | | Text | Images | Video | Other |
 |---|---|---|---|---|
-| Facebook | 63,206 (not in the API docs) | **(test)** | Reels 3 to 90 s, 30 a day; Stories 60 s | |
+| Facebook | 63,206 (not in the API docs) | 10 **(test)** | Reels 3 to 90 s, 30 a day; Stories 3 to 60 s | |
 | Instagram | 2,200, 30 hashtags | JPEG, 8 MB, 20 per carousel | see `docs/api/meta.md` | Needs media; the daily limit is read from Meta |
 | Threads | 500; an emoji counts as its UTF-8 bytes; 5 links | JPEG or PNG, 8 MB | MP4 or MOV, 1 GB, 5 min, 1920 px wide, 23 to 60 fps | |
 | LinkedIn | 3,000 UTF-16 units | JPG, PNG, GIF, 36 megapixels | MP4, 500 MB, 3 s to 30 min | PDF 100 MB, 300 pages, title required |
 | X | 280 weighted; link 23, emoji 2; 25,000 with Premium | JPG, PNG, WebP, 5 MB; GIF 15 MB | MP4 or MOV, 512 MB, 20 min | 1 cashtag |
+
+Pictures of the wrong type or size are not refused, because Tapal will convert them (section 6). GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
+
+Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters come with the X connection.
 
 ### Alt text
 
@@ -360,14 +364,13 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server.
 
 Left, one at a time:
 
-1. **Limits checked on the server** as well as in the page.
-2. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
-3. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
-4. **File order.**
+1. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
+2. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
+3. **File order.**
 
 ### Phase 0 checklist
 

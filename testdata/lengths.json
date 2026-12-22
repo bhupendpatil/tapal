@@ -1,0 +1,17 @@
+[
+  {"text": "", "x": 0, "th": 0, "li": 0, "ig": 0},
+  {"text": "Hello, world", "x": 12, "th": 12, "li": 12, "ig": 12},
+  {"text": "Café “quoted” – it’s", "x": 20, "th": 20, "li": 20, "ig": 20},
+  {"text": "A → B", "x": 6, "th": 5, "li": 5, "ig": 5},
+  {"text": "₹500", "x": 5, "th": 4, "li": 4, "ig": 4},
+  {"text": "नमस्ते", "x": 6, "th": 6, "li": 6, "ig": 6},
+  {"text": "日本", "x": 4, "th": 2, "li": 2, "ig": 2},
+  {"text": "Hi 👋", "x": 5, "th": 7, "li": 5, "ig": 4},
+  {"text": "👍🏽", "x": 2, "th": 8, "li": 4, "ig": 2},
+  {"text": "👨‍👩‍👧‍👦", "x": 2, "th": 25, "li": 11, "ig": 7},
+  {"text": "🇮🇳🇮🇳", "x": 4, "th": 16, "li": 8, "ig": 4},
+  {"text": "1️⃣ ❤️ ▶️", "x": 8, "th": 21, "li": 9, "ig": 9},
+  {"text": "See https://example.com/a/very/long/path?with=things.", "x": 28, "th": 53, "li": 53, "ig": 53},
+  {"text": "example.com, www.example.org/x!", "x": 49, "th": 31, "li": 31, "ig": 31},
+  {"text": "e.g. this.That is 3.5", "x": 21, "th": 21, "li": 21, "ig": 21}
+]
