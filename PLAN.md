@@ -254,7 +254,7 @@ The first version of these rules was tried on a real month of 131 platform folde
 
 ## 7. Data
 
-SQLite in the data folder, with media beside it. This is the target; `store.go` holds what exists today.
+SQLite in the data folder, with media beside it. This is the target; `schema.go` holds what exists today.
 
 | Table | Holds |
 |---|---|
@@ -331,20 +331,14 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 
 Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and JS, embedded in the binary. Another dependency needs a strong reason.
 
+The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
+
 ```
-docs/api/       what each platform's API allows, with sources
-main.go         start-up, config, commands
-folder.go       reading an idea from a folder
-backup.go       backup, restore, cleaning up unused media
-store.go        SQLite
-scheduler.go    due posts, status changes, queue, repeats
-web.go          pages, login, API, media port
-media.go        checks and image conversion
 crypto.go       token encryption
-platform.go     the interface every platform implements, plus mock
-facebook.go  instagram.go  threads.go  linkedin.go  x.go
-static/  deploy/tapal.service
+facebook.go  instagram.go  threads.go  linkedin.go  x.go    each a Publisher, as in publisher.go
 ```
+
+All Go files stay in one package. Splitting them into packages would mean making most of the code public between them, for no gain at this size.
 
 Tests cover status changes, stopping at each publishing step, restart recovery, time zones, backup and restore, encryption, login, the speed targets, and each platform against a fake API server.
 

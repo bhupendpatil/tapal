@@ -1,14 +1,46 @@
 # Tapal
 
-Plan and schedule social posts from your own computer or home server. Free, open source, one small program, no domain needed.
+**Plan and schedule social posts from your own computer or home server.** Free and open source, one small program, no domain needed.
 
 For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Page).
 
-> **Practice mode only, for now.** Tapal cannot connect to real accounts yet. You can write, plan and schedule, and Tapal pretends to post. Nothing reaches a real platform.
+![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-- **Installing it:** this page
-- **Using it:** [GUIDE.md](GUIDE.md), also inside Tapal under **Guide**
-- **What is planned:** [PLAN.md](PLAN.md)
+> **Practice mode only, for now.** Tapal cannot connect to real accounts yet. You can write, plan and schedule, and Tapal pretends to post. Nothing reaches a real platform. LinkedIn and Facebook come next.
+
+[What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
+
+## What it does
+
+![Writing a post, with the text on the left and a Facebook preview on the right](docs/images/composer.png)
+
+**Writing**
+
+- One post for several platforms, with a preview for each
+- A separate version for one platform, with its own text, files and time
+- Photos, videos, GIFs and PDFs, plus Reels, Stories and LinkedIn swipe carousels
+- Alt text, first comments and replies, video covers, Threads topics
+- Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
+
+**Planning**
+
+- Two weeks at a glance, a month view, and dragging posts to another day
+- Usual posting times for each platform
+- Ideas: posts that belong together, to schedule, move or copy at once
+- Import a whole month from [folders on your computer](GUIDE.md#importing-from-folders)
+
+**Reliable by design**
+
+- Never sends a post again when it is unsure whether it went out. It asks you to look first
+- Nothing can be scheduled in the past, and a post more than an hour late is held back
+- Drafts save themselves, and most actions can be undone
+- Backup and restore with one command
+
+**Yours**
+
+- Your posts and files stay on your machine. No account with us, no tracking
+- Works on Windows, macOS and Linux, and in the browser on your phone
+- For one person, with one password
 
 ## Install
 
@@ -134,11 +166,38 @@ On a server, build it as in step 1 of [Run it on a server](#run-it-on-a-server),
 
 An older Tapal cannot open data from a newer one, so keep that backup until you are happy.
 
+## The code
+
+Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and everything ends up in one program.
+
+| Where | What is in it |
+|---|---|
+| `main.go` | Starting up, `.env`, commands |
+| `web.go`, `login.go` | The web server, pages, settings, login |
+| `web_posts.go`, `web_ideas.go` | Requests from the page about posts and ideas |
+| `store.go`, `schema.go` | Opening the database, its tables and upgrades |
+| `posts.go`, `ideas.go` | Saving and reading posts and ideas |
+| `scheduler.go`, `prepare.go` | Sending what is due, and getting files ready before that |
+| `publisher.go`, `mock.go` | What every platform has to offer, and the practice one |
+| `limits.go` | What each platform accepts |
+| `media.go`, `picture.go`, `video.go`, `carousel.go` | Uploads, converting pictures, reading videos, making LinkedIn carousels |
+| `folder.go`, `backup.go`, `guide.go` | Folder import, backup and restore, the guide page |
+| `static/` | The page. `static/js/` has one file for each part of it, and `index.html` loads them in order |
+| `docs/api/` | What each platform's API allows, with sources |
+| `deploy/` | The service file for a server |
+
+Tests sit next to the code: `posts.go` has `posts_test.go`. What they share is in `helpers_test.go`.
+
 ## Help and changes
 
-Found a problem? Open an issue with what you did, what happened and what you expected. Leave out passwords and keys.
+**Found a problem?** Open an issue with what you did, what happened and what you expected. Leave out passwords and keys.
 
-Changing the code? Run `go vet ./...` and `go test ./...` first. [PLAN.md](PLAN.md) explains how Tapal works.
+**Changing the code?**
+
+1. Run it with `go run .` and open <http://localhost:8080>. Practice mode never posts anything.
+2. Read the part of [PLAN.md](PLAN.md) about what you are changing. It explains the reasons behind the rules.
+3. Add a test for new behaviour, then run `gofmt -l .`, `go vet ./...` and `go test ./...`. They should all pass, and `gofmt` should list nothing.
+4. If you change what the user sees, change [GUIDE.md](GUIDE.md) too. It is also the guide page inside Tapal.
 
 ## License
 
