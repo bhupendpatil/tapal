@@ -44,8 +44,8 @@ var (
 	listItem    = regexp.MustCompile(`^[-*]\s+(?:\*\*)?([^:*]{1,60}):(?:\*\*)?\s*(.*)`)
 	lastNumber  = regexp.MustCompile(`(\d+)$`)
 	folderDate  = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[-_ ]*(.*)`)
-	tableRow    = regexp.MustCompile(`^\|\s*\**(\d{1,2}:\d{2})\**\s*\|\s*\**([^|*]+?)\**\s*\|(.*)`)
-	whenLine    = regexp.MustCompile(`When:\s*(?:[A-Za-z]{3,9},?\s+)?(?:(\d{1,2})\s+([A-Za-z]{3})[a-z]*,?\s+)?(\d{1,2}:\d{2})`)
+	tableRow    = regexp.MustCompile(`^\|\s*\**(\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\.?)?)\**\s*\|\s*\**([^|*]+?)\**\s*\|(.*)`)
+	whenLine    = regexp.MustCompile(`When:\s*(?:[A-Za-z]{3,9},?\s+)?(?:(\d{1,2})\s+([A-Za-z]{3})[a-z]*,?\s+)?(\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\b)?)`)
 	titleText   = regexp.MustCompile(`Title:\s*["“]([^"”]+)["”]`)
 	topicText   = regexp.MustCompile(`(?i)topic(?: tag)?:\s*\**([^*.\n]{1,50})`)
 	isVideo     = regexp.MustCompile(`(?i)\.(mp4|mov|webm)$`)
@@ -139,7 +139,8 @@ func ReadIdea(fsys fs.FS, dir string, loc *time.Location) (*Idea, error) {
 			if len(ownAlt) == 0 || s.platform == "lp" && len(pageAlt) > 0 {
 				p.Alt = pageAlt
 			}
-			all := strings.Join(s.lines, "\n")
+			// Quoted lines are the post itself, where "When:" can be about an event.
+			all := strings.Join(slices.DeleteFunc(slices.Clone(s.lines), func(l string) bool { return strings.HasPrefix(strings.TrimSpace(l), ">") }), "\n")
 			if t := topicText.FindStringSubmatch(all); t != nil && p.Platform == "th" {
 				p.Topic = strings.TrimSpace(t[1])
 			}
@@ -377,10 +378,16 @@ func when(caption, table string, day time.Time) (time.Time, bool) {
 			d = time.Date(day.Year(), month.Month(), n, 0, 0, 0, 0, day.Location())
 			if d.Before(day.AddDate(0, -6, 0)) {
 				d = d.AddDate(1, 0, 0) // "2 Jan" in a December folder
+			} else if d.After(day.AddDate(0, 6, 0)) {
+				d = d.AddDate(-1, 0, 0) // "30 Dec" in a January folder
 			}
 		}
 	}
+	clock = strings.ToUpper(strings.NewReplacer(" ", "", ".", "").Replace(clock))
 	t, err := time.Parse("15:04", clock)
+	if err != nil {
+		t, err = time.Parse("3:04PM", clock)
+	}
 	if err != nil {
 		return d, false
 	}

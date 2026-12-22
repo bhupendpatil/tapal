@@ -63,8 +63,11 @@ func TestCarouselPDF(t *testing.T) {
 		t.Fatal(err)
 	}
 	pdf := b.String()
-	if !strings.Contains(pdf, string(photo)) {
+	if at := strings.Index(string(photo), "\xff\xdb"); !strings.Contains(pdf, string(photo[at:])) {
 		t.Error("a JPEG should go in as it is")
+	}
+	if strings.Contains(pdf, "Exif") {
+		t.Error("the PDF tells where the photo was taken")
 	}
 	if n := strings.Count(pdf, "/MediaBox [0 0 864.00 1080.00]"); n != 3 {
 		t.Errorf("%d of 3 pages have the shape of the first photo", n)

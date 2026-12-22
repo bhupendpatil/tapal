@@ -120,19 +120,25 @@ func TestPrepareProblems(t *testing.T) {
 	r := newRig(t)
 	r.pub.prepare = func(context.Context, Job) error { return errors.New("connection reset") }
 	p := r.add(30*time.Minute, false, "fb")
+	start := r.clock
 	r.tick()
 	r.tick() // too early to try again
 	if got := r.want(p.ID, scheduled, 0); len(r.pub.prepared) != 1 || !strings.Contains(got.Targets["fb"].Error, "connection reset") {
 		t.Fatalf("%+v", got)
 	}
-	for range 4 {
-		r.clock = r.clock.Add(5 * time.Minute)
+	for r.clock.Before(start.Add(29 * time.Minute)) { // it keeps trying until the time to post
+		r.clock = r.clock.Add(time.Minute)
+		r.tick()
+		r.want(p.ID, scheduled, 0)
+	}
+	if n := len(r.pub.prepared); n < 4 || n > 10 {
+		t.Fatal(n, "tries in half an hour")
+	}
+	for range 30 {
+		r.clock = r.clock.Add(time.Minute)
 		r.tick()
 	}
 	r.want(p.ID, failed, 0)
-	if len(r.pub.prepared) != maxTries {
-		t.Fatal(len(r.pub.prepared))
-	}
 	r.pub.prepare = func(context.Context, Job) error { panic("boom") }
 	p = r.add(0, false, "fb")
 	r.tick()

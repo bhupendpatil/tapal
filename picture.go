@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/draw"
 	_ "image/gif"
 	"image/jpeg"
@@ -41,10 +42,58 @@ func readPicture(path string) (image.Config, string, error) {
 		return c, format, errors.New("it could not be read")
 	case c.Width < 1 || c.Height < 1:
 		return c, format, errors.New("it is empty")
-	case float64(c.Width)*float64(c.Height) > maxPixels:
-		return c, format, fmt.Errorf("it has more than %d megapixels", int(maxPixels/1e6))
+	}
+	most := maxPixels
+	switch c.ColorModel {
+	case color.RGBA64Model, color.NRGBA64Model, color.Gray16Model:
+		most /= 2 // needs twice the memory
+	}
+	if float64(c.Width)*float64(c.Height) > most {
+		return c, format, fmt.Errorf("it has more than %d megapixels", int(most/1e6))
 	}
 	return c, format, nil
+}
+
+// openPicture decodes the whole picture, which finds one that is damaged.
+func openPicture(path string) error {
+	if _, _, err := readPicture(path); err != nil {
+		return err
+	}
+	onePicture.Lock()
+	defer onePicture.Unlock()
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	if _, _, err := image.Decode(f); err != nil {
+		return errors.New("it is damaged, or of a kind that Tapal cannot read")
+	}
+	return nil
+}
+
+// shape is the width of a picture divided by its height, as people see it.
+func shape(path string) (float64, error) {
+	c, format, err := readPicture(path)
+	if err != nil {
+		return 0, err
+	}
+	ratio := float64(c.Width) / float64(c.Height)
+	if format == "jpeg" {
+		f, err := os.Open(path)
+		if err != nil {
+			return 0, err
+		}
+		defer f.Close()
+		head, err := io.ReadAll(io.LimitReader(f, mb))
+		if err != nil {
+			return 0, err
+		}
+		if orientation(head) >= 5 {
+			ratio = 1 / ratio
+		}
+	}
+	return ratio, nil
 }
 
 // fits reports whether the platform takes this picture as it is.

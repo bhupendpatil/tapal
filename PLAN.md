@@ -57,7 +57,7 @@ The server checks these, not only the browser, because folder import and the API
 | LinkedIn | 3,000 UTF-16 units | JPG, PNG, GIF, 36 megapixels | MP4, 500 MB, 3 s to 30 min | PDF 100 MB, 300 pages, title required |
 | X | 280 weighted; link 23, emoji 2; 25,000 with Premium | JPG, PNG, WebP, 5 MB; GIF 15 MB | MP4 or MOV, 512 MB, 20 min | 1 cashtag |
 
-Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
+Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. So is an Instagram feed picture outside 4:5 to 1.91:1, because cropping is the user's choice. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
 
 Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters come with the X connection.
 

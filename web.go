@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log"
@@ -130,28 +131,28 @@ func (w *Web) loggedIn(r *http.Request) (bool, error) {
 }
 
 // shortcut: one limit for everyone, so an attacker can delay the owner's login; count per address if that happens
-func (w *Web) tooMany(addWrong bool) bool {
-	w.mu.Lock()
+func (w *Web) tryPassword(password string) (why string) {
+	w.mu.Lock() // counted and compared in one step, so many tries at once do not get past the limit
 	defer w.mu.Unlock()
 	if time.Since(w.window) > time.Minute {
 		w.window, w.wrong = time.Now(), 0
 	}
-	if addWrong {
-		w.wrong++
+	if w.wrong >= maxLogins {
+		return "wait"
 	}
-	return w.wrong >= maxLogins
+	got, want := sha256.Sum256([]byte(password)), sha256.Sum256([]byte(w.password))
+	if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+		w.wrong++
+		return "wrong"
+	}
+	return ""
 }
 
 func (w *Web) login(rw http.ResponseWriter, r *http.Request) {
-	if w.tooMany(false) {
-		http.Redirect(rw, r, "/login?wait", http.StatusSeeOther)
-		return
-	}
+	http.NewResponseController(rw).SetReadDeadline(time.Now().Add(10 * time.Second)) // nobody can hold a connection open here
 	r.Body = http.MaxBytesReader(rw, r.Body, 4<<10)
-	got, want := sha256.Sum256([]byte(r.PostFormValue("password"))), sha256.Sum256([]byte(w.password))
-	if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
-		w.tooMany(true)
-		http.Redirect(rw, r, "/login?wrong", http.StatusSeeOther)
+	if why := w.tryPassword(r.PostFormValue("password")); why != "" {
+		http.Redirect(rw, r, "/login?"+why, http.StatusSeeOther)
 		return
 	}
 	token, now := rand.Text(), time.Now()
@@ -211,7 +212,7 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 		http.Error(rw, u.msg, http.StatusBadRequest)
 		return
 	}
-	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound, errSettled, errPosted, errNoComment, errOnly, errPast, errStale} {
+	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound, errSettled, errPosted, errNoComment, errOnly, errPast, errStale, errEdited} {
 		if errors.Is(err, known) {
 			msg := known.Error()
 			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)
@@ -670,6 +671,11 @@ func (w *Web) upload(rw http.ResponseWriter, r *http.Request) error {
 		err = f.Sync()
 	}
 	err = errors.Join(err, f.Close())
+	if err == nil && kind == "image" {
+		if why := openPicture(path); why != nil {
+			err = userError{fmt.Sprintf("%s cannot be used: %v.", name, why)}
+		}
+	}
 	var id int64
 	if err == nil {
 		err = w.store.db.QueryRow(`INSERT INTO media (file, name, kind, size) VALUES (?, ?, ?, ?) RETURNING id`, file, name, kind, size).Scan(&id)

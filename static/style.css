@@ -28,7 +28,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 .primary, .primary:hover { background: var(--red); color: var(--on-red); }
 .primary:hover { filter: brightness(1.08); }
 .warn, .warn:hover { background: var(--warn); color: var(--warn-ink); }
-.round { width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--card); font-weight: 700; }
+.round { flex: none; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--card); font-weight: 700; }
 .round:hover { background: var(--soft); }
 
 .top, main { max-width: 52rem; margin: auto; padding: 1.25rem; }
@@ -83,7 +83,7 @@ main { padding-top: .25rem; padding-bottom: 6rem; }
 #month h2 { flex: 1; font-size: 1.25rem; padding-left: .5rem; }
 #month .grid { display: grid; grid-template-columns: repeat(7, 1fr); }
 #month .day { box-shadow: none; font-size: 1rem; }
-#month .out { opacity: .55; }
+#month .out { color: var(--muted); font-weight: 400; }
 
 dialog { border: 0; padding: 0; color: var(--ink); background: var(--bg); }
 dialog::backdrop { background: #2d1b1680; }
@@ -149,7 +149,10 @@ dialog::backdrop { background: #2d1b1680; }
 .rows, .picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
 .picks { max-height: 50vh; overflow: auto; }
 .rows { list-style: none; padding: 0; }
-.rows button, .pick { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .65rem .85rem; border-radius: var(--r-s); background: var(--card); text-align: left; cursor: pointer; }
+.rows li { display: flex; align-items: center; gap: .4rem; }
+.rows .more { background: none; }
+.acc:disabled { cursor: default; }
+.rows button:not(.more), .pick { min-width: 0; display: flex; align-items: center; gap: .75rem; width: 100%; padding: .65rem .85rem; border-radius: var(--r-s); background: var(--card); text-align: left; cursor: pointer; }
 .rows button:hover, .pick:hover { background: var(--soft); }
 .rows button > span:nth-child(2), .pick > span:nth-child(2) { flex: 1; min-width: 0; }
 .rows b, .pick b { display: block; }
@@ -228,11 +231,13 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .shots .pic.pdf small { font-size: .95rem; }
 .issue { margin-bottom: .9rem; padding: .8rem 1.1rem; border-radius: var(--r-s); background: var(--warn); color: var(--warn-ink); font-weight: 600; }
 .issue .link { color: inherit; display: block; }
-#c-cost { margin-top: .6rem; color: var(--muted); font-size: .95rem; }
+#c-story, #c-cost { margin-top: .6rem; color: var(--muted); font-size: .95rem; }
 
 #sheet { margin: auto; width: min(31rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); border-radius: var(--r); padding: 1.5rem; }
 #sheet > * + * { margin-top: 1rem; }
+#sheet { overflow-wrap: anywhere; }
 #sheet h2 { font-size: 1.4rem; }
+#sheet-h:focus { outline: none; }
 #sheet .pill { width: 100%; }
 .todo { background: var(--card); border-radius: var(--r-s); padding: 1rem; }
 .todo .pill { margin-top: .75rem; background: var(--soft); box-shadow: none; }
@@ -265,7 +270,10 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
   #strip .day { flex: 0 0 3.6rem; scroll-snap-align: start; }
   .card .pic { width: 5.5rem; height: 5.5rem; }
   .cols { padding: .5rem 1rem 3rem; }
-  #composer header { padding: .75rem 1rem; gap: .5rem; }
+  #composer header { padding: .75rem 1rem; gap: .5rem; flex-wrap: wrap; }
+  #composer header .pill { padding: 0 1rem; }
+  #c-saved { order: 1; flex: 1 0 100%; } #c-saved:empty { display: none; }
+  #c-close { margin-right: auto; }
   #c-acc { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; }
   .acc { width: auto; font-size: .64rem; letter-spacing: -.01em; } .acc span { width: 2.9rem; height: 2.9rem; } .acc b { right: 0; }
   #c-text { min-height: 9rem; font-size: 1.2rem; padding: 1.1rem; }

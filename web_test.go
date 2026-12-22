@@ -126,7 +126,7 @@ func TestAltTextLimit(t *testing.T) {
 func TestMedia(t *testing.T) {
 	c, w := newClient(t)
 	c.login("correct horse")
-	png := "\x89PNG\r\n\x1a\n" + strings.Repeat("x", 2000)
+	png := string(pngFile(40, 40))
 	rec := c.do("POST", "/media?name=..%2F..%2Fcat.png", png)
 	c.want(rec, 200, `"name":"cat.png","kind":"image"`)
 	var m Media
@@ -141,6 +141,7 @@ func TestMedia(t *testing.T) {
 	c.want(c.do("POST", "/media?name=a.pdf", "%PDF-1.7"), 200, `"pdf"`)
 	c.want(c.do("POST", "/media?name=fake.png", "<html><script>"), 400, "cannot be used")
 	c.want(c.do("POST", "/media?name=a.svg", "<svg xmlns='http://www.w3.org/2000/svg'>"), 400, "cannot be used")
+	c.want(c.do("POST", "/media?name=half.png", png[:len(png)/2]), 400, "half.png cannot be used")
 	c.want(c.do("POST", "/media?name=empty.png", ""), 400, "empty")
 	c.want(c.do("GET", "/media/nope.png", ""), 404, "")
 	if files, _ := os.ReadDir(w.mediaDir); len(files) != 3 {

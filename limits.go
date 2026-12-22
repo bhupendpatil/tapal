@@ -187,6 +187,18 @@ func problem(platform string, p *Post, text string, files []mediaFile) string {
 			if err != nil {
 				return fmt.Sprintf("Picture %d cannot be used: %v.", i+1, err)
 			}
+			if platform != "ig" || kind == "story" {
+				continue
+			}
+			// Instagram takes 4:5 to 1.91:1. A little more is allowed here, because 1200 x 628 is 1.911.
+			switch ratio, err := shape(f.path); {
+			case err != nil:
+				return fmt.Sprintf("Picture %d cannot be used: %v.", i+1, err)
+			case ratio < 0.8*0.99:
+				return fmt.Sprintf("Picture %d is too tall for Instagram. Crop it to 4:5, such as 1080 x 1350, or post it as a Story.", i+1)
+			case ratio > 1.91*1.01:
+				return fmt.Sprintf("Picture %d is too wide for Instagram. Crop it to 1.91:1, such as 1080 x 566.", i+1)
+			}
 		case "video":
 			if why := videoProblem(l, f); why != "" {
 				return why

@@ -91,7 +91,7 @@ func TestMockDataIsNeverUsedForReal(t *testing.T) {
 }
 
 func TestRestoreRefusesOtherZips(t *testing.T) {
-	for _, name := range []string{"../evil.txt", "media/../../evil.png", "media/", "notes.txt"} {
+	for _, name := range []string{"../evil.txt", "media/../../evil.png", "media/.DS_Store", "media/", "notes.txt"} {
 		out := filepath.Join(t.TempDir(), "x.zip")
 		f, _ := os.Create(out)
 		z := zip.NewWriter(f)

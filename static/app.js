@@ -51,6 +51,7 @@ const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 let zone = hereZone();
 const awayOn = d => wall(d.getTime(), zone) !== wall(d.getTime(), hereZone()) && d;
 const usualOn = (id, day) => ACC[id].usual ? zoned(day, ACC[id].usual, zone) : null;
+const nextUsual = () => [0, 1].flatMap(n => lastAcc.map(id => usualOn(id, key(at(n, 0))))).find(d => d > now());
 function slot(day) {
   const usual = lastAcc.map(id => usualOn(id, key(day))).find(Boolean), d = usual || setDay(at(0, 9), day);
   return d < now() && same(day, now()) ? soon() : d;
@@ -59,7 +60,7 @@ function slot(day) {
 /* Server */
 let posts = [], ideas = new Map(), files = new Map(), seen = '';
 function apply({ zone: home, accounts, media, ideas: names, posts: list }) {
-  const text = JSON.stringify([home, accounts, media, names, list]);
+  const text = JSON.stringify([key(now()), home, accounts, media, names, list]); // the day, so "Today" is right after midnight
   if (text === seen) return;
   seen = text;
   zone = home || hereZone();
@@ -74,14 +75,17 @@ function apply({ zone: home, accounts, media, ideas: names, posts: list }) {
 async function api(method, path, body) {
   let r;
   try { r = await fetch(path, { method, body: body && !(body instanceof Blob) ? JSON.stringify(body) : body }); } catch { throw new Error('Tapal is not answering. Check that it is running.'); }
-  if (r.status === 401) location = '/login';
+  if (r.status === 401) {
+    if ($('composer').open && dirty) throw new Error('You are logged out. Log in again in another tab, then save here.');
+    location = '/login';
+  }
   if (!r.ok) throw new Error((await r.text()).trim());
   return r.json();
 }
 const sent = (p, id) => p.targets?.[id]?.status === 'published';
 async function save(p, { draft = false, now = false } = {}) {
   const acc = p.acc.filter(id => !sent(p, id));
-  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', idea: p.idea || 0, options: p.options || {}, draft, now });
+  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', idea: p.idea || 0, options: p.options || {}, revision: p.revision || 0, draft, now });
   apply(r.state);
   return posts.find(q => q.id === r.id);
 }
@@ -91,13 +95,14 @@ const on = d => posts.filter(p => same(p.date, d)).sort((a, b) => a.date - b.dat
 
 /* Toast */
 let toastTimer;
+const bar = $('toast');
 function toast(msg, label, run, sec = 6) {
-  (document.querySelector('dialog[open]') || document.body).append($('toast'));
+  (document.querySelector('dialog[open]') || document.body).append(bar);
   clearTimeout(toastTimer);
-  $('toast').replaceChildren(h('div', {}, msg, label && pill(label, () => { $('toast').replaceChildren(); run(); })));
-  toastTimer = setTimeout(() => $('toast').replaceChildren(), sec * 1000);
+  bar.replaceChildren(h('div', {}, msg, label && pill(label, () => { bar.replaceChildren(); run(); })));
+  toastTimer = setTimeout(() => bar.replaceChildren(), sec * 1000);
 }
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => (document.querySelector('dialog[open]') || document.body).append($('toast')));
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => (document.querySelector('dialog[open]') || document.body).append(bar));
 
 /* Home */
 const canMove = p => ['scheduled', 'draft', 'missed', 'failed'].includes(p.status);
@@ -124,7 +129,7 @@ function goDay(d) {
 const badge = id => h('span', { class: 'badge', 'data-p': id, title: ACC[id].name }, h('span', { 'aria-label': ACC[id].name, role: 'img' }, ACC[id].mark));
 const altOf = (p, m) => p.alt?.[m.id] || '';
 function pic(m, alt = '') {
-  if (m.kind === 'image') return h('img', { class: 'pic', src: m.url, alt, draggable: 'false' });
+  if (m.kind === 'image') return h('img', { class: 'pic', loading: 'lazy', src: m.url, alt, draggable: 'false' });
   if (m.kind === 'video') return h('video', { class: 'pic', src: m.url, muted: true, playsinline: true, preload: 'metadata' });
   return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
 }
@@ -269,8 +274,8 @@ function editIdea(id) {
 function ideaDay(id, copying) {
   const list = ofIdea(id).filter(p => copying || movable(p)), from = list[0].date, stay = ofIdea(id).length - list.length;
   let to = from < now() ? at(0, 0) : from;
-  const box = h('div', { class: 'days' }), date = h('input', { type: 'date', min: key(now()), 'aria-label': 'Another date', onchange: () => { const d = new Date(date.value + 'T00:00'); if (!isNaN(d)) { to = d; draw(); } } });
-  const draw = () => { box.replaceChildren(...Array.from({ length: 14 }, (_, i) => dayButton(at(i, 0), () => { to = at(i, 0); draw(); box.children[i].focus(); }, same(at(i, 0), to)))); date.value = key(to); };
+  const box = h('div', { class: 'days' }), date = h('input', { type: 'date', min: key(now()), max: '2099-12-31', 'aria-label': 'Another date', onblur: () => { date.value = key(to); }, onchange: () => { const d = new Date(date.value + 'T00:00'); if (d.getFullYear() > 1999) { to = d; draw(); } } });
+  const draw = () => { box.replaceChildren(...Array.from({ length: 14 }, (_, i) => dayButton(at(i, 0), () => { to = at(i, 0); draw(); box.children[i].focus(); }, same(at(i, 0), to)))); if (document.activeElement !== date) date.value = key(to); };
   draw();
   sheet(copying ? 'Copy this idea' : 'Move this idea', h('p', {}, `Pick the day for the first post. ${list.length > 1 ? 'The others keep their distance, and every' : 'The'} post keeps its time.`),
     stay > 0 && h('p', {}, `${stay} ${stay === 1 ? 'post stays where it is, because it has' : 'posts stay where they are, because they have'} already gone out or ${stay === 1 ? 'needs' : 'need'} your attention.`),
@@ -281,7 +286,7 @@ function ideaSheet(id) {
   sheet(idea.name,
     h('ul', { class: 'rows' }, list.map(p => h('li', {}, h('button', { type: 'button', 'aria-label': `${p.acc.map(a => ACC[a].name).join(', ')}, ${when(p.date)}, ${TAG[p.status] || 'Scheduled'}`, onclick: closing(() => open(p)) },
       h('span', { class: 'badges' }, p.acc.map(badge)), h('span', {}, h('b', {}, when(p.date)), h('small', {}, [kindFor(p), p.text || p.media[0]?.name].filter(Boolean).join(' · '))),
-      p.status === 'draft' && p.date < now() ? h('span', { class: 'tag bad' }, 'Past') : tagOf(p))))),
+      p.status === 'draft' && p.date < now() ? h('span', { class: 'tag bad' }, 'Past') : tagOf(p)), h('button', { type: 'button', class: 'round more', 'aria-label': `More for ${p.acc.map(a => ACC[a].name).join(', ')}, ${when(p.date)}`, onclick: () => menu(p) }, '⋯')))),
     idea.notes && h('details', { open: drafts.length > 0 }, h('summary', {}, 'Before posting'), h('p', { class: 'notes' }, idea.notes)),
     drafts.length > 0 && pill(drafts.length > 1 ? `Schedule all ${drafts.length} drafts` : 'Schedule the draft', () => scheduleAll(id), 'primary'),
     pill('Edit name and notes', () => editIdea(id)), list.some(movable) && pill('Move to another day', () => ideaDay(id)), pill('Copy to another day', () => ideaDay(id, true)), cancel());
@@ -313,7 +318,16 @@ function todo() {
     return ['This post was missed', `${p.text} ${why}`, 'Pick a new time', () => mover(p)];
   }), ...posts.flatMap(p => badComments(p).map(id => [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
 }
+// Drawing again must not lose the place of someone who uses the keyboard.
 function render() {
+  const el = document.activeElement, box = el?.closest('.card, #strip'), n = box && [...box.querySelectorAll('a, button')].indexOf(el);
+  const post = box?.querySelector('.open')?.dataset, day = box?.closest('.group')?.id;
+  drawHome();
+  if (!box || el.isConnected) return;
+  const again = box.id ? $('strip') : (document.querySelector(post.id ? `.card:has([data-id="${post.id}"])` : `#${day} .card:has([data-idea="${post.idea}"])`));
+  again?.querySelectorAll('a, button')[n]?.focus({ preventScroll: true });
+}
+function drawHome() {
   const n = todo().length;
   $('fix').hidden = !n;
   $('fix').textContent = `${n} to fix`;
@@ -348,9 +362,11 @@ async function move(p, date) {
 
 /* Sheets */
 function sheet(title, ...kids) {
-  $('sheet').replaceChildren(h('h2', { id: 'sheet-h' }, title), ...kids.flat().filter(Boolean));
+  const keep = $('sheet').contains(bar) && bar;
+  $('sheet').replaceChildren(...[h('h2', { id: 'sheet-h', tabindex: '-1' }, title), ...kids.flat(), keep].filter(Boolean));
   $('sheet').setAttribute('aria-labelledby', 'sheet-h');
   if (!$('sheet').open) $('sheet').showModal();
+  else $('sheet-h').focus(); // the button that led here is gone
 }
 const closing = f => () => { $('sheet').close(); f(); };
 const cancel = () => pill('Close', () => $('sheet').close());
@@ -374,9 +390,10 @@ async function remove(p, sure) {
 const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, options: { ...p.options }, per: { ...p.per }, date: slot(at(1, 9)) });
 function picker(get, set, days = 14) {
   const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
-  const date = h('input', { type: 'date', 'aria-label': 'Another date', onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (!isNaN(d)) { set(d); draw(); } } });
+  const date = h('input', { type: 'date', min: key(now()), max: '2099-12-31', 'aria-label': 'Another date', onblur: () => { date.value = key(get()); }, onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (d.getFullYear() > 1999) { set(d); draw(); } } });
   const late = h('p', { class: 'issue late', role: 'status', hidden: true }, 'That time has already passed. Pick a later one.');
-  const draw = () => { late.hidden = get() >= now(); date.min = key(now()); box.replaceChildren(...Array.from({ length: days }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); time.value = hm(get()); date.value = key(get()); };
+  // While someone types a date, it changes with every key. Writing it back would throw away what they typed.
+  const draw = () => { late.hidden = get() >= now(); box.replaceChildren(...Array.from({ length: days }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); if (document.activeElement !== time) time.value = hm(get()); if (document.activeElement !== date) date.value = key(get()); };
   draw();
   return [box, h('div', { class: 'time' }, 'at', time, 'or on', date), late];
 }
@@ -471,7 +488,7 @@ function mode(m) {
 $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
 function compose(from = {}, post = null) {
   orig = post;
-  w = { id: post?.id, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : soon() };
+  w = { id: post?.id, revision: post?.revision, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-saved').textContent = '';
@@ -520,13 +537,12 @@ function settings() {
     }, 'primary'), cancel());
 }
 $('settings').onclick = settings;
-function autosave() {
+function autosave(mine = w) {
   clearTimeout(saveTimer);
-  const mine = w;
   return queue = queue.then(async () => {
     let note = '', saved = !mine.done;
     if (!mine.done && (mine.id || !blank(mine))) {
-      try { const p = await save(mine, { draft: true }); mine.id = p.id; if (w === mine) orig = p; note = 'Draft saved'; } catch (e) { saved = false; note = 'Not saved. ' + e.message; }
+      try { const p = await save(mine, { draft: true }); mine.id = p.id; mine.revision = p.revision; if (w === mine) orig = p; note = 'Draft saved'; } catch (e) { saved = false; note = 'Not saved. ' + e.message; }
     }
     if (w === mine) $('c-saved').textContent = note;
     return saved;
@@ -582,7 +598,7 @@ function toggle(id) {
 }
 function draw() {
   const keep = document.activeElement?.dataset?.acc;
-  $('c-acc').replaceChildren(...Object.entries(ACC).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id); return h('button', { type: 'button', class: 'acc', 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, a.mark), a.name, bad && h('b', {}, '!')); }));
+  $('c-acc').replaceChildren(...Object.entries(ACC).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id); return h('button', { type: 'button', class: 'acc', disabled: had, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : a.mark), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
   if (keep) $('c-acc').querySelector(`[data-acc=${keep}]`)?.focus();
   const t = w.text;
   if ($('c-text').value !== t) $('c-text').value = t;
@@ -606,6 +622,7 @@ function drawOptions() {
   const o = w.options, meta = w.acc.some(id => id === 'fb' || id === 'ig'), video = w.media.some(m => m.kind === 'video'), cover = files.get(o.cover);
   $('c-kind-box').hidden = !meta;
   $('c-kind').value = o.kind || '';
+  $('c-story').hidden = !w.acc.some(id => kindOf(id, o) === 'Story') || !w.text.trim();
   const swipe = w.acc.some(id => swipes(id, o, w.media));
   $('c-photos-box').hidden = !(w.acc.some(linked) && slides(w.media));
   $('c-photos').value = o.carousel ? '1' : '';
@@ -691,19 +708,27 @@ async function commit(options) {
 $('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (!ready(true)) return; const p = await commit(); if (p) toast(`Scheduled for ${when(p.date)}.`); };
 $('c-now').onclick = async () => {
   if (!ready(false)) return;
+  const date = w.date, planned = orig?.status === 'scheduled';
   const p = await commit({ now: true });
-  if (p) toast('Posting in a few seconds…', 'Undo', () => save(p, { draft: true }).then(q => { compose(q, q); toast('Stopped. It is a draft now.'); }, tell), 5);
+  if (p) toast('Posting in a few seconds…', 'Undo', () => {
+    const draft = !planned || date < now();
+    save({ ...p, date }, { draft }).then(q => { if (draft) compose(q, q); else focusPost(q); toast(draft ? 'Stopped. It is a draft now.' : `Stopped. It is planned for ${when(date)} again.`); }, tell);
+  }, 5);
 };
 $('composer').addEventListener('close', async () => {
   const kept = w, was = orig;
   was ? focusPost(was) : $('write').focus();
   if (finished || !dirty) return;
   if (!drafting()) return toast('Your changes were not saved.', 'Keep editing', () => { compose(kept, was); changed(); });
-  if (!blank(kept)) { await autosave(); return toast(kept.id ? `Kept as a draft for ${when(kept.date)}.` : 'This draft could not be saved.', !kept.id && 'Open it again', () => { compose(kept); changed(); }); }
+  if (!blank(kept) || kept.adding) {
+    const ok = await autosave(kept);
+    return toast(ok ? `Kept as a draft for ${when(kept.date)}.` : 'Your last changes could not be saved.', !ok && 'Open it again', () => { compose(kept, was); changed(); }, ok ? 6 : 30);
+  }
   clearTimeout(saveTimer);
   await queue;
   if (kept.id) api('DELETE', '/posts/' + kept.id).then(r => apply(r.state), tell);
 });
+addEventListener('beforeunload', e => { if (uploads || $('composer').open && dirty && !finished && !(drafting() && $('c-saved').textContent === 'Draft saved')) e.preventDefault(); });
 $('c-close').onclick = () => $('composer').close();
 $('c-text').oninput = e => { w.text = e.target.value; changed(); };
 $('c-comment').oninput = e => { w.comment = e.target.value; changed(); };
@@ -711,13 +736,18 @@ $('c-first').onclick = () => { commenting = true; draw(); $('c-comment').focus()
 $('c-add').onclick = () => $('c-file').click();
 $('c-file').onchange = e => { add(e.target.files); e.target.value = ''; };
 async function add(list) {
-  const mine = w;
+  const mine = w, draft = drafting(), refused = [];
+  mine.adding = (mine.adding || 0) + 1;
   for (const f of [...list]) {
     uploads++;
     $('c-add').textContent = 'Adding…';
-    try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); mine.media.push(m); files.set(m.id, m); if (m.kind === 'pdf') mine.options.title ||= f.name.replace(/\.pdf$/i, ''); if (w === mine && $('composer').open) changed(); } catch (e) { tell(e); }
+    try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); mine.media.push(m); files.set(m.id, m); if (m.kind === 'pdf') mine.options.title ||= f.name.replace(/\.pdf$/i, ''); if (w === mine && $('composer').open) changed(); } catch (e) { refused.push(e.message); }
     if (!--uploads) $('c-add').textContent = '+ Photo, video or PDF';
   }
+  mine.adding--;
+  if (refused.length) toast(refused.length > 1 ? `${refused.length} files were not added. ${refused[0]}` : refused[0], '', null, 10);
+  // The window was closed before the upload ended.
+  if (draft && !mine.done && mine.media.length && !(w === mine && $('composer').open)) toast(await autosave(mine) ? `Your file was added to the draft for ${when(mine.date)}.` : 'Your file could not be added to the draft.');
 }
 $('composer').addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
 const hasFiles = e => e.dataTransfer?.types.includes('Files');

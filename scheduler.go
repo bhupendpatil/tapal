@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -28,6 +29,7 @@ const (
 
 type Job struct {
 	target, post      int64
+	due               time.Time
 	prep              string
 	revision, claimed int64
 	Account, Platform string
@@ -242,8 +244,12 @@ func (s *Scheduler) prepare(id int64) {
 		if !errors.As(err, &no) && !errors.As(err, &later) {
 			err = RetryLater{"Getting this ready did not work: " + err.Error(), time.Duration((tries+1)*(tries+1)) * time.Minute}
 		}
-		status, msg, next := s.outcome(err, tries+1, "")
-		s.save(id, `UPDATE targets SET status = ?, error = ?, tries = ?, next_try = ?, prep = ''`+mine, status, msg, tries+1, next, id, job.post, job.revision)
+		tries++
+		if s.now().Before(job.due) {
+			tries = min(tries, maxTries-1) // there is time, so an internet outage now must not end it
+		}
+		status, msg, next := s.outcome(err, tries, "")
+		s.save(id, `UPDATE targets SET status = ?, error = ?, tries = ?, next_try = ?, prep = ''`+mine, status, msg, tries, next, id, job.post, job.revision)
 		return
 	}
 	// next_try is now, so a post whose upload took long is sent late instead of being called missed.
@@ -276,8 +282,9 @@ func (s *Scheduler) addFiles(job *Job) (remove func(), err error) {
 		return nil, err
 	}
 	remove = func() { os.RemoveAll(dir) }
+	kept := false
 	defer func() {
-		if err != nil {
+		if !kept { // also after a crash in a picture library
 			remove()
 		}
 	}()
@@ -285,7 +292,7 @@ func (s *Scheduler) addFiles(job *Job) (remove func(), err error) {
 	defer onePicture.Unlock()
 	if isCarousel(job.Platform, job.Options, files) {
 		path, err := carouselFile(dir, files)
-		job.Files = []string{path}
+		job.Files, kept = []string{path}, err == nil
 		return remove, err
 	}
 	l := platforms[job.Platform]
@@ -301,7 +308,7 @@ func (s *Scheduler) addFiles(job *Job) (remove func(), err error) {
 				}
 			}
 			if err != nil {
-				return remove, fmt.Errorf("picture %d could not be converted for %s: %w", i+1, l.name, err)
+				return nil, pictureError(fmt.Errorf("picture %d could not be converted for %s: %w", i+1, l.name, err))
 			}
 		}
 		if i < len(files) {
@@ -310,7 +317,17 @@ func (s *Scheduler) addFiles(job *Job) (remove func(), err error) {
 			job.CoverFile = path
 		}
 	}
+	kept = true
 	return remove, nil
+}
+
+// pictureError gives up on a picture that cannot be used. Trying again only helps when the disk was the problem.
+func pictureError(err error) error {
+	var disk *fs.PathError
+	if errors.As(err, &disk) {
+		return err
+	}
+	return Rejected{"This was not sent: " + err.Error()}
 }
 
 func carouselFile(dir string, files []mediaFile) (string, error) {
@@ -325,7 +342,7 @@ func carouselFile(dir string, files []mediaFile) (string, error) {
 	err = writeCarousel(f, paths)
 	info, statErr := f.Stat()
 	if err = errors.Join(err, statErr, f.Close()); err != nil {
-		return "", fmt.Errorf("the LinkedIn carousel could not be made: %w", err)
+		return "", pictureError(fmt.Errorf("the LinkedIn carousel could not be made: %w", err))
 	}
 	if info.Size() > maxPDF {
 		return "", Rejected{"This carousel is over 100 MB, which is LinkedIn's limit. Use fewer or smaller photos."}
@@ -453,17 +470,17 @@ func (s *Scheduler) load(id int64) (Job, int, error) {
 	job, tries := Job{target: id}, 0
 	var files, options string
 	var own sql.NullString
-	var attempt int64
+	var attempt, due int64
 	err := s.store.db.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, `+attached+`, t.tries, t.remote_id,
 		coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment), p.options,
-		p.id, p.revision, t.prep, t.prep_revision, t.prep_state, t.attempt_at FROM targets t
+		p.id, p.revision, t.prep, t.prep_revision, t.prep_state, t.attempt_at, p.run_at FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
 		Scan(&job.Account, &job.Platform, &job.Text, &own, &files, &tries, &job.RemoteID, &job.Comment, &options,
-			&job.post, &job.revision, &job.prep, &job.claimed, &job.Prepared, &attempt)
+			&job.post, &job.revision, &job.prep, &job.claimed, &job.Prepared, &attempt, &due)
 	if err != nil {
 		return job, tries, err
 	}
-	job.Attempt = time.UnixMilli(attempt)
+	job.Attempt, job.due = time.UnixMilli(attempt), time.UnixMilli(due)
 	if own.Valid {
 		job.Text = own.String
 	}

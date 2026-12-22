@@ -35,6 +35,7 @@ var (
 	errNoComment = errors.New("Tapal cannot send this comment: add it on the platform yourself")
 	errNotFound  = errors.New("this post no longer exists")
 	errOnly      = errors.New("this post goes to only one place, so it already is a separate version")
+	errEdited    = errors.New("this post was changed in another window: copy what you need, then close and open it again")
 	errStale     = errors.New("these posts have changed meanwhile: close this window and try again")
 	errPast      = errors.New("on that day, the time of at least one post has already passed: pick a later day")
 	errSettled   = errors.New("this is already settled: close this window to see the result")
@@ -150,7 +151,9 @@ type Post struct {
 	Comment string            `json:"comment"`
 	Idea    int64             `json:"idea,omitempty"`
 	Options Options           `json:"options"`
-	Targets map[string]Target `json:"targets"`
+	// Revision counts the edits. A save that names an older one is refused; 0 is not checked.
+	Revision int64             `json:"revision"`
+	Targets  map[string]Target `json:"targets"`
 }
 
 type Store struct{ db *sql.DB }
@@ -358,6 +361,13 @@ func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
 		if err != nil {
 			return err
 		}
+		var revision int64
+		if err := tx.QueryRow(`SELECT revision FROM posts WHERE id = ?`, id).Scan(&revision); err != nil {
+			return err
+		}
+		if p.Revision != 0 && p.Revision != revision {
+			return errEdited
+		}
 		for acc, st := range statuses {
 			done[acc] = st == published
 			if done[acc] && asDraft {
@@ -521,6 +531,13 @@ func (s *Store) SplitPost(id int64, account string) (int64, error) {
 		if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND account_id = ?`, id, account); err != nil {
 			return err
 		}
+		// The original has changed too: a window that still shows this account must not add it again.
+		if _, err := tx.Exec(`UPDATE posts SET revision = revision + 1 WHERE id = ?`, id); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE targets SET prep = '', prep_state = '' WHERE post_id = ? AND status = ?`, id, scheduled); err != nil {
+			return err
+		}
 		if own, ok := p.Per[account]; ok {
 			p.Text = own
 		}
@@ -528,7 +545,7 @@ func (s *Store) SplitPost(id int64, account string) (int64, error) {
 		if err := tx.QueryRow(`SELECT draft FROM posts WHERE id = ?`, id).Scan(&isDraft); err != nil {
 			return err
 		}
-		p.ID, p.Acc, p.Per = 0, []string{account}, nil
+		p.ID, p.Revision, p.Acc, p.Per = 0, 0, []string{account}, nil
 		// One that failed or was missed waits as a draft, so splitting never sends anything.
 		if err := savePost(tx, p, isDraft || statuses[account] != scheduled); err != nil {
 			return err
@@ -617,7 +634,7 @@ func (s *Store) Posts() ([]*Post, error) { return readPosts(s.db) }
 func readPosts(db interface {
 	Query(string, ...any) (*sql.Rows, error)
 }) ([]*Post, error) {
-	rows, err := db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
+	rows, err := db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, p.revision, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -625,16 +642,16 @@ func readPosts(db interface {
 	defer rows.Close()
 	out, drafts := []*Post{}, map[int64]bool{}
 	for rows.Next() {
-		var id, runAt, idea int64
+		var id, runAt, idea, revision int64
 		var text, files, comment, options string
 		var isDraft bool
 		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
 		var checking sql.NullBool
-		if err := rows.Scan(&id, &text, &files, &comment, &options, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking); err != nil {
+		if err := rows.Scan(&id, &text, &files, &comment, &options, &revision, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
-			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Idea: idea, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
+			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Idea: idea, Revision: revision, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
 			if err := json.Unmarshal([]byte(options), &p.Options); err != nil {
 				return nil, err
 			}

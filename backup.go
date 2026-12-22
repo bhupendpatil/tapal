@@ -49,16 +49,19 @@ func Backup(dir, out string) (err error) {
 		}
 	}()
 	z := zip.NewWriter(f)
-	files, err := filepath.Glob(filepath.Join(dir, "media", "*"))
-	if err != nil {
+	files, err := os.ReadDir(filepath.Join(dir, "media"))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	if err := addFile(z, "tapal.db", snap, zip.Deflate); err != nil {
 		return err
 	}
 	for _, m := range files {
+		if !mediaName.MatchString(m.Name()) {
+			continue // not Tapal's, such as .DS_Store
+		}
 		// A file can be cleaned up while the backup runs. Then no post uses it.
-		if err := addFile(z, "media/"+filepath.Base(m), m, zip.Store); err != nil && !errors.Is(err, os.ErrNotExist) {
+		if err := addFile(z, "media/"+m.Name(), filepath.Join(dir, "media", m.Name()), zip.Store); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
@@ -89,8 +92,10 @@ func addFile(z *zip.Writer, name, from string, method uint16) error {
 // has already gone out. keepSchedule is for when nothing has been posted since the backup.
 func Restore(dir, from string, now time.Time, keepSchedule bool) error {
 	db := filepath.Join(dir, "tapal.db")
-	if _, err := os.Stat(db); !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%s already has posts in it: stop Tapal and move that folder away first", dir)
+	for _, end := range []string{"", "-wal", "-shm"} { // a left over log would be mixed into the restored data
+		if _, err := os.Stat(db + end); !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("%s already has posts in it: stop Tapal and move that folder away first", dir)
+		}
 	}
 	z, err := zip.OpenReader(from)
 	if err != nil {
@@ -101,12 +106,17 @@ func Restore(dir, from string, now time.Time, keepSchedule bool) error {
 		return err
 	}
 	part, found := db+".restoring", false
+	os.Remove(part + "-wal") // from a restore that was cut off
+	os.Remove(part + "-shm")
 	for _, f := range z.File {
 		to := part
 		if f.Name != "tapal.db" {
 			folder, name := path.Split(f.Name)
-			if folder != "media/" || !mediaName.MatchString(name) {
+			if folder != "media/" {
 				return fmt.Errorf("%s is not a Tapal backup: it contains %q", from, f.Name)
+			}
+			if !mediaName.MatchString(name) {
+				continue // older backups can hold files such as .DS_Store
 			}
 			to = filepath.Join(dir, "media", name)
 		} else {

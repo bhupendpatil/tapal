@@ -99,12 +99,34 @@ func jpegFor(path string) (data []byte, width, height int, space string, turn in
 	if err != nil {
 		return nil, 0, 0, "", 0, err
 	}
-	if space = map[color.Model]string{color.GrayModel: "DeviceGray", color.YCbCrModel: "DeviceRGB"}[c.ColorModel]; format == "jpeg" && space != "" {
+	if format == "jpeg" && (c.ColorModel == color.GrayModel || c.ColorModel == color.YCbCrModel) {
+		space = "DeviceRGB"
+		if c.ColorModel == color.GrayModel {
+			space = "DeviceGray"
+		}
 		if data, err = os.ReadFile(path); err == nil {
 			_, err = jpeg.Decode(bytes.NewReader(data)) // finds a file that is cut off
 		}
-		return data, c.Width, c.Height, space, orientation(data), err
+		return withoutExif(data), c.Width, c.Height, space, orientation(data), err
 	}
 	data, size, err := toJPEG(path, maxPDF)
 	return data, size.X, size.Y, "DeviceRGB", 1, err
+}
+
+// withoutExif leaves out what a camera notes about a photo, such as where it was taken, because
+// people may download the PDF. The picture itself stays the same.
+func withoutExif(b []byte) []byte {
+	if len(b) < 2 {
+		return b
+	}
+	out, at := bytes.Clone(b[:2]), 2
+	jpegParts(b, func(marker byte, part []byte) bool {
+		next := at + 4 + len(part)
+		if marker != 0xE1 {
+			out = append(out, b[at:next]...)
+		}
+		at = next
+		return true
+	})
+	return append(out, b[at:]...)
 }
