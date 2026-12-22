@@ -1,0 +1,107 @@
+// Tapal is a small, self-hosted social post scheduler for one person.
+package main
+
+import (
+	"bufio"
+	"cmp"
+	"context"
+	"errors"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+)
+
+func main() {
+	log.SetFlags(log.LstdFlags)
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func run() error {
+	if err := loadEnv(".env"); err != nil {
+		return err
+	}
+	password := os.Getenv("TAPAL_PASSWORD")
+	if len(password) < 8 {
+		return errors.New("set TAPAL_PASSWORD in .env to at least 8 characters")
+	}
+	if os.Getenv("TAPAL_MOCK") != "true" {
+		return errors.New("this version can only pretend to post: set TAPAL_MOCK=true in .env")
+	}
+	dir := cmp.Or(os.Getenv("TAPAL_DATA_DIR"), "data")
+	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
+		return err
+	}
+
+	// Taking the port first stops a second copy from touching posts the first one is sending.
+	ln, err := net.Listen("tcp", cmp.Or(os.Getenv("TAPAL_ADDR"), "127.0.0.1:8080"))
+	if err != nil {
+		return err
+	}
+	store, err := OpenStore(filepath.Join(dir, "tapal.db"))
+	if err != nil {
+		return err
+	}
+	defer store.Close()
+	if err := addMockAccounts(store); err != nil {
+		return err
+	}
+	sched := &Scheduler{store: store, pub: mockPublisher{}, now: time.Now}
+	if err := sched.Recover(); err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	web := &Web{store: store, password: password, mediaDir: filepath.Join(dir, "media"),
+		secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://")}
+	srv := &http.Server{Handler: web.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("web server: %v", err)
+			stop()
+		}
+	}()
+	log.Printf("Tapal is running at http://%s (mock mode: nothing is really posted)", ln.Addr())
+
+	sched.Run(ctx) // returns after a stop signal, once posts being sent have finished
+	end, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return srv.Shutdown(end)
+}
+
+// loadEnv reads KEY=value lines. Variables that are already set win.
+func loadEnv(path string) error {
+	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	lines := bufio.NewScanner(f)
+	for lines.Scan() {
+		key, val, ok := strings.Cut(strings.TrimSpace(lines.Text()), "=")
+		if !ok || strings.HasPrefix(key, "#") {
+			continue
+		}
+		key, val = strings.TrimSpace(key), strings.TrimSpace(val)
+		if n := len(val); n > 1 && (val[0] == '"' || val[0] == '\'') && val[n-1] == val[0] {
+			val = val[1 : n-1]
+		}
+		if _, set := os.LookupEnv(key); !set {
+			if err := os.Setenv(key, val); err != nil {
+				return err
+			}
+		}
+	}
+	return lines.Err()
+}

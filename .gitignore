@@ -1,0 +1,12 @@
+# Secrets and user data
+.env
+/data/
+*.zip
+
+# Builds
+/tapal
+/tapal.exe
+/dist/
+
+# Local tools
+.DS_Store

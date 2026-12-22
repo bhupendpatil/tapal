@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tapal</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="brand"><span aria-hidden="true">t</span>Tapal</h1>
+  <button id="fix" class="pill warn" type="button"></button>
+  <button id="month-btn" class="pill" type="button" aria-expanded="false">Month</button>
+</header>
+<main>
+  <button id="write" type="button"><span>What do you want to post?</span><b aria-hidden="true">+</b></button>
+  <section id="month" aria-label="Month" hidden></section>
+  <nav id="strip" aria-label="Next two weeks"></nav>
+  <div id="feed"></div>
+  <form method="post" action="/logout"><button class="link">Log out</button></form>
+</main>
+
+<dialog id="composer" aria-label="Write a post">
+  <form>
+    <header>
+      <button id="c-close" class="round" type="button" aria-label="Close">✕</button>
+      <span id="c-saved" role="status"></span>
+      <button id="c-now" class="pill" type="button">Post now</button>
+      <button id="c-go" class="pill primary" type="submit">Schedule</button>
+    </header>
+    <div class="cols">
+      <div class="write">
+        <div id="c-acc" role="group" aria-label="Post to"></div>
+        <p id="c-only" hidden></p>
+        <textarea id="c-text" aria-label="Post text" placeholder="What do you want to post?"></textarea>
+        <ul id="c-media" aria-label="Attached files"></ul>
+        <div class="tools">
+          <button id="c-add" class="pill" type="button">+ Photo, video or PDF</button>
+          <span id="c-count"></span>
+          <input id="c-file" type="file" accept="image/*,video/*,application/pdf" multiple hidden>
+        </div>
+        <fieldset id="c-when"><legend>When</legend></fieldset>
+      </div>
+      <section class="look" aria-label="Preview"></section>
+    </div>
+  </form>
+</dialog>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+<script id="state" type="application/json">{{STATE}}</script>
+<script src="/app.js"></script>
+</body>
+</html>

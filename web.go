@@ -1,0 +1,478 @@
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+)
+
+//go:embed static
+var embedded embed.FS
+
+const (
+	sessionFor   = 30 * 24 * time.Hour
+	maxLogins    = 10 // wrong passwords allowed per minute
+	maxUpload    = 1 << 30
+	undoTime     = 6 * time.Second
+	maxTextBytes = 256 << 10
+)
+
+type Web struct {
+	store    *Store
+	password string
+	mediaDir string
+	secure   bool
+
+	mu     sync.Mutex
+	wrong  int
+	window time.Time
+}
+
+type Account struct {
+	ID       string `json:"id"`
+	Platform string `json:"platform"`
+	Name     string `json:"name"`
+}
+
+type Media struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	URL  string `json:"url"`
+}
+
+type State struct {
+	Accounts []Account `json:"accounts"`
+	Media    []Media   `json:"media"`
+	Posts    []*Post   `json:"posts"`
+}
+
+func (w *Web) Handler() http.Handler {
+	files, err := fs.Sub(embedded, "static")
+	if err != nil {
+		panic(err)
+	}
+	file := func(name string) http.HandlerFunc {
+		return func(rw http.ResponseWriter, r *http.Request) { http.ServeFileFS(rw, r, files, name) }
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /style.css", file("style.css"))
+	mux.HandleFunc("GET /app.js", file("app.js"))
+	mux.HandleFunc("GET /login", file("login.html"))
+	mux.HandleFunc("POST /login", w.login)
+	mux.HandleFunc("POST /logout", w.logout)
+	mux.HandleFunc("GET /{$}", w.private(w.home))
+	mux.HandleFunc("GET /state", w.private(func(rw http.ResponseWriter, r *http.Request) error { return w.reply(rw, 0) }))
+	mux.HandleFunc("POST /posts", w.private(w.savePost))
+	mux.HandleFunc("DELETE /posts/{id}", w.private(w.deletePost))
+	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
+	mux.HandleFunc("POST /media", w.private(w.upload))
+	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
+
+	// Refuses changes sent by other websites.
+	safe := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		h := rw.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		safe.ServeHTTP(rw, r)
+	})
+}
+
+/* Login */
+
+// The password is part of the hash, so changing it logs every device out.
+func (w *Web) sessionHash(token string) string {
+	sum := sha256.Sum256([]byte(token + "\x00" + w.password))
+	return hex.EncodeToString(sum[:])
+}
+
+func (w *Web) loggedIn(r *http.Request) (bool, error) {
+	c, err := r.Cookie("tapal")
+	if err != nil {
+		return false, nil
+	}
+	var n int
+	err = w.store.db.QueryRow(`SELECT count(*) FROM sessions WHERE hash = ? AND expires_at > ?`, w.sessionHash(c.Value), time.Now().UnixMilli()).Scan(&n)
+	return n == 1, err
+}
+
+// shortcut: one limit for everyone, so an attacker can delay the owner's login; count per address if that happens
+func (w *Web) tooMany(addWrong bool) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if time.Since(w.window) > time.Minute {
+		w.window, w.wrong = time.Now(), 0
+	}
+	if addWrong {
+		w.wrong++
+	}
+	return w.wrong >= maxLogins
+}
+
+func (w *Web) login(rw http.ResponseWriter, r *http.Request) {
+	if w.tooMany(false) {
+		http.Redirect(rw, r, "/login?wait", http.StatusSeeOther)
+		return
+	}
+	r.Body = http.MaxBytesReader(rw, r.Body, 4<<10)
+	got, want := sha256.Sum256([]byte(r.PostFormValue("password"))), sha256.Sum256([]byte(w.password))
+	if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+		w.tooMany(true)
+		http.Redirect(rw, r, "/login?wrong", http.StatusSeeOther)
+		return
+	}
+	token, now := rand.Text(), time.Now()
+	_, err := w.store.db.Exec(`DELETE FROM sessions WHERE expires_at <= ?`, now.UnixMilli())
+	if err == nil {
+		_, err = w.store.db.Exec(`INSERT INTO sessions (hash, expires_at) VALUES (?, ?)`, w.sessionHash(token), now.Add(sessionFor).UnixMilli())
+	}
+	if err != nil {
+		w.fail(rw, err)
+		return
+	}
+	http.SetCookie(rw, &http.Cookie{Name: "tapal", Value: token, Path: "/", MaxAge: int(sessionFor.Seconds()), HttpOnly: true, Secure: w.secure, SameSite: http.SameSiteLaxMode})
+	http.Redirect(rw, r, "/", http.StatusSeeOther)
+}
+
+func (w *Web) logout(rw http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie("tapal"); err == nil {
+		if _, err := w.store.db.Exec(`DELETE FROM sessions WHERE hash = ?`, w.sessionHash(c.Value)); err != nil {
+			w.fail(rw, err)
+			return
+		}
+	}
+	http.SetCookie(rw, &http.Cookie{Name: "tapal", Path: "/", MaxAge: -1})
+	http.Redirect(rw, r, "/login", http.StatusSeeOther)
+}
+
+// userError is safe to show in the browser. Anything else is logged and hidden.
+type userError struct{ msg string }
+
+func (e userError) Error() string { return e.msg }
+
+func (w *Web) private(f func(http.ResponseWriter, *http.Request) error) http.HandlerFunc {
+	return func(rw http.ResponseWriter, r *http.Request) {
+		ok, err := w.loggedIn(r)
+		if err != nil {
+			w.fail(rw, err)
+			return
+		}
+		if !ok && r.URL.Path == "/" {
+			http.Redirect(rw, r, "/login", http.StatusSeeOther)
+			return
+		}
+		if !ok {
+			http.Error(rw, "Please log in again.", http.StatusUnauthorized)
+			return
+		}
+		rw.Header().Set("Cache-Control", "no-store")
+		if err := f(rw, r); err != nil {
+			w.fail(rw, err)
+		}
+	}
+}
+
+func (w *Web) fail(rw http.ResponseWriter, err error) {
+	var u userError
+	if errors.As(err, &u) {
+		http.Error(rw, u.msg, http.StatusBadRequest)
+		return
+	}
+	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound} {
+		if errors.Is(err, known) {
+			msg := known.Error()
+			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)
+			return
+		}
+	}
+	log.Printf("web: %v", err)
+	http.Error(rw, "Something went wrong inside Tapal. Its log has the details.", http.StatusInternalServerError)
+}
+
+/* Pages and posts */
+
+func (w *Web) state() (*State, error) {
+	st := &State{Accounts: []Account{}, Media: []Media{}}
+	rows, err := w.store.db.Query(`SELECT id, platform, name FROM accounts ORDER BY rowid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var a Account
+		if err := rows.Scan(&a.ID, &a.Platform, &a.Name); err != nil {
+			return nil, err
+		}
+		st.Accounts = append(st.Accounts, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	media, err := w.store.db.Query(`SELECT id, name, kind, file FROM media ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer media.Close()
+	for media.Next() {
+		var m Media
+		if err := media.Scan(&m.ID, &m.Name, &m.Kind, &m.URL); err != nil {
+			return nil, err
+		}
+		m.URL = "/media/" + m.URL
+		st.Media = append(st.Media, m)
+	}
+	if err := media.Err(); err != nil {
+		return nil, err
+	}
+	st.Posts, err = w.store.Posts()
+	return st, err
+}
+
+// home sends the page with its posts already inside, so there is no loading screen.
+func (w *Web) home(rw http.ResponseWriter, r *http.Request) error {
+	st, err := w.state()
+	if err != nil {
+		return err
+	}
+	page, err := embedded.ReadFile("static/index.html")
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(st) // escapes <, > and &, so post text cannot close the script tag
+	if err != nil {
+		return err
+	}
+	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, err = rw.Write(bytes.Replace(page, []byte("{{STATE}}"), data, 1))
+	return ignoreClosed(err)
+}
+
+func (w *Web) reply(rw http.ResponseWriter, id int64) error {
+	st, err := w.state()
+	if err != nil {
+		return err
+	}
+	return writeJSON(rw, map[string]any{"id": id, "state": st})
+}
+
+func writeJSON(rw http.ResponseWriter, v any) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	rw.Header().Set("Content-Type", "application/json")
+	_, err = rw.Write(data)
+	return ignoreClosed(err)
+}
+
+// A browser that went away is not a fault, and it is too late to send an error page.
+func ignoreClosed(err error) error {
+	if err != nil {
+		log.Printf("web: sending reply: %v", err)
+	}
+	return nil
+}
+
+func readJSON(rw http.ResponseWriter, r *http.Request, v any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 2<<20)).Decode(v); err != nil {
+		return userError{"Tapal could not read that request."}
+	}
+	return nil
+}
+
+func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Post
+		Draft bool `json:"draft"`
+		Now   bool `json:"now"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	p := &in.Post
+	size := len(p.Text)
+	for _, t := range p.Per {
+		size += len(t)
+	}
+	now := time.Now()
+	switch {
+	case size > maxTextBytes:
+		return userError{"This text is too long."}
+	case in.Now:
+		p.Date = now.Add(undoTime) // the server's clock, as the browser's may be wrong
+	case p.Date.Year() < 2000 || p.Date.Year() > 2200:
+		return userError{"Pick a date and time."}
+	case !in.Draft && p.Date.Before(now.Add(-5*time.Minute)):
+		return userError{"That time has already passed. Pick a later one."}
+	}
+	if !in.Draft {
+		for _, acc := range p.Acc {
+			text, own := p.Per[acc]
+			if !own {
+				text = p.Text
+			}
+			if strings.TrimSpace(text) == "" && len(p.Media) == 0 {
+				return userError{"There is nothing to post yet."}
+			}
+		}
+	}
+	for _, id := range p.Media {
+		var n int
+		if err := w.store.db.QueryRow(`SELECT count(*) FROM media WHERE id = ?`, id).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			return userError{"One of the files is missing. Remove it and add it again."}
+		}
+	}
+	if err := w.store.SavePost(p, in.Draft); err != nil {
+		return err
+	}
+	return w.reply(rw, p.ID)
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, errNotFound
+	}
+	return id, nil
+}
+
+func (w *Web) deletePost(rw http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	if err := w.store.DeletePost(id); err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+func (w *Web) resolvePost(rw http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Posted *bool `json:"posted"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	if in.Posted == nil {
+		return userError{"Say whether the post is there."}
+	}
+	if err := w.store.Resolve(id, *in.Posted); err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+/* Media */
+
+var mediaTypes = map[string]string{
+	".jpg": "image/jpeg", ".png": "image/png", ".gif": "image/gif", ".webp": "image/webp",
+	".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".pdf": "application/pdf",
+}
+
+// sniff goes by the file's content, never its name.
+func sniff(head []byte) (ext, kind string) {
+	if len(head) >= 12 && string(head[4:8]) == "ftyp" {
+		switch brand := string(head[8:12]); {
+		case brand == "qt  ":
+			return ".mov", "video"
+		case strings.HasPrefix(brand, "iso"), strings.HasPrefix(brand, "mp4"), strings.HasPrefix(brand, "avc"), strings.HasPrefix(brand, "M4V"), brand == "MSNV", brand == "dash":
+			return ".mp4", "video"
+		}
+		return "", "" // HEIC, AVIF and others
+	}
+	found := http.DetectContentType(head)
+	for ext, t := range mediaTypes {
+		if t == found {
+			kind, _, _ := strings.Cut(t, "/")
+			if ext == ".pdf" {
+				kind = "pdf"
+			}
+			return ext, kind
+		}
+	}
+	return "", ""
+}
+
+func (w *Web) upload(rw http.ResponseWriter, r *http.Request) error {
+	name := filepath.Base(r.URL.Query().Get("name"))
+	if !utf8.ValidString(name) || len(name) > 255 {
+		name = "file"
+	}
+	body := http.MaxBytesReader(rw, r.Body, maxUpload)
+	head := make([]byte, 512)
+	n, err := io.ReadFull(body, head)
+	if err != nil && !errors.Is(err, io.ErrUnexpectedEOF) {
+		return userError{"That file is empty or could not be read."}
+	}
+	ext, kind := sniff(head[:n])
+	if kind == "" {
+		return userError{name + " cannot be used. Tapal takes JPEG, PNG, GIF, WebP, MP4, MOV, WebM and PDF files."}
+	}
+
+	file := strings.ToLower(rand.Text()) + ext
+	path := filepath.Join(w.mediaDir, file)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	size, err := io.Copy(f, io.MultiReader(bytes.NewReader(head[:n]), body))
+	if err == nil {
+		err = f.Sync()
+	}
+	err = errors.Join(err, f.Close())
+	var id int64
+	if err == nil {
+		err = w.store.db.QueryRow(`INSERT INTO media (file, name, kind, size) VALUES (?, ?, ?, ?) RETURNING id`, file, name, kind, size).Scan(&id)
+	}
+	if err != nil {
+		os.Remove(path)
+		var big *http.MaxBytesError
+		if errors.As(err, &big) {
+			return userError{name + " is too big. The limit is 1 GB."}
+		}
+		return err
+	}
+	return writeJSON(rw, Media{id, name, kind, "/media/" + file})
+}
+
+func (w *Web) serveMedia(rw http.ResponseWriter, r *http.Request) error {
+	file := r.PathValue("file")
+	var n int
+	if err := w.store.db.QueryRow(`SELECT count(*) FROM media WHERE file = ?`, file).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		http.NotFound(rw, r)
+		return nil
+	}
+	rw.Header().Set("Content-Type", mediaTypes[filepath.Ext(file)])
+	rw.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	http.ServeFile(rw, r, filepath.Join(w.mediaDir, file))
+	return nil
+}

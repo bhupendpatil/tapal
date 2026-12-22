@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in to Tapal</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="login">
+<form method="post" action="/login">
+  <h1 class="brand"><span aria-hidden="true">t</span>Tapal</h1>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required autofocus aria-describedby="wrong wait">
+  <p id="wrong" class="issue">That password is not right. It is TAPAL_PASSWORD in your .env file.</p>
+  <p id="wait" class="issue">Too many wrong tries. Wait a minute, then try again.</p>
+  <button class="pill primary">Log in</button>
+</form>
+<script src="/app.js"></script>
+</body>
+</html>
