@@ -41,8 +41,14 @@
         <ul id="c-media" aria-label="Attached files"></ul>
         <div class="tools">
           <button id="c-add" class="pill" type="button">+ Photo, video or PDF</button>
+          <button id="c-first" class="pill" type="button">+ First comment</button>
           <span id="c-count"></span>
           <input id="c-file" type="file" accept="image/*,video/*,application/pdf" multiple hidden>
+        </div>
+        <div id="c-comment-box" hidden>
+          <label for="c-comment">First comment</label>
+          <textarea id="c-comment" maxlength="1250" placeholder="A link, or more details"></textarea>
+          <p>Added right after the post goes out on <span id="c-comment-on"></span>.</p>
         </div>
         <p id="c-cost" hidden></p>
         <fieldset id="c-when"><legend>When</legend></fieldset>

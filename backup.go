@@ -125,6 +125,10 @@ func Restore(dir, from string, now time.Time) error {
 	_, err = store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status IN (?, ?) AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at <= ?)`,
 		unknown, "This was due before the backup was restored, so it may already have gone out.", scheduled, publishing, now.UnixMilli())
 	if err == nil {
+		_, err = store.db.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE comment_status IN (?, ?)`,
+			unknown, "This was waiting when the backup was made, so it may already be there.", scheduled, publishing)
+	}
+	if err == nil {
 		_, err = store.db.Exec(`DELETE FROM sessions`)
 	}
 	if err == nil {

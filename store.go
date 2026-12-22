@@ -4,9 +4,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -24,10 +26,11 @@ const (
 )
 
 var (
-	errBusy     = errors.New("this post is being sent right now, so it cannot be changed")
-	errCheck    = errors.New("check whether this post went out before changing it")
-	errNoTarget = errors.New("pick at least one place to post that has not had this post yet")
-	errNotFound = errors.New("this post no longer exists")
+	errBusy      = errors.New("this post is being sent right now, so it cannot be changed")
+	errCheck     = errors.New("check whether this post went out before changing it")
+	errNoTarget  = errors.New("pick at least one place to post that has not had this post yet")
+	errNoComment = errors.New("Tapal cannot send this comment: add it on the platform yourself")
+	errNotFound  = errors.New("this post no longer exists")
 )
 
 const schema = `
@@ -54,10 +57,22 @@ CREATE TABLE IF NOT EXISTS media (
 	kind TEXT NOT NULL, size INTEGER NOT NULL
 ) STRICT;`
 
+// Each entry runs once, in order, on databases that do not have it yet. Only ever add to the end.
+var migrations = []string{
+	`ALTER TABLE posts ADD COLUMN alt TEXT NOT NULL DEFAULT '{}'`,
+	`ALTER TABLE posts ADD COLUMN comment TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN remote_id TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN comment_status TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN comment_error TEXT NOT NULL DEFAULT ''`,
+}
+
 type Target struct {
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
 	URL    string `json:"url,omitempty"`
+	// The first comment has its own result, so a comment that fails never makes a live post look unsent.
+	Comment      string `json:"comment,omitempty"`
+	CommentError string `json:"commentError,omitempty"`
 }
 
 type Post struct {
@@ -68,6 +83,8 @@ type Post struct {
 	Text    string            `json:"text"`
 	Per     map[string]string `json:"per"` // own text, by account
 	Media   []int64           `json:"media"`
+	Alt     map[int64]string  `json:"alt"` // image descriptions, by media id
+	Comment string            `json:"comment"`
 	Targets map[string]Target `json:"targets"`
 }
 
@@ -89,7 +106,31 @@ func OpenStore(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db}, nil
+	s := &Store{db}
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) migrate() error {
+	return s.tx(func(tx *sql.Tx) error {
+		var have int
+		if err := tx.QueryRow(`PRAGMA user_version`).Scan(&have); err != nil {
+			return err
+		}
+		if have > len(migrations) {
+			return errors.New("this data was saved by a newer Tapal: update Tapal to open it")
+		}
+		for _, m := range migrations[have:] {
+			if _, err := tx.Exec(m); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, len(migrations)))
+		return err
+	})
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -113,10 +154,20 @@ func (s *Store) SavePost(p *Post, asDraft bool) error {
 	if err != nil {
 		return err
 	}
+	alts := map[int64]string{} // only for files still on the post
+	for _, m := range p.Media {
+		if t := strings.TrimSpace(p.Alt[m]); t != "" {
+			alts[m] = t
+		}
+	}
+	alt, err := json.Marshal(alts)
+	if err != nil {
+		return err
+	}
 	return s.tx(func(tx *sql.Tx) error {
 		id, done := p.ID, map[string]bool{}
 		if id == 0 {
-			r, err := tx.Exec(`INSERT INTO posts (text, media, run_at, draft) VALUES (?, ?, ?, ?)`, p.Text, string(media), p.Date.UnixMilli(), asDraft)
+			r, err := tx.Exec(`INSERT INTO posts (text, media, alt, comment, run_at, draft) VALUES (?, ?, ?, ?, ?, ?)`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), p.Date.UnixMilli(), asDraft)
 			if err != nil {
 				return err
 			}
@@ -131,7 +182,7 @@ func (s *Store) SavePost(p *Post, asDraft bool) error {
 			for acc, st := range statuses {
 				done[acc] = st == published
 			}
-			if _, err := tx.Exec(`UPDATE posts SET text = ?, media = ?, run_at = ?, draft = ? WHERE id = ?`, p.Text, string(media), p.Date.UnixMilli(), asDraft, id); err != nil {
+			if _, err := tx.Exec(`UPDATE posts SET text = ?, media = ?, alt = ?, comment = ?, run_at = ?, draft = ? WHERE id = ?`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), p.Date.UnixMilli(), asDraft, id); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND status <> ?`, id, published); err != nil {
@@ -169,16 +220,19 @@ func editable(tx *sql.Tx, id int64) (map[string]string, error) {
 	if n == 0 {
 		return nil, errNotFound
 	}
-	rows, err := tx.Query(`SELECT account_id, status FROM targets WHERE post_id = ?`, id)
+	rows, err := tx.Query(`SELECT account_id, status, comment_status FROM targets WHERE post_id = ?`, id)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := map[string]string{}
 	for rows.Next() {
-		var acc, st string
-		if err := rows.Scan(&acc, &st); err != nil {
+		var acc, st, comment string
+		if err := rows.Scan(&acc, &st, &comment); err != nil {
 			return nil, err
+		}
+		if comment == publishing {
+			return nil, errBusy
 		}
 		switch st {
 		case publishing:
@@ -216,15 +270,37 @@ func (s *Store) Resolve(id int64, wasPosted bool) error {
 		if n, err := r.RowsAffected(); err != nil || n == 0 {
 			return errors.Join(err, errNotFound)
 		}
-		if !wasPosted {
-			_, err = tx.Exec(`UPDATE posts SET draft = 1 WHERE id = ?`, id)
+		if wasPosted {
+			_, err = tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE post_id = ? AND status = ? AND remote_id = '' AND comment_status = ''
+				AND account_id IN (SELECT id FROM accounts WHERE platform IN (`+commentPlatforms+`)) AND (SELECT comment FROM posts WHERE id = post_id) <> ''`,
+				failed, "Tapal got no link to this post, so it cannot add the comment.", id, published)
+			return err
 		}
+		_, err = tx.Exec(`UPDATE posts SET draft = 1 WHERE id = ?`, id)
 		return err
 	})
 }
 
+// ResolveComment settles a first comment that failed or got no clear answer:
+// either it is there after all, or it is sent (again).
+func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
+	q := `UPDATE targets SET comment_status = ?, comment_error = '', tries = 0, next_try = 0 WHERE post_id = ? AND account_id = ? AND comment_status IN (?, ?)`
+	to := published
+	if !isThere {
+		q, to = q+` AND remote_id <> ''`, scheduled
+	}
+	r, err := s.db.Exec(q, to, id, account, failed, unknown)
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, errNoComment)
+	}
+	return nil
+}
+
 func (s *Store) Posts() ([]*Post, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url
+	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.alt, p.comment, p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -233,18 +309,21 @@ func (s *Store) Posts() ([]*Post, error) {
 	out := []*Post{}
 	for rows.Next() {
 		var id, runAt int64
-		var text, media string
+		var text, media, alt, comment string
 		var isDraft bool
-		var acc, own, st, msg, link sql.NullString
-		if err := rows.Scan(&id, &text, &media, &runAt, &isDraft, &acc, &own, &st, &msg, &link); err != nil {
+		var acc, own, st, msg, link, cst, cmsg sql.NullString
+		if err := rows.Scan(&id, &text, &media, &alt, &comment, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
-			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
+			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
 			if isDraft {
 				p.Status = draft
 			}
 			if err := json.Unmarshal([]byte(media), &p.Media); err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal([]byte(alt), &p.Alt); err != nil {
 				return nil, err
 			}
 			out = append(out, p)
@@ -254,7 +333,7 @@ func (s *Store) Posts() ([]*Post, error) {
 		}
 		p := out[len(out)-1]
 		p.Acc = append(p.Acc, acc.String)
-		p.Targets[acc.String] = Target{st.String, msg.String, link.String}
+		p.Targets[acc.String] = Target{st.String, msg.String, link.String, cst.String, cmsg.String}
 		if own.Valid {
 			p.Per[acc.String] = own.String
 		}

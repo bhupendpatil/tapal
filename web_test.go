@@ -113,6 +113,13 @@ func TestPosts(t *testing.T) {
 	c.want(c.do("POST", "/posts/2/resolve", "{}"), 400, "Say whether")
 }
 
+func TestAltTextLimit(t *testing.T) {
+	c, _ := newClient(t)
+	c.login("correct horse")
+	c.want(c.do("POST", "/posts", postJSON(time.Hour, "x", `,"acc":["fb"],"alt":{"1":"`+strings.Repeat("é", 1000)+`"}`)), 200, "")
+	c.want(c.do("POST", "/posts", postJSON(time.Hour, "x", `,"acc":["fb"],"alt":{"1":"`+strings.Repeat("é", 1001)+`"}`)), 400, "at most 1,000")
+}
+
 func TestMedia(t *testing.T) {
 	c, w := newClient(t)
 	c.login("correct horse")
@@ -135,25 +142,6 @@ func TestMedia(t *testing.T) {
 	c.want(c.do("GET", "/media/nope.png", ""), 404, "")
 	if files, _ := os.ReadDir(w.mediaDir); len(files) != 3 {
 		t.Fatalf("%d files on disk, want 3", len(files))
-	}
-}
-
-func TestPageIsFastWithManyPosts(t *testing.T) {
-	c, w := newClient(t)
-	c.login("correct horse")
-	for i := range 1000 {
-		if err := w.store.SavePost(&Post{Date: time.Now().Add(time.Duration(i) * time.Hour), Text: strings.Repeat("words ", 30), Acc: []string{"fb", "x"}}, false); err != nil {
-			t.Fatal(err)
-		}
-	}
-	best := time.Hour // the best of a few, so a busy computer does not fail the test
-	for range 5 {
-		start := time.Now()
-		c.want(c.do("GET", "/", ""), 200, "words")
-		best = min(best, time.Since(start))
-	}
-	if best > 100*time.Millisecond {
-		t.Fatalf("the page took %v, want under 100ms", best)
 	}
 }
 

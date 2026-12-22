@@ -11,6 +11,7 @@ const ACC = {
   li: { mark: 'in', name: 'LinkedIn me', who: 'Maya Rao', limit: 3000 },
   lp: { mark: 'co', name: 'LinkedIn Page', who: 'Fern & Kiln Studio', limit: 3000 },
 };
+const commentable = id => id === 'fb' || linked(id);
 const linked = id => id === 'li' || id === 'lp';
 const $ = id => document.getElementById(id);
 
@@ -63,7 +64,7 @@ async function api(method, path, body) {
 const sent = (p, id) => p.targets?.[id]?.status === 'published';
 async function save(p, { draft = false, now = false } = {}) {
   const acc = p.acc.filter(id => !sent(p, id));
-  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), draft, now });
+  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', draft, now });
   apply(r.state);
   return posts.find(q => q.id === r.id);
 }
@@ -104,8 +105,9 @@ function goDay(d) {
   el.querySelector('.open').focus({ preventScroll: true });
 }
 const badge = id => h('span', { class: 'badge', 'data-p': id, title: ACC[id].name }, h('span', { 'aria-label': ACC[id].name, role: 'img' }, ACC[id].mark));
-function pic(m) {
-  if (m.kind === 'image') return h('img', { class: 'pic', src: m.url, alt: '', draggable: 'false' });
+const altOf = (p, m) => p.alt?.[m.id] || '';
+function pic(m, alt = '') {
+  if (m.kind === 'image') return h('img', { class: 'pic', src: m.url, alt, draggable: 'false' });
   if (m.kind === 'video') return h('video', { class: 'pic', src: m.url, muted: true, playsinline: true, preload: 'metadata' });
   return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
 }
@@ -127,17 +129,18 @@ function icon(name) {
   return svg;
 }
 const row = (...items) => h('div', { class: 'acts', 'aria-hidden': 'true' }, items.map(([i, label]) => h('span', {}, icon(i), label)));
-function shots(id, list) {
+function shots(id, list, alt) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1, shown = slide ? list : list.slice(0, 4);
   return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
-    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
+    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
 }
-function postView(id, text, list, date) {
+function postView(id, text, list, date, alt, comment) {
   const a = ACC[id], over = size(id, text) > a.limit, fits = over ? (id === 'x' && /https?:/.test(text) ? text.length : [...text].slice(0, a.limit).join('').length) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
   const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
-  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list);
+  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt);
+  const reply = commentable(id) && h('div', { class: 'reply', hidden: !comment }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
   const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), sub && h('small', {}, sub)));
   const body = {
     fb: () => [head(`${time} · Public`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
@@ -146,14 +149,14 @@ function postView(id, text, list, date) {
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
     li: () => [head(`${time} · Anyone`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['again', 'Repost'], ['send', 'Send'])],
   }[id === 'lp' ? 'li' : id]();
-  return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body);
+  return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body, reply);
 }
 const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', { class: 'tabs', role: 'group', 'aria-label': 'Preview for' }, ids.map(id =>
   h('button', { type: 'button', 'data-p': id, 'data-tab': id, 'aria-pressed': String(id === now), 'aria-label': ACC[id].name + (bad(id) ? ', needs a fix' : ''), onclick: () => pick(id) }, h('span', { class: 'badge' }, ACC[id].mark), id === now && ACC[id].name, bad(id) && h('b', {}, '!'))));
 // A preview that is only for looking at, for posts that can no longer be changed.
 function shown(p) {
   const box = h('div', { class: 'shown' });
-  const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), postView(id, p.per[id] ?? p.text, p.media, p.date)].filter(Boolean)); };
+  const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment)].filter(Boolean)); };
   draw(p.acc[0]);
   return box;
 }
@@ -166,19 +169,20 @@ function card(p) {
     ondragend: () => { dragged = null; el.classList.remove('dragging'); } },
     p.media[0] && pic(p.media[0]),
     h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
-      h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status])),
+      h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status]), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
       h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet'))),
     h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
   return el;
 }
 const group = d => dropOn(h('section', { class: 'group', id: 'd' + key(d) }, h('h2', {}, dayName(d)), on(d).map(card)), d);
+const badComments = p => p.acc.filter(id => ['failed', 'unknown'].includes(p.targets[id].comment));
 function todo() {
-  return posts.filter(p => BAD.includes(p.status)).map(p => {
+  return [...posts.filter(p => BAD.includes(p.status)).map(p => {
     const why = Object.values(p.targets).find(t => t.status === p.status).error;
     if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p)];
     if (p.status === 'failed') return [`This did not go out on ${which(p, 'failed')}`, `${p.text} ${why}`, 'Fix it', closing(() => compose(p, p))];
     return ['This post was missed', `${p.text} ${why}`, 'Pick a new time', () => mover(p)];
-  });
+  }), ...posts.flatMap(p => badComments(p).map(id => [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
 }
 function render() {
   const n = todo().length;
@@ -237,7 +241,7 @@ async function remove(p, sure) {
     toast('Deleted.', !live && 'Undo', () => save({ ...p, id: 0 }, { draft: p.status !== 'scheduled' }).then(focusPost, tell));
   } catch (e) { tell(e); }
 }
-const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], per: { ...p.per }, date: slot(at(1, 9)) });
+const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, per: { ...p.per }, date: slot(at(1, 9)) });
 function picker(get, set, days = 14) {
   const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
   const date = h('input', { type: 'date', 'aria-label': 'Another date', onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (!isNaN(d)) { set(d); draw(); } } });
@@ -262,7 +266,18 @@ function check(p) {
   sheet(`Is this post on ${where}?`, shown(p), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
 }
+function checkComment(p, id) {
+  const answer = there => async () => {
+    $('sheet').close();
+    try { apply((await api('POST', `/posts/${p.id}/comment`, { account: id, there })).state); focusPost(p); toast(there ? 'Marked as done.' : 'Adding the comment…'); } catch (e) { tell(e); }
+  };
+  const unsure = p.targets[id].comment === 'unknown';
+  sheet(unsure ? `Is your comment on ${ACC[id].name}?` : 'The first comment is missing', shown({ ...p, acc: [id] }),
+    h('p', {}, `Your post is on ${ACC[id].name}. ${p.targets[id].commentError}`), unsure && h('p', {}, 'Look there first, so it is not added twice.'),
+    pill(unsure ? 'No, add it' : 'Try again', answer(false), 'primary'), pill(unsure ? 'Yes, it is there' : 'I added it myself', answer(true)), cancel());
+}
 function open(p) {
+  if (p.status === 'published' && badComments(p).length) return checkComment(p, badComments(p)[0]);
   if (p.status === 'unknown') return check(p);
   if (p.status === 'publishing') return toast('This post is being sent right now.');
   if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
@@ -271,7 +286,7 @@ function open(p) {
 $('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div', { class: 'todo' }, h('strong', {}, t), h('p', { class: 'quote' }, d), pill(l, run))), cancel());
 
 /* Composer */
-let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, only = null, tried = false, finished = false, dirty = false;
+let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, only = null, tried = false, finished = false, dirty = false, commenting = false;
 const textOf = id => w.per[id] ?? w.text;
 const hasLink = t => /https?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(com|org|net|in|io|co|shop|app|dev)\b/i.test(t);
 const size = (id, t) => id === 'x' ? [...t.replace(/https?:\/\/\S+/g, 'x'.repeat(23))].length : [...t].length;
@@ -291,8 +306,8 @@ function mode(m) {
 $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
 function compose(from = {}, post = null) {
   orig = post;
-  w = { id: post?.id, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], date: from.date > now() ? from.date : soon() };
-  view = w.acc[0]; only = null; tried = finished = dirty = false;
+  w = { id: post?.id, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', date: from.date > now() ? from.date : soon() };
+  view = w.acc[0]; only = null; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-saved').textContent = '';
   $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7));
   mode('write');
@@ -301,7 +316,7 @@ function compose(from = {}, post = null) {
   $('composer').scrollTop = 0;
   $('c-text').focus();
 }
-const blank = v => !v.text.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
+const blank = v => !v.text.trim() && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
 const drafting = () => !orig || orig.status === 'draft';
 function changed() {
   dirty = true;
@@ -340,9 +355,25 @@ function draw() {
   const tight = (only ? [only] : w.acc.filter(a => !(a in w.per))).sort((a, b) => ACC[a].limit - size(a, t) - ACC[b].limit + size(b, t))[0];
   const left = tight && ACC[tight].limit - size(tight, t);
   $('c-count').textContent = !tight || left > 300 ? '' : left < 0 ? `${-left} too many for ${ACC[tight].name}` : `${left} left for ${ACC[tight].name}`;
-  $('c-media').replaceChildren(...w.media.map((m, i) => h('li', {}, pic(m), h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { w.media.splice(i, 1); changed(); $('c-add').focus(); } }, '✕'))));
+  $('c-media').replaceChildren(...w.media.map((m, i) => h('li', {}, pic(m), m.kind === 'image' && h('button', { type: 'button', class: 'alt', 'data-alt': m.id, 'aria-label': `${altOf(w, m) ? 'Edit' : 'Add'} alt text for ${m.name}`, onclick: () => describe(m) }, altOf(w, m) ? '✓ Alt text' : '+ Alt text'), h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { w.media.splice(i, 1); changed(); $('c-add').focus(); } }, '✕'))));
+  const can = w.acc.some(commentable);
+  $('c-first').hidden = !can || commenting;
+  $('c-comment-box').hidden = !can || !commenting;
+  if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
+  $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.filter(commentable).map(id => ACC[id].name));
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
   look();
+}
+const ALT_MAX = 1000;
+function describe(m) {
+  const mine = w, left = h('p', { class: 'left' }), box = h('textarea', { id: 'alt', maxlength: ALT_MAX, 'aria-describedby': 'alt-help', placeholder: 'A red kettle on a wooden table' });
+  const count = () => { left.textContent = `${ALT_MAX - box.value.length} characters left`; };
+  box.value = altOf(mine, m);
+  box.oninput = () => { mine.alt[m.id] = box.value; count(); changed(); };
+  count();
+  sheet('Alt text', pic(m), h('label', { for: 'alt', id: 'alt-help' }, 'Say what is in the picture, for people who cannot see it.'), box, left, pill('Done', () => $('sheet').close(), 'primary'));
+  $('sheet').addEventListener('close', () => $('c-media').querySelector(`[data-alt="${m.id}"]`)?.focus(), { once: true });
+  box.focus();
 }
 function look() {
   const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.'];
@@ -352,13 +383,17 @@ function look() {
   $('c-cost').hidden = !x;
   $('c-cost').textContent = x && hasLink(textOf('x')) ? 'X charges about $0.20 for this post because it has a link.' : 'X charges about $0.015 for this post.';
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
-  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), only, view in w.per, w.media.map(m => m.url), w.date.toDateString()]);
-  if (w.acc.length && box.dataset.key === key) return box.querySelector('.say').replaceWith(postView(view, textOf(view), [], w.date).querySelector('.say'));
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), only, view in w.per, w.media.map(m => [m.url, altOf(w, m)]), w.date.toDateString()]);
+  if (w.acc.length && box.dataset.key === key) {
+    const fresh = postView(view, textOf(view), [], w.date, {}, w.comment);
+    for (const part of ['.say', '.reply']) box.querySelector(part)?.replaceWith(fresh.querySelector(part));
+    return;
+  }
   box.dataset.key = w.acc.length ? key : '';
   if (!w.acc.length) return box.replaceChildren(h('p', { class: 'quote' }, 'Pick a place to post, and its preview shows here.'));
   const pick = id => { view = id; only = null; draw(); box.querySelector(`[data-tab=${id}]`)?.focus(); }, i = w.acc.indexOf(view), many = w.acc.length > 1;
   const keep = box.querySelector('.slide')?.scrollLeft;
-  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date),
+  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date, w.alt, w.comment),
     many && only !== view && link(view in w.per ? `Edit the text for ${ACC[view].name}` : `Write different text for ${ACC[view].name}`, () => { only = view; mode('write'); draw(); $('c-text').focus(); })].filter(Boolean));
   if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
   let from;
@@ -409,6 +444,8 @@ $('composer').addEventListener('close', async () => {
 });
 $('c-close').onclick = () => $('composer').close();
 $('c-text').oninput = e => { if (only) w.per[only] = e.target.value; else w.text = e.target.value; changed(); };
+$('c-comment').oninput = e => { w.comment = e.target.value; changed(); };
+$('c-first').onclick = () => { commenting = true; draw(); $('c-comment').focus(); };
 $('c-add').onclick = () => $('c-file').click();
 $('c-file').onchange = e => { add(e.target.files); e.target.value = ''; };
 async function add(list) {

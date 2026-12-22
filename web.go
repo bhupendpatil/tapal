@@ -31,6 +31,8 @@ const (
 	maxUpload    = 1 << 30
 	undoTime     = 6 * time.Second
 	maxTextBytes = 256 << 10
+	maxComment   = 1250 // LinkedIn's limit; Facebook allows more
+	maxAlt       = 1000
 )
 
 type Web struct {
@@ -82,6 +84,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /posts", w.private(w.savePost))
 	mux.HandleFunc("DELETE /posts/{id}", w.private(w.deletePost))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
+	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 
@@ -312,6 +315,14 @@ func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
 	for _, t := range p.Per {
 		size += len(t)
 	}
+	for _, t := range p.Alt {
+		if utf8.RuneCountInString(t) > maxAlt {
+			return userError{"An image description can have at most 1,000 characters."}
+		}
+	}
+	if utf8.RuneCountInString(p.Comment) > maxComment {
+		return userError{"A first comment can have at most 1,250 characters."}
+	}
 	now := time.Now()
 	switch {
 	case size > maxTextBytes:
@@ -363,6 +374,27 @@ func (w *Web) deletePost(rw http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := w.store.DeletePost(id); err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+func (w *Web) resolveComment(rw http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Account string `json:"account"`
+		There   *bool  `json:"there"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	if in.There == nil {
+		return userError{"Say whether the comment is there."}
+	}
+	if err := w.store.ResolveComment(id, in.Account, *in.There); err != nil {
 		return err
 	}
 	return w.reply(rw, id)

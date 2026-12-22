@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"path/filepath"
 	"sync"
@@ -10,21 +11,143 @@ import (
 )
 
 type fakePub struct {
-	mu    sync.Mutex
-	sent  []Job
-	reply func(Job) error
+	mu           sync.Mutex
+	sent         []Job
+	reply        func(Job) error
+	comments     []Job
+	commentReply func(Job) error
 }
 
-func (f *fakePub) Publish(_ context.Context, j Job) (string, error) {
+func (f *fakePub) Publish(_ context.Context, j Job) (Receipt, error) {
 	f.mu.Lock()
 	f.sent = append(f.sent, j)
 	f.mu.Unlock()
 	if f.reply != nil {
 		if err := f.reply(j); err != nil {
-			return "", err
+			return Receipt{}, err
 		}
 	}
-	return "https://example.com/" + j.Account, nil
+	return Receipt{"id-" + j.Account, "https://example.com/" + j.Account}, nil
+}
+
+func (f *fakePub) Comment(_ context.Context, j Job) error {
+	f.mu.Lock()
+	f.comments = append(f.comments, j)
+	f.mu.Unlock()
+	if f.commentReply != nil {
+		return f.commentReply(j)
+	}
+	return nil
+}
+
+func TestFirstComment(t *testing.T) {
+	r := newRig(t)
+	post := func() *Post {
+		p := &Post{Date: r.clock, Text: "x", Acc: []string{"fb", "x"}, Comment: "https://example.com"}
+		r.must(r.store.SavePost(p, false))
+		return p
+	}
+	want := func(id int64, status string, comments int) {
+		t.Helper()
+		got := r.want(id, published, -1).Targets // the post itself always stays posted
+		if got["fb"].Comment != status || got["x"].Comment != "" || len(r.pub.comments) != comments {
+			t.Fatalf("%+v, %d comments sent, want %s, %d", got, len(r.pub.comments), status, comments)
+		}
+	}
+	p := post()
+	r.tick()
+	want(p.ID, scheduled, 0)
+	r.tick()
+	want(p.ID, published, 1)
+	if c := r.pub.comments[0]; c.RemoteID != "id-fb" || c.Comment != "https://example.com" {
+		t.Fatalf("%+v", c)
+	}
+
+	r.pub.commentReply = func(Job) error { return Rejected{"no"} }
+	p = post()
+	r.tick()
+	r.tick()
+	r.tick()
+	want(p.ID, failed, 2)
+	r.pub.commentReply = nil
+	r.must(r.store.ResolveComment(p.ID, "fb", false))
+	r.tick()
+	want(p.ID, published, 3)
+	if r.store.ResolveComment(p.ID, "fb", false) == nil {
+		t.Fatal("a comment that is there was sent again")
+	}
+
+	r.pub.commentReply = func(Job) error { return RetryLater{"busy", time.Minute} }
+	p = post()
+	r.tick()
+	r.tick()
+	r.tick()
+	want(p.ID, scheduled, 4)
+	r.pub.commentReply = nil
+	r.clock = r.clock.Add(2 * time.Minute)
+	r.tick()
+	want(p.ID, published, 5)
+
+	// Cut off while the comment is being sent.
+	p = post()
+	r.tick()
+	_, err := r.store.db.Exec(`UPDATE targets SET comment_status = ? WHERE post_id = ? AND account_id = 'fb'`, publishing, p.ID)
+	r.must(err)
+	if err := r.store.DeletePost(p.ID); !errors.Is(err, errBusy) {
+		t.Fatal(err)
+	}
+	r.must(r.s.Recover())
+	r.tick()
+	want(p.ID, unknown, 5)
+	r.must(r.store.ResolveComment(p.ID, "fb", true))
+	r.tick()
+	want(p.ID, published, 5)
+}
+
+func TestAltText(t *testing.T) {
+	r := newRig(t)
+	for _, f := range []string{"a.png", "b.png"} {
+		_, err := r.store.db.Exec(`INSERT INTO media (file, name, kind, size) VALUES (?, ?, 'image', 1)`, f, f)
+		r.must(err)
+	}
+	p := &Post{Date: r.clock, Text: "x", Acc: []string{"fb"}, Media: []int64{1, 2}, Alt: map[int64]string{1: " A red kettle ", 2: "  ", 9: "not on this post"}}
+	r.must(r.store.SavePost(p, false))
+	r.tick()
+	if got := r.pub.sent[0].Alt; len(got) != 1 || got[1] != "A red kettle" {
+		t.Fatal(got)
+	}
+	if got := r.want(p.ID, published, 1).Alt; len(got) != 1 || got[1] != "A red kettle" {
+		t.Fatal(got)
+	}
+}
+
+func TestOldDatabaseIsUpgraded(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(schema + `; INSERT INTO posts (text, media, run_at, draft) VALUES ('kept', '[]', 0, 1)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	for range 2 { // the second time there is nothing left to do
+		s, err := OpenStore(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if posts, err := s.Posts(); err != nil || len(posts) != 1 || posts[0].Text != "kept" {
+			t.Fatal(posts, err)
+		}
+		s.Close()
+	}
+	db, _ = sql.Open("sqlite", path)
+	db.Exec(`PRAGMA user_version = 999`)
+	db.Close()
+	if s, err := OpenStore(path); err == nil {
+		s.Close()
+		t.Fatal("opened data from a newer Tapal")
+	}
 }
 
 type rig struct {
@@ -82,7 +205,7 @@ func (r *rig) want(id int64, status string, sent int) *Post {
 	r.must(err)
 	for _, p := range posts {
 		if p.ID == id {
-			if p.Status != status || len(r.pub.sent) != sent {
+			if p.Status != status || sent >= 0 && len(r.pub.sent) != sent {
 				r.Fatalf("got status %q after %d sends, want %q after %d", p.Status, len(r.pub.sent), status, sent)
 			}
 			return p
@@ -116,7 +239,7 @@ func TestCrashWhilePublishingNeverSendsTwice(t *testing.T) {
 	r := newRig(t)
 	p := r.add(0, false, "fb")
 	// Stopped after the claim was saved: the platform may or may not have the post.
-	if ids, err := r.s.claim(r.clock); err != nil || len(ids) != 1 {
+	if ids, err := r.s.claimPosts(r.clock); err != nil || len(ids) != 1 {
 		t.Fatal(ids, err)
 	}
 	r.must(r.store.Close())
