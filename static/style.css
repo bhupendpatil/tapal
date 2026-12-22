@@ -107,9 +107,16 @@ dialog::backdrop { background: #2d1b1680; }
 #c-media { display: flex; flex-wrap: wrap; gap: .75rem; }
 #c-media:not(:empty) { margin-top: .9rem; }
 #c-media li { position: relative; }
+#c-media li[draggable] { cursor: grab; }
+#c-media li.dragging { opacity: .4; }
+#c-media li.over .pic { outline: 3px solid var(--red); outline-offset: 2px; }
+.order { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+.order button { width: 2.75rem; height: 2.75rem; border-radius: 50%; font-size: 1.3rem; }
+.order button:hover:enabled { background: var(--soft); }
+.order button:disabled { opacity: .3; cursor: default; }
 #c-media .pic { width: 7rem; height: 7rem; padding: .4rem; font-size: .85rem; overflow: hidden; }
 #c-media img.pic, #c-media video.pic { padding: 0; }
-#c-media .alt { position: absolute; left: .3rem; right: .3rem; bottom: .3rem; min-height: 1.9rem; border-radius: 9rem; background: var(--card); box-shadow: var(--shadow); font-size: .8rem; font-weight: 700; }
+#c-media .alt { position: absolute; left: .3rem; right: .3rem; top: 4.8rem; min-height: 1.9rem; border-radius: 9rem; background: var(--card); box-shadow: var(--shadow); font-size: .8rem; font-weight: 700; }
 #c-comment-box { margin-top: 1.25rem; }
 #c-comment-box label { font-weight: 800; }
 #c-comment-box p { margin-top: .4rem; color: var(--muted); font-size: .9rem; }

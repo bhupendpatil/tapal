@@ -538,6 +538,27 @@ async function separate(id) {
     }, 8);
   } catch (e) { tell(e); } finally { busy = false; }
 }
+/* The order of the files is the order of a carousel. */
+let lifted = null;
+function reorder(i, to) {
+  w.media.splice(to, 0, ...w.media.splice(i, 1));
+  changed();
+}
+const sortable = i => w.media.length < 2 ? {} : {
+  draggable: 'true',
+  ondragstart: e => { lifted = i; e.dataTransfer.setData('text/x-tapal', ''); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); },
+  ondragend: e => { lifted = null; e.currentTarget.classList.remove('dragging'); },
+  ondragover: e => { if (lifted != null) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
+  ondragleave: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
+  ondrop: e => { if (lifted == null) return; e.preventDefault(); const from = lifted; lifted = null; if (from !== i) reorder(from, i); else e.currentTarget.classList.remove('over'); },
+};
+function nudge(m, i, by) {
+  return h('button', { type: 'button', disabled: !w.media[i + by], 'aria-label': `Move ${m.name} ${by < 0 ? 'earlier' : 'later'}, now ${i + 1} of ${w.media.length}`, onclick: () => {
+    reorder(i, i + by);
+    const [back, , on] = $('c-media').children[i + by].querySelector('.order').children, same = by < 0 ? back : on;
+    (same.disabled ? by < 0 ? on : back : same).focus();
+  } }, by < 0 ? '‹' : '›');
+}
 function toggle(id) {
   const adding = !w.acc.includes(id);
   w.acc = Object.keys(ACC).filter(a => a === id ? adding : w.acc.includes(a));
@@ -553,7 +574,7 @@ function draw() {
   const tight = w.acc.filter(a => !(a in w.per)).sort((a, b) => ACC[a].limit - size(a, t) - ACC[b].limit + size(b, t))[0];
   const left = tight && ACC[tight].limit - size(tight, t);
   $('c-count').textContent = !tight || left > 300 ? '' : left < 0 ? `${-left} too many for ${ACC[tight].name}` : `${left} left for ${ACC[tight].name}`;
-  $('c-media').replaceChildren(...w.media.map((m, i) => h('li', {}, pic(m), m.kind === 'image' && h('button', { type: 'button', class: 'alt', 'data-alt': m.id, 'aria-label': `${altOf(w, m) ? 'Edit' : 'Add'} alt text for ${m.name}`, onclick: () => describe(m) }, altOf(w, m) ? '✓ Alt text' : '+ Alt text'), h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { w.media.splice(i, 1); changed(); $('c-add').focus(); } }, '✕'))));
+  $('c-media').replaceChildren(...w.media.map((m, i) => h('li', sortable(i), pic(m), m.kind === 'image' && h('button', { type: 'button', class: 'alt', 'data-alt': m.id, 'aria-label': `${altOf(w, m) ? 'Edit' : 'Add'} alt text for ${m.name}`, onclick: () => describe(m) }, altOf(w, m) ? '✓ Alt text' : '+ Alt text'), h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { w.media.splice(i, 1); changed(); $('c-add').focus(); } }, '✕'), w.media.length > 1 && h('div', { class: 'order' }, nudge(m, i, -1), h('span', { 'aria-hidden': 'true' }, i + 1), nudge(m, i, 1)))));
   const can = w.acc.length > 0, replies = w.acc.every(id => id === 'th' || id === 'x');
   $('c-first').textContent = replies ? '+ First reply' : '+ First comment';
   $('c-comment-label').textContent = replies ? 'First reply' : 'First comment';
