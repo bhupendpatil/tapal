@@ -92,6 +92,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /ideas", w.private(w.addIdea))
 	mux.HandleFunc("DELETE /posts/{id}", w.private(w.deletePost))
 	mux.HandleFunc("POST /posts/{id}/split", w.private(w.splitPost))
+	mux.HandleFunc("POST /ideas/{id}", w.private(w.editIdea))
 	mux.HandleFunc("POST /ideas/{id}/move", w.private(w.moveIdea))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
@@ -506,6 +507,28 @@ func (w *Web) splitPost(rw http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if id, err = w.store.SplitPost(id, in.Account); err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+func (w *Web) editIdea(rw http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var in IdeaRow
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	in.Name = strings.TrimSpace(in.Name)
+	switch {
+	case in.Name == "":
+		return userError{"Give this idea a name."}
+	case len(in.Name)+len(in.Notes) > maxTextBytes:
+		return userError{"These notes are too long."}
+	}
+	if err := w.store.EditIdea(id, in.Name, strings.TrimSpace(in.Notes)); err != nil {
 		return err
 	}
 	return w.reply(rw, id)

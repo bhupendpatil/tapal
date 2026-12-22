@@ -555,6 +555,17 @@ func ideaName(text string) string {
 	return cmp.Or(name, "Untitled idea")
 }
 
+func (s *Store) EditIdea(id int64, name, notes string) error {
+	r, err := s.db.Exec(`UPDATE ideas SET name = ?, notes = ? WHERE id = ? AND id IN (SELECT idea_id FROM posts)`, name, notes, id)
+	if err != nil {
+		return err
+	}
+	if n, err := r.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, errStale)
+	}
+	return nil
+}
+
 // MoveIdea gives posts of one idea new times, all of them or none. Drafts stay drafts, and a
 // missed post is scheduled again. Posts that went out or went wrong are not moved.
 func (s *Store) MoveIdea(idea int64, to map[int64]time.Time, now time.Time) error {

@@ -354,7 +354,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 |---|---|---|
 | 0. Access (user) | Create the developer apps; run the tests in the checklist below | Each post is visible to people with no role on the app |
 | 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment. **Left:** automatic memory and start-up tests, a browser-tab icon, a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
-| 1b. Marketing core | Ideas, folder import and safer publishing, all in mock mode. **About half done**, see the list below | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
+| 1b. Marketing core | Ideas, folder import and safer publishing, all in mock mode. **Done**, see the list below | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
 | 2. Facebook and LinkedIn | Token encryption, account connection, all their media types, alt text, first comment, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both; an ended login shows "Reconnect"; an alert arrives; a restore works |
 | 3. Instagram and Threads | Public media port and Funnel guide, carousels, Reels, Stories, topics, first comment and reply, chains, token refresh | Every media type is posted for real |
 | 4. X | Media, alt text, cost ledger and monthly cap; reply and chains only if the test passes | Real posts appear, and the cost shown matches the bill |
@@ -366,11 +366,9 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels, editing an idea's name and notes.
 
-Left, one at a time:
-
-1. **Rename an idea and edit its notes.** Until then an idea made by a separate version is named after the first line of its text.
+Left: nothing. Phase 2 is next, and it waits for phase 0.
 
 ### Phase 0 checklist
 

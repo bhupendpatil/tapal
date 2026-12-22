@@ -255,6 +255,17 @@ async function copyIdea(id, from, to) {
     toast(`Copied ${list.length} ${list.length === 1 ? 'post' : 'posts'} as drafts.`);
   } catch (e) { tell(e); }
 }
+function editIdea(id) {
+  const idea = ideas.get(id);
+  const name = h('input', { value: idea.name, maxlength: 200, required: true }), notes = h('textarea', { id: 'i-notes', placeholder: 'Reply to comments in the first hour' });
+  notes.value = idea.notes;
+  sheet('Edit this idea', h('form', { onsubmit: async e => {
+    e.preventDefault();
+    try { apply((await api('POST', `/ideas/${id}`, { name: name.value, notes: notes.value })).state); ideaSheet(id); toast('Idea saved.'); } catch (e) { tell(e); }
+  } }, h('label', { class: 'field' }, 'Name', name), h('label', { class: 'field' }, 'Before posting', notes), h('p', {}, 'Only you see these. They are never posted.'),
+  h('button', { class: 'pill primary' }, 'Save')), pill('Back', () => ideaSheet(id)));
+  name.focus();
+}
 function ideaDay(id, copying) {
   const list = ofIdea(id).filter(p => copying || movable(p)), from = list[0].date, stay = ofIdea(id).length - list.length;
   let to = from < now() ? at(0, 0) : from;
@@ -273,7 +284,7 @@ function ideaSheet(id) {
       p.status === 'draft' && p.date < now() ? h('span', { class: 'tag bad' }, 'Past') : tagOf(p))))),
     idea.notes && h('details', { open: drafts.length > 0 }, h('summary', {}, 'Before posting'), h('p', { class: 'notes' }, idea.notes)),
     drafts.length > 0 && pill(drafts.length > 1 ? `Schedule all ${drafts.length} drafts` : 'Schedule the draft', () => scheduleAll(id), 'primary'),
-    list.some(movable) && pill('Move to another day', () => ideaDay(id)), pill('Copy to another day', () => ideaDay(id, true)), cancel());
+    pill('Edit name and notes', () => editIdea(id)), list.some(movable) && pill('Move to another day', () => ideaDay(id)), pill('Copy to another day', () => ideaDay(id, true)), cancel());
 }
 // Checks each draft as the composer would. Whatever is not ready stays a draft, with the reason.
 async function scheduleAll(id) {
@@ -346,7 +357,7 @@ const cancel = () => pill('Close', () => $('sheet').close());
 $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { const r = $('sheet').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('sheet').close(); } });
 function menu(p) {
   sheet(when(p.date), h('p', { class: 'quote' }, p.text),
-    p.idea && ofIdea(p.idea).length > 1 && pill('Show the whole idea', () => ideaSheet(p.idea)),
+    p.idea > 0 && pill('Show the whole idea', () => ideaSheet(p.idea)),
     canMove(p) && pill('Move to another day', () => mover(p)), pill('Duplicate', closing(() => duplicate(p))),
     p.status !== 'publishing' && pill('Delete', () => remove(p)), cancel());
 }

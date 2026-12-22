@@ -208,3 +208,18 @@ func TestSettings(t *testing.T) {
 	}
 	c.want(c.do("POST", "/settings", `{"zone":"Europe/London","usual":{"fb":""}}`), 200, `"usual":"19:30"`)
 }
+
+func TestEditIdea(t *testing.T) {
+	c, w := newClient(t)
+	c.want(c.do("POST", "/ideas/1", `{"name":"x"}`), 401, "")
+	c.login("correct horse")
+	if err := addMockAccounts(w.store); err != nil {
+		t.Fatal(err)
+	}
+	c.want(c.do("POST", "/ideas", `{"name":"Soup","notes":"n","source":"folder","posts":[{"date":"2027-01-15T10:00:00Z","text":"a","acc":["fb"]}]}`), 200, `"name":"Soup"`)
+	c.want(c.do("POST", "/ideas/1", `{"name":" Winter soup ","notes":"Reply fast\n","source":"other"}`), 200, `"name":"Winter soup","notes":"Reply fast","source":"folder"`)
+	c.want(c.do("POST", "/ideas/1", `{"name":"  ","notes":"x"}`), 400, "name")
+	c.want(c.do("POST", "/ideas/1", `{"name":"a","notes":"`+strings.Repeat("x", maxTextBytes)+`"}`), 400, "")
+	c.want(c.do("POST", "/ideas/99", `{"name":"a"}`), 409, "changed")
+	c.want(c.do("GET", "/state", ""), 200, `"name":"Winter soup","notes":"Reply fast"`)
+}
