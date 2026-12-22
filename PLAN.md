@@ -245,14 +245,14 @@ The first version of these rules was tried on a real month of 131 platform folde
 
 ## 7. Data
 
-SQLite in the data folder, with media beside it. This is the target; `store.go` holds what exists today, and phase 1b step 1 closes most of the gap.
+SQLite in the data folder, with media beside it. This is the target; `store.go` holds what exists today.
 
 | Table | Holds |
 |---|---|
 | `accounts` | platform, name, platform ID, encrypted tokens, expiry, scopes, usual time |
 | `ideas` | name, notes, the folder it was imported from |
 | `posts` | idea, text and chain parts, first comment, options, scheduled time, draft flag, revision |
-| `post_media` | post, chain part, file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
+| `post_media` | post, chain part (with chains), file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
 | `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, published chain parts, comment status, copy of what was sent |
 | `costs` | X charges by date; only ever added to |
 | `media` | random file name, original name, type, size, width, height, length |
@@ -357,18 +357,15 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers).
 
 Left, one at a time:
 
-1. **Storage groundwork:** `post_media`, targets changed in place, a revision number on each post.
-2. **Three publishing steps:** prepare, publish, first comment, with checking.
-3. **Limits checked on the server** as well as in the page.
-4. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
-5. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
-6. **File order.**
-
-Ideas and import were built before step 1, so files are still stored as a list on the post. Step 1 moves them without losing anything.
+1. **Three publishing steps:** prepare, publish, first comment, with checking.
+2. **Limits checked on the server** as well as in the page.
+3. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
+4. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
+5. **File order.**
 
 ### Phase 0 checklist
 

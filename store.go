@@ -70,6 +70,21 @@ var migrations = []string{
 	`CREATE TABLE ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, notes TEXT NOT NULL, source TEXT NOT NULL) STRICT;
 	ALTER TABLE posts ADD COLUMN idea_id INTEGER REFERENCES ideas ON DELETE SET NULL;
 	ALTER TABLE posts ADD COLUMN options TEXT NOT NULL DEFAULT '{}'`,
+	`CREATE TABLE post_media (
+		post_id INTEGER NOT NULL REFERENCES posts ON DELETE CASCADE, role TEXT NOT NULL CHECK (role IN ('file', 'cover')),
+		position INTEGER NOT NULL, media_id INTEGER NOT NULL REFERENCES media, alt TEXT NOT NULL,
+		PRIMARY KEY (post_id, role, position)
+	) STRICT, WITHOUT ROWID;
+	CREATE INDEX post_media_media ON post_media (media_id);
+	INSERT INTO post_media (post_id, role, position, media_id, alt)
+		SELECT p.id, 'file', j.key, m.id, coalesce((SELECT a.value FROM json_each(p.alt) a WHERE a.key = CAST(j.value AS TEXT)), '')
+		FROM posts p, json_each(p.media) j JOIN media m ON m.id = j.value;
+	INSERT INTO post_media (post_id, role, position, media_id, alt)
+		SELECT p.id, 'cover', 0, m.id, '' FROM posts p JOIN media m ON m.id = json_extract(p.options, '$.cover');
+	UPDATE posts SET options = json_remove(options, '$.cover');
+	ALTER TABLE posts DROP COLUMN media;
+	ALTER TABLE posts DROP COLUMN alt;
+	ALTER TABLE posts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1`,
 }
 
 // Options only matter on the platforms that have them.
@@ -246,28 +261,56 @@ func (s *Store) Ideas() ([]IdeaRow, error) {
 	return out, rows.Err()
 }
 
-func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
-	media, err := json.Marshal(append([]int64{}, p.Media...))
-	if err != nil {
-		return err
+// attached lists the files of post p in one column, in order.
+const attached = `(SELECT json_group_array(json_object('id', media_id, 'role', role, 'alt', alt) ORDER BY position) FROM post_media WHERE post_id = p.id)`
+
+func readAttached(column string, o *Options) (media []int64, alt map[int64]string, err error) {
+	var files []struct {
+		ID        int64
+		Role, Alt string
 	}
-	alts := map[int64]string{} // only for files still on the post
-	for _, m := range p.Media {
-		if t := strings.TrimSpace(p.Alt[m]); t != "" {
-			alts[m] = t
+	media, alt = []int64{}, map[int64]string{}
+	err = json.Unmarshal([]byte(column), &files)
+	for _, f := range files {
+		if f.Role == "cover" {
+			o.Cover = f.ID
+			continue
+		}
+		media = append(media, f.ID)
+		if f.Alt != "" {
+			alt[f.ID] = f.Alt
 		}
 	}
-	alt, err := json.Marshal(alts)
-	if err != nil {
+	return media, alt, err
+}
+
+func attach(tx *sql.Tx, post int64, p *Post) error {
+	if _, err := tx.Exec(`DELETE FROM post_media WHERE post_id = ?`, post); err != nil {
 		return err
 	}
-	options, err := json.Marshal(p.Options)
+	add := `INSERT INTO post_media (post_id, role, position, media_id, alt) VALUES (?, ?, ?, ?, ?)`
+	for i, m := range p.Media {
+		if _, err := tx.Exec(add, post, "file", i, m, strings.TrimSpace(p.Alt[m])); err != nil {
+			return err
+		}
+	}
+	if p.Options.Cover == 0 {
+		return nil
+	}
+	_, err := tx.Exec(add, post, "cover", 0, p.Options.Cover, "")
+	return err
+}
+
+func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
+	o := p.Options
+	o.Cover = 0 // kept with the other files
+	options, err := json.Marshal(o)
 	if err != nil {
 		return err
 	}
 	id, done := p.ID, map[string]bool{}
 	if id == 0 {
-		r, err := tx.Exec(`INSERT INTO posts (text, media, alt, comment, options, idea_id, run_at, draft) VALUES (?, ?, ?, ?, ?, (SELECT id FROM ideas WHERE id = ?), ?, ?)`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft)
+		r, err := tx.Exec(`INSERT INTO posts (text, comment, options, idea_id, run_at, draft) VALUES (?, ?, ?, (SELECT id FROM ideas WHERE id = ?), ?, ?)`, p.Text, strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft)
 		if err != nil {
 			return err
 		}
@@ -285,12 +328,20 @@ func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
 				return errPosted
 			}
 		}
-		if _, err := tx.Exec(`UPDATE posts SET text = ?, media = ?, alt = ?, comment = ?, options = ?, idea_id = (SELECT id FROM ideas WHERE id = ?), run_at = ?, draft = ? WHERE id = ?`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft, id); err != nil {
+		if _, err := tx.Exec(`UPDATE posts SET text = ?, comment = ?, options = ?, idea_id = (SELECT id FROM ideas WHERE id = ?), run_at = ?, draft = ?, revision = revision + 1 WHERE id = ?`, p.Text, strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft, id); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND status <> ?`, id, published); err != nil {
-			return err
+		for acc := range statuses {
+			if done[acc] || slices.Contains(p.Acc, acc) {
+				continue
+			}
+			if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND account_id = ?`, id, acc); err != nil {
+				return err
+			}
 		}
+	}
+	if err := attach(tx, id, p); err != nil {
+		return err
 	}
 	added := 0
 	for _, acc := range p.Acc {
@@ -301,7 +352,8 @@ func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
 		if t, ok := p.Per[acc]; ok {
 			own = t
 		}
-		if _, err := tx.Exec(`INSERT INTO targets (post_id, account_id, text, status) VALUES (?, ?, ?, ?)`, id, acc, own, scheduled); err != nil {
+		if _, err := tx.Exec(`INSERT INTO targets (post_id, account_id, text, status) VALUES (?, ?, ?, ?)
+			ON CONFLICT (post_id, account_id) DO UPDATE SET text = excluded.text, status = excluded.status, error = '', tries = 0, next_try = 0`, id, acc, own, scheduled); err != nil {
 			return err
 		}
 		added++
@@ -401,7 +453,7 @@ func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
 }
 
 func (s *Store) Posts() ([]*Post, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.alt, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent
+	rows, err := s.db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -410,21 +462,18 @@ func (s *Store) Posts() ([]*Post, error) {
 	out, drafts := []*Post{}, map[int64]bool{}
 	for rows.Next() {
 		var id, runAt, idea int64
-		var text, media, alt, comment, options string
+		var text, files, comment, options string
 		var isDraft bool
 		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
-		if err := rows.Scan(&id, &text, &media, &alt, &comment, &options, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent); err != nil {
+		if err := rows.Scan(&id, &text, &files, &comment, &options, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
 			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Idea: idea, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
-			if err := json.Unmarshal([]byte(media), &p.Media); err != nil {
-				return nil, err
-			}
-			if err := json.Unmarshal([]byte(alt), &p.Alt); err != nil {
-				return nil, err
-			}
 			if err := json.Unmarshal([]byte(options), &p.Options); err != nil {
+				return nil, err
+			}
+			if p.Media, p.Alt, err = readAttached(files, &p.Options); err != nil {
 				return nil, err
 			}
 			out = append(out, p)

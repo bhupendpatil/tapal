@@ -215,19 +215,22 @@ func guard(f func(context.Context) error) (err error) {
 
 func (s *Scheduler) load(id int64) (Job, int, error) {
 	job, tries := Job{target: id}, 0
-	var media, alt, options string
+	var files, options string
 	var own sql.NullString
-	err := s.store.db.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, p.media, p.alt, t.tries, t.remote_id,
+	err := s.store.db.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, `+attached+`, t.tries, t.remote_id,
 		coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment), p.options FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
-		Scan(&job.Account, &job.Platform, &job.Text, &own, &media, &alt, &tries, &job.RemoteID, &job.Comment, &options)
+		Scan(&job.Account, &job.Platform, &job.Text, &own, &files, &tries, &job.RemoteID, &job.Comment, &options)
 	if err != nil {
 		return job, tries, err
 	}
 	if own.Valid {
 		job.Text = own.String
 	}
-	err = errors.Join(json.Unmarshal([]byte(media), &job.Media), json.Unmarshal([]byte(alt), &job.Alt), json.Unmarshal([]byte(options), &job.Options))
+	if err = json.Unmarshal([]byte(options), &job.Options); err != nil {
+		return job, tries, err
+	}
+	job.Media, job.Alt, err = readAttached(files, &job.Options)
 	if job.Options.Kind == "story" && (job.Platform == "fb" || job.Platform == "ig") {
 		job.Comment = "" // a Story has no comments
 	}
