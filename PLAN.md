@@ -193,7 +193,8 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and JS, embedded in the binary. Another dependency needs a strong reason.
 
 ```
-main.go         start-up, config, commands (serve, check, backup, restore)
+main.go         start-up, config, commands
+backup.go       backup, restore, cleaning up unused media
 store.go        SQLite
 scheduler.go    due posts, status changes, queue, repeats
 web.go          pages, login, API, media port

@@ -1,0 +1,32 @@
+# Tapal on Debian or Ubuntu, including a Proxmox CT. As root:
+#
+#   install -m 755 tapal /usr/local/bin/tapal
+#   install -m 600 .env /etc/tapal.env
+#   install -m 644 tapal.service /etc/systemd/system/tapal.service
+#   useradd --system --shell /usr/sbin/nologin tapal
+#   systemctl daemon-reload && systemctl enable --now tapal
+#   journalctl -u tapal
+#
+# Back up while it runs (keep /etc/tapal.env somewhere safe too):
+#   cd /var/lib/tapal && runuser -u tapal -- tapal backup backup.zip
+
+[Unit]
+Description=Tapal social post scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tapal
+StateDirectory=tapal
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/tapal
+EnvironmentFile=/etc/tapal.env
+ExecStart=/usr/local/bin/tapal
+Restart=on-failure
+RestartSec=5
+# Longer than Tapal waits for a post that is being sent.
+TimeoutStopSec=45
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

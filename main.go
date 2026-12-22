@@ -28,6 +28,27 @@ func run() error {
 	if err := loadEnv(".env"); err != nil {
 		return err
 	}
+	dir := cmp.Or(os.Getenv("TAPAL_DATA_DIR"), "data")
+	switch args := os.Args[1:]; {
+	case len(args) == 0:
+		return serve(dir)
+	case len(args) == 2 && args[0] == "backup":
+		if err := Backup(dir, args[1]); err != nil {
+			return err
+		}
+		log.Printf("saved %s. Keep a copy of your .env as well: it is not inside.", args[1])
+		return nil
+	case len(args) == 2 && args[0] == "restore":
+		if err := Restore(dir, args[1], time.Now()); err != nil {
+			return err
+		}
+		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", dir)
+		return nil
+	}
+	return errors.New("usage: tapal | tapal backup <new file.zip> | tapal restore <file.zip>")
+}
+
+func serve(dir string) error {
 	password := os.Getenv("TAPAL_PASSWORD")
 	if len(password) < 8 {
 		return errors.New("set TAPAL_PASSWORD in .env to at least 8 characters")
@@ -35,7 +56,6 @@ func run() error {
 	if os.Getenv("TAPAL_MOCK") != "true" {
 		return errors.New("this version can only pretend to post: set TAPAL_MOCK=true in .env")
 	}
-	dir := cmp.Or(os.Getenv("TAPAL_DATA_DIR"), "data")
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
 		return err
 	}
@@ -67,6 +87,14 @@ func run() error {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("web server: %v", err)
 			stop()
+		}
+	}()
+	go func() {
+		for {
+			if err := CleanMedia(store, filepath.Join(dir, "media"), time.Now()); err != nil {
+				log.Printf("cleaning up: %v", err)
+			}
+			time.Sleep(24 * time.Hour)
 		}
 	}()
 	log.Printf("Tapal is running at http://%s (mock mode: nothing is really posted)", ln.Addr())
