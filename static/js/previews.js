@@ -1,0 +1,66 @@
+'use strict';
+
+/* Previews. Close to the real thing, using our own simple icons. */
+const ICON = {
+  heart: 'M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.300a4.100 4.100 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z',
+  thumb: 'M7 11v9H4v-9zm0 0 4-8c2 0 3 1.300 2.600 3L13 9h6l-1.600 11H7',
+  talk: 'M4 5h16v11H10l-5 4v-4H4z',
+  again: 'm4 9 3-3 3 3M7 6v9a3 3 0 0 0 3 3h3m7-3-3 3-3-3m3 3V9a3 3 0 0 0-3-3h-3',
+  send: 'M4 11 20 4l-6 16-3-7z',
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  path.setAttribute('d', ICON[name]);
+  svg.append(path);
+  return svg;
+}
+const row = (...items) => h('div', { class: 'acts', 'aria-hidden': 'true' }, items.map(([i, label]) => h('span', {}, icon(i), label)));
+const KIND = { reel: 'Reel', story: 'Story' };
+const kindOf = (id, o) => (id === 'fb' || id === 'ig') && KIND[o?.kind] || '';
+// The photos LinkedIn can show as a carousel. carousel.go decides the same way.
+const slides = list => list.length > 1 && list.every(m => m.kind === 'image' && !/\.gif$/.test(m.url));
+const swipes = (id, o, list) => linked(id) && !!o?.carousel && slides(list);
+function shots(id, list, alt, options) {
+  if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
+  const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
+  return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
+    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
+}
+// How much of a text that is too long still fits.
+function fitting(id, text) {
+  const c = [...text];
+  let lo = 0, hi = c.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (size(id, c.slice(0, m).join('')) > ACC[id].limit) hi = m - 1; else lo = m; }
+  return c.slice(0, lo).join('').length;
+}
+function postView(id, text, list, date, alt, comment, options) {
+  const kind = kindOf(id, options);
+  const a = ACC[id], over = size(id, text) > a.limit, fits = over ? fitting(id, text) : text.length;
+  const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
+  const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
+  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt, options);
+  if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, 'Story')), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
+  const topic = id === 'th' && options?.topic ? ` › ${options.topic}` : '', title = (linked(id) && list[0]?.kind === 'pdf' || swipes(id, options, list)) && options?.title;
+  const reply = h('div', { class: 'reply', hidden: !comment }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
+  const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
+  const body = {
+    fb: () => [head(`${time} · Public`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
+    ig: () => [head(), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
+    th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, topic + ' ' + time)), words, media, row(['heart'], ['talk'], ['again'], ['send']))],
+    x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
+    li: () => [head(`${time} · Anyone`), words, media, title && h('p', { class: 'doc' }, title), row(['thumb', 'Like'], ['talk', 'Comment'], ['again', 'Repost'], ['send', 'Send'])],
+  }[id === 'lp' ? 'li' : id]();
+  return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body, reply);
+}
+const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', { class: 'tabs', role: 'group', 'aria-label': 'Preview for' }, ids.map(id =>
+  h('button', { type: 'button', 'data-p': id, 'data-tab': id, 'aria-pressed': String(id === now), 'aria-label': ACC[id].name + (bad(id) ? ', needs a fix' : ''), onclick: () => pick(id) }, h('span', { class: 'badge' }, ACC[id].mark), id === now && ACC[id].name, bad(id) && h('b', {}, '!'))));
+// A preview that is only for looking at, for posts that can no longer be changed.
+function shown(p) {
+  const box = h('div', { class: 'shown' });
+  const view = id => { const s = p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment, s.options) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment, p.options); };
+  const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), view(id)].filter(Boolean)); };
+  draw(p.acc[0]);
+  return box;
+}

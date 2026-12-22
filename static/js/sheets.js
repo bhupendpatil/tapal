@@ -1,0 +1,79 @@
+'use strict';
+// The small windows: menu, move, delete, and checking on a post.
+
+function sheet(title, ...kids) {
+  const keep = $('sheet').contains(bar) && bar;
+  $('sheet').replaceChildren(...[h('h2', { id: 'sheet-h', tabindex: '-1' }, title), ...kids.flat(), keep].filter(Boolean));
+  $('sheet').setAttribute('aria-labelledby', 'sheet-h');
+  if (!$('sheet').open) $('sheet').showModal();
+  else $('sheet-h').focus(); // the button that led here is gone
+}
+const closing = f => () => { $('sheet').close(); f(); };
+const cancel = () => pill('Close', () => $('sheet').close());
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { const r = $('sheet').getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) $('sheet').close(); } });
+function menu(p) {
+  sheet(when(p.date), h('p', { class: 'quote' }, p.text),
+    p.idea > 0 && pill('Show the whole idea', () => ideaSheet(p.idea)),
+    canMove(p) && pill('Move to another day', () => mover(p)), pill('Duplicate', closing(() => duplicate(p))),
+    p.status !== 'publishing' && pill('Delete', () => remove(p)), cancel());
+}
+async function remove(p, sure) {
+  const live = p.acc.some(id => sent(p, id) || p.targets[id].status === 'unknown');
+  if (live && !sure) return sheet('Delete this from Tapal?', h('p', {}, 'Only Tapal forgets it. Anything already posted stays online.'), pill('Delete from Tapal', () => remove(p, true), 'primary'), cancel());
+  $('sheet').close();
+  try {
+    apply((await api('DELETE', '/posts/' + p.id)).state);
+    $('write').focus();
+    toast('Deleted.', !live && 'Undo', () => save({ ...p, id: 0 }, { draft: p.status !== 'scheduled' || p.date < now() }).then(focusPost, tell));
+  } catch (e) { tell(e); }
+}
+const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, options: { ...p.options }, per: { ...p.per }, date: slot(at(1, 9)) });
+function picker(get, set, days = 14) {
+  const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
+  const date = h('input', { type: 'date', min: key(now()), max: '2099-12-31', 'aria-label': 'Another date', onblur: () => { date.value = key(get()); }, onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (d.getFullYear() > 1999) { set(d); draw(); } } });
+  const late = h('p', { class: 'issue late', role: 'status', hidden: true }, 'That time has already passed. Pick a later one.');
+  // While someone types a date, it changes with every key. Writing it back would throw away what they typed.
+  const draw = () => { late.hidden = get() >= now(); box.replaceChildren(...Array.from({ length: days }, (_, i) => dayButton(at(i, 0), () => { let d = setDay(get(), at(i, 0)); if (d < now()) d = soon(); set(d); draw(); box.children[i].focus(); }, same(at(i, 0), get())))); if (document.activeElement !== time) time.value = hm(get()); if (document.activeElement !== date) date.value = key(get()); };
+  draw();
+  return [box, h('div', { class: 'time' }, 'at', time, 'or on', date), late];
+}
+function mover(p) {
+  let d = p.date < now() ? soon() : p.date;
+  sheet('Move this post', h('p', { class: 'quote' }, p.text), picker(() => d, v => { d = v; }), pill('Move', closing(() => move(p, d)), 'primary'), cancel());
+}
+// Asked one place at a time: a post can be on one and missing on another.
+function check(p) {
+  const id = p.acc.find(a => p.targets[a].status === 'unknown'), where = ACC[id].name;
+  const answer = posted => async () => {
+    $('sheet').close();
+    try {
+      apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted })).state);
+      const q = posts.find(x => x.id === p.id);
+      if (q.status === 'unknown') return check(q);
+      if (q.status === 'failed') return compose(q, q);
+      focusPost(q);
+      toast('Marked as posted.');
+    } catch (e) { tell(e); }
+  };
+  sheet(`Is this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
+    p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
+    pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
+}
+function checkComment(p, id) {
+  const answer = there => async () => {
+    $('sheet').close();
+    try { apply((await api('POST', `/posts/${p.id}/comment`, { account: id, there })).state); focusPost(p); toast(there ? 'Marked as done.' : 'Adding the comment…'); } catch (e) { tell(e); }
+  };
+  const unsure = p.targets[id].comment === 'unknown';
+  sheet(unsure ? `Is your comment on ${ACC[id].name}?` : 'The first comment is missing', shown({ ...p, acc: [id] }),
+    h('p', {}, `Your post is on ${ACC[id].name}. ${p.targets[id].commentError}`), unsure && h('p', {}, 'Look there first, so it is not added twice.'),
+    pill(unsure ? 'No, add it' : 'Try again', answer(false), 'primary'), pill(unsure ? 'Yes, it is there' : 'I added it myself', answer(true)), cancel());
+}
+function open(p) {
+  if (p.status === 'published' && badComments(p).length) return checkComment(p, badComments(p)[0]);
+  if (p.status === 'unknown') return check(p);
+  if (p.status === 'publishing') return toast('This post is being sent right now.');
+  if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
+  compose(p, p);
+}
+$('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div', { class: 'todo' }, h('strong', {}, t), h('p', { class: 'quote' }, d), pill(l, run))), cancel());

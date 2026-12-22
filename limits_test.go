@@ -10,6 +10,31 @@ import (
 	"time"
 )
 
+func TestInstagramShapes(t *testing.T) {
+	for _, c := range []struct {
+		data []byte
+		kind string
+		want string
+	}{
+		{pngFile(1080, 1350), "", ""}, {pngFile(1080, 1080), "", ""}, {pngFile(1200, 628), "", ""},
+		{pngFile(1080, 1440), "", "too tall"}, {pngFile(3000, 1000), "", "too wide"}, {pngFile(1080, 1920), "story", ""},
+		{jpegFile(1000, 800, 1), "", ""}, {jpegFile(1600, 900, 6), "", "too tall"}, // sideways
+	} {
+		ext := ".png"
+		if c.data[0] == 0xFF {
+			ext = ".jpg"
+		}
+		f := []mediaFile{{kind: "image", ext: ext, path: writeFiles(t, c.data)[0]}}
+		got := problem("ig", &Post{Options: Options{Kind: c.kind}}, "x", f)
+		if c.want == "" && got != "" || !strings.Contains(got, c.want) {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+		if got := problem("fb", &Post{}, "x", f); got != "" {
+			t.Error("Facebook:", got)
+		}
+	}
+}
+
 func TestTextIsCountedAsThePlatformDoes(t *testing.T) {
 	data, err := os.ReadFile("testdata/lengths.json")
 	if err != nil {

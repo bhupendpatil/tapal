@@ -2,30 +2,31 @@ package main
 
 import (
 	"archive/zip"
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 )
 
-// inDir moves the rig's store into a data folder like the real one.
-func dataDir(t *testing.T) (*rig, string) {
-	r := newRig(t)
-	dir := filepath.Dir(r.path)
+func TestRestoreForgetsWhatWasPrepared(t *testing.T) {
+	r, dir := dataDir(t)
+	r.pub.prepare = func(_ context.Context, j Job) error { return j.Keep("used since") }
+	p := r.add(30*time.Minute, false, "fb")
+	r.tick()
+	out := filepath.Join(t.TempDir(), "b.zip")
+	r.must(Backup(dir, out))
 	r.must(r.store.Close())
-	r.must(os.Rename(r.path, filepath.Join(dir, "tapal.db")))
-	r.path = filepath.Join(dir, "tapal.db")
+	fresh := filepath.Join(t.TempDir(), "new")
+	r.must(Restore(fresh, out, r.clock, true))
+	r.path = filepath.Join(fresh, "tapal.db")
 	r.open()
-	r.must(os.MkdirAll(filepath.Join(dir, "media"), 0o700))
-	return r, dir
-}
-
-func (r *rig) file(dir, name string) int64 {
-	r.Helper()
-	r.must(os.WriteFile(filepath.Join(dir, "media", name), []byte("data of "+name), 0o600))
-	var id int64
-	r.must(r.store.db.QueryRow(`INSERT INTO media (file, name, kind, size) VALUES (?, ?, 'image', 1) RETURNING id`, name, name).Scan(&id))
-	return id
+	r.clock = r.clock.Add(30 * time.Minute)
+	r.tick()
+	r.want(p.ID, published, 1)
+	if len(r.pub.prepared) != 2 || r.pub.prepared[1].Prepared != "" {
+		t.Fatalf("%+v", r.pub.prepared)
+	}
 }
 
 func TestBackupAndRestore(t *testing.T) {
@@ -108,21 +109,43 @@ func TestRestoreRefusesOtherZips(t *testing.T) {
 	}
 }
 
-func TestCleanMedia(t *testing.T) {
-	r, dir := dataDir(t)
-	media := filepath.Join(dir, "media")
-	used, cover := r.file(dir, "used.png"), r.file(dir, "cover.png")
-	r.file(dir, "unused.png")
-	r.file(dir, "new.png")
-	r.must(os.WriteFile(filepath.Join(media, "halfupload.png"), nil, 0o600))
-	r.must(r.store.SavePost(&Post{Date: r.clock, Text: "x", Acc: []string{"fb"}, Media: []int64{used}, Options: Options{Cover: cover}}, true))
-	old := time.Now().Add(-25 * time.Hour)
-	for _, n := range []string{"used.png", "cover.png", "unused.png", "halfupload.png"} {
-		r.must(os.Chtimes(filepath.Join(media, n), old, old))
+func TestBackupSkipsStrayFiles(t *testing.T) {
+	r, _ := dataDir(t)
+	r.store.Close()
+	dir := filepath.Join(t.TempDir(), "tapal [new]") // brackets mean something else in a search pattern
+	r.must(os.CopyFS(dir, os.DirFS(filepath.Dir(r.path))))
+	r.must(os.MkdirAll(filepath.Join(dir, "media"), 0o700))
+	for _, n := range []string{".DS_Store", "Thumbs.db", "abc.png"} {
+		r.must(os.WriteFile(filepath.Join(dir, "media", n), []byte(n), 0o600))
 	}
-	r.must(CleanMedia(r.store, media, time.Now()))
-	left, _ := os.ReadDir(media)
-	if len(left) != 3 || left[0].Name() != "cover.png" || left[1].Name() != "new.png" || left[2].Name() != "used.png" {
-		t.Fatal(left)
+	out := filepath.Join(t.TempDir(), "b.zip")
+	r.must(Backup(dir, out))
+	// An older backup, which still has such files in it.
+	old := filepath.Join(t.TempDir(), "old.zip")
+	in, err := zip.OpenReader(out)
+	r.must(err)
+	f, err := os.Create(old)
+	r.must(err)
+	z := zip.NewWriter(f)
+	for _, e := range in.File {
+		r.must(z.Copy(e))
+	}
+	_, err = z.Create("media/.DS_Store")
+	r.must(err)
+	r.must(z.Close())
+	r.must(f.Close())
+	in.Close()
+	for _, from := range []string{out, old} {
+		to := filepath.Join(t.TempDir(), "data")
+		r.must(Restore(to, from, time.Now(), false))
+		if left, _ := os.ReadDir(filepath.Join(to, "media")); len(left) != 1 || left[0].Name() != "abc.png" {
+			t.Errorf("%v", left)
+		}
+	}
+	// A log left behind by another database must not be mixed in.
+	to := t.TempDir()
+	r.must(os.WriteFile(filepath.Join(to, "tapal.db-wal"), []byte("old"), 0o600))
+	if Restore(to, out, time.Now(), false) == nil {
+		t.Error("restored next to an old log")
 	}
 }

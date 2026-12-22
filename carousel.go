@@ -16,7 +16,7 @@ import (
 
 const pageSize = 1080 // the longer side of a page
 
-// isCarousel reports whether these files go to this platform as one PDF. static/app.js decides the same way.
+// isCarousel reports whether these files go to this platform as one PDF. static/js/previews.js decides the same way.
 func isCarousel(platform string, o Options, files []mediaFile) bool {
 	return (platform == "li" || platform == "lp") && o.Carousel && len(files) > 1 &&
 		!slices.ContainsFunc(files, func(f mediaFile) bool { return f.kind != "image" || f.ext == ".gif" })

@@ -1,0 +1,48 @@
+'use strict';
+// What the page knows, talking to the server, and the message bar.
+
+let posts = [], ideas = new Map(), files = new Map(), seen = '';
+function apply({ zone: home, accounts, media, ideas: names, posts: list }) {
+  const text = JSON.stringify([key(now()), home, accounts, media, names, list]); // the day, so "Today" is right after midnight
+  if (text === seen) return;
+  seen = text;
+  zone = home || hereZone();
+  for (const a of accounts) if (ACC[a.id]) { ACC[a.id].who = a.name; ACC[a.id].usual = a.usual; }
+  files = new Map(media.map(m => [m.id, m]));
+  ideas = new Map(names.map(i => [i.id, i]));
+  const real = ids => ids.map(id => files.get(id)).filter(Boolean);
+  posts = list.map(p => ({ ...p, date: new Date(p.date), media: real(p.media) }));
+  for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: real(t.sent.media) };
+  render();
+}
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch(path, { method, body: body && !(body instanceof Blob) ? JSON.stringify(body) : body }); } catch { throw new Error('Tapal is not answering. Check that it is running.'); }
+  if (r.status === 401) {
+    if ($('composer').open && dirty) throw new Error('You are logged out. Log in again in another tab, then save here.');
+    location = '/login';
+  }
+  if (!r.ok) throw new Error((await r.text()).trim());
+  return r.json();
+}
+const sent = (p, id) => p.targets?.[id]?.status === 'published';
+async function save(p, { draft = false, now = false } = {}) {
+  const acc = p.acc.filter(id => !sent(p, id));
+  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', idea: p.idea || 0, options: p.options || {}, revision: p.revision || 0, draft, now });
+  apply(r.state);
+  return posts.find(q => q.id === r.id);
+}
+const tell = e => toast(e.message);
+let showEarlier = false, month = now(), lastAcc = ['fb', 'ig'], dragged = null;
+const on = d => posts.filter(p => same(p.date, d)).sort((a, b) => a.date - b.date);
+
+/* Toast */
+let toastTimer;
+const bar = $('toast');
+function toast(msg, label, run, sec = 6) {
+  (document.querySelector('dialog[open]') || document.body).append(bar);
+  clearTimeout(toastTimer);
+  bar.replaceChildren(h('div', {}, msg, label && pill(label, () => { bar.replaceChildren(); run(); })));
+  toastTimer = setTimeout(() => bar.replaceChildren(), sec * 1000);
+}
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => (document.querySelector('dialog[open]') || document.body).append(bar));

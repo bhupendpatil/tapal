@@ -1,11 +1,7 @@
 package main
 
 import (
-	"encoding/binary"
 	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// What each platform accepts, from docs/api. static/app.js counts text the same way, and
+// What each platform accepts, from docs/api. static/js/limits.js counts text the same way, and
 // testdata/lengths.json holds both to the same answers.
 //
 // Pictures that are too big or of the wrong type are not refused: they are converted before sending.
@@ -85,13 +81,6 @@ func textSize(platform, text string) int {
 		return len(utf16.Encode([]rune(text)))
 	}
 	return utf8.RuneCountInString(text)
-}
-
-type mediaFile struct {
-	id        int64
-	kind, ext string
-	size      int64
-	path      string
 }
 
 // problem says why the platform would refuse this post, or nothing.
@@ -236,112 +225,4 @@ func clock(d time.Duration) string {
 func distinct(all []string) int {
 	slices.Sort(all)
 	return len(slices.Compact(all))
-}
-
-// videoInfo reads the length and width from an MP4 or MOV file without opening the video itself.
-// Whatever it cannot find is 0.
-func videoInfo(path string) (long time.Duration, width int, err error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, 0, err
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return 0, 0, err
-	}
-	boxes := 0
-	var walk func(at, end int64) error
-	walk = func(at, end int64) error {
-		for at+8 <= end {
-			if boxes++; boxes > 10000 {
-				return io.ErrUnexpectedEOF // broken on purpose or by accident
-			}
-			var head [16]byte
-			if _, err := f.ReadAt(head[:8], at); err != nil {
-				return err
-			}
-			size, body := int64(binary.BigEndian.Uint32(head[:])), at+8
-			switch size {
-			case 0:
-				size = end - at
-			case 1:
-				if _, err := f.ReadAt(head[8:], at+8); err != nil {
-					return err
-				}
-				size, body = int64(binary.BigEndian.Uint64(head[8:])), at+16
-			}
-			if size < body-at || size > end-at {
-				return io.ErrUnexpectedEOF
-			}
-			next := at + size
-			switch string(head[4:8]) {
-			case "moov", "trak":
-				if err := walk(body, next); err != nil {
-					return err
-				}
-			case "mvhd":
-				var b [32]byte
-				if _, err := f.ReadAt(b[:min(32, next-body)], body); err != nil {
-					return err
-				}
-				scale, units := uint64(binary.BigEndian.Uint32(b[12:])), uint64(binary.BigEndian.Uint32(b[16:]))
-				if b[0] == 1 {
-					scale, units = uint64(binary.BigEndian.Uint32(b[20:])), binary.BigEndian.Uint64(b[24:])
-				}
-				if scale > 0 && units/scale < 1<<30 {
-					long = time.Duration(float64(units) / float64(scale) * float64(time.Second))
-				}
-			case "tkhd":
-				var b [8]byte // width and height end this box
-				if next-body < 8 {
-					return io.ErrUnexpectedEOF
-				}
-				if _, err := f.ReadAt(b[:], next-8); err != nil {
-					return err
-				}
-				width = max(width, int(binary.BigEndian.Uint32(b[:])>>16))
-			}
-			at = next
-		}
-		return nil
-	}
-	return long, width, walk(0, info.Size())
-}
-
-// files looks up media by id, in the same order.
-func (s *Store) files(dir string, ids []int64) (files []mediaFile, err error) {
-	for _, id := range ids {
-		f := mediaFile{id: id}
-		var file string
-		if err := s.db.QueryRow(`SELECT kind, file, size FROM media WHERE id = ?`, id).Scan(&f.kind, &file, &f.size); err != nil {
-			return nil, err
-		}
-		f.ext, f.path = filepath.Ext(file), filepath.Join(dir, file)
-		files = append(files, f)
-	}
-	return files, nil
-}
-
-// checkLimits asks every platform that has not had this post yet.
-func (w *Web) checkLimits(p *Post) error {
-	files, err := w.store.files(w.mediaDir, p.Media)
-	if err != nil {
-		return err
-	}
-	for _, acc := range p.Acc {
-		var platform string
-		if err := w.store.db.QueryRow(`SELECT coalesce((SELECT platform FROM accounts WHERE id = ?
-			AND id NOT IN (SELECT account_id FROM targets WHERE post_id = ? AND status = ?)), '')`, acc, p.ID, published).Scan(&platform); err != nil {
-			return err
-		}
-		text, own := p.Per[acc]
-		if !own {
-			text = p.Text
-		}
-		if why := problem(platform, p, text, files); why != "" {
-			return userError{why}
-		}
-	}
-	return nil
 }

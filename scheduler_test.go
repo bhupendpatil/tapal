@@ -1,68 +1,10 @@
 package main
 
 import (
-	"context"
-	"database/sql"
 	"errors"
-	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 )
-
-type fakePub struct {
-	mu           sync.Mutex
-	sent         []Job
-	reply        func(Job) error
-	comments     []Job
-	commentReply func(Job) error
-	prepared     []Job
-	prepare      func(context.Context, Job) error
-	checked      []Job
-	check        func(Job) (Receipt, error)
-}
-
-func (f *fakePub) Prepare(ctx context.Context, j Job) error {
-	f.mu.Lock()
-	f.prepared = append(f.prepared, j)
-	f.mu.Unlock()
-	if f.prepare != nil {
-		return f.prepare(ctx, j)
-	}
-	return nil
-}
-
-func (f *fakePub) Check(_ context.Context, j Job) (Receipt, error) {
-	f.mu.Lock()
-	f.checked = append(f.checked, j)
-	f.mu.Unlock()
-	if f.check != nil {
-		return f.check(j)
-	}
-	return Receipt{}, errCannotCheck
-}
-
-func (f *fakePub) Publish(_ context.Context, j Job) (Receipt, error) {
-	f.mu.Lock()
-	f.sent = append(f.sent, j)
-	f.mu.Unlock()
-	if f.reply != nil {
-		if err := f.reply(j); err != nil {
-			return Receipt{}, err
-		}
-	}
-	return Receipt{"id-" + j.Account, "https://example.com/" + j.Account}, nil
-}
-
-func (f *fakePub) Comment(_ context.Context, j Job) error {
-	f.mu.Lock()
-	f.comments = append(f.comments, j)
-	f.mu.Unlock()
-	if f.commentReply != nil {
-		return f.commentReply(j)
-	}
-	return nil
-}
 
 func TestFirstComment(t *testing.T) {
 	r := newRig(t)
@@ -211,100 +153,6 @@ func TestAltText(t *testing.T) {
 	}
 }
 
-func TestOldDatabaseIsUpgraded(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "old.db")
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(schema + `; INSERT INTO posts (text, media, run_at, draft) VALUES ('kept', '[]', 0, 1)`); err != nil {
-		t.Fatal(err)
-	}
-	db.Close()
-	for range 2 { // the second time there is nothing left to do
-		s, err := OpenStore(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if posts, err := s.Posts(); err != nil || len(posts) != 1 || posts[0].Text != "kept" {
-			t.Fatal(posts, err)
-		}
-		s.Close()
-	}
-	db, _ = sql.Open("sqlite", path)
-	db.Exec(`PRAGMA user_version = 999`)
-	db.Close()
-	if s, err := OpenStore(path); err == nil {
-		s.Close()
-		t.Fatal("opened data from a newer Tapal")
-	}
-}
-
-type rig struct {
-	*testing.T
-	path  string
-	store *Store
-	pub   *fakePub
-	s     *Scheduler
-	clock time.Time
-}
-
-func newRig(t *testing.T) *rig {
-	r := &rig{T: t, path: filepath.Join(t.TempDir(), "a folder #1", "..", "tapal test.db"), pub: &fakePub{}, clock: time.Date(2026, 12, 22, 9, 0, 0, 0, time.UTC)}
-	r.path = filepath.Clean(r.path)
-	r.open()
-	for _, a := range []string{"fb", "x"} {
-		if _, err := r.store.db.Exec(`INSERT INTO accounts (id, platform, name) VALUES (?, ?, ?)`, a, a, a); err != nil {
-			t.Fatal(err)
-		}
-	}
-	t.Cleanup(func() { r.store.Close() })
-	return r
-}
-
-func (r *rig) must(err error) {
-	r.Helper()
-	if err != nil {
-		r.Fatal(err)
-	}
-}
-
-func (r *rig) open() {
-	st, err := OpenStore(r.path)
-	r.must(err)
-	r.store = st
-	r.s = &Scheduler{store: st, pub: r.pub, now: func() time.Time { return r.clock }}
-}
-
-func (r *rig) add(in time.Duration, asDraft bool, acc ...string) *Post {
-	r.Helper()
-	p := &Post{Date: r.clock.Add(in), Text: "hello", Acc: acc}
-	r.must(r.store.SavePost(p, asDraft))
-	return p
-}
-
-func (r *rig) tick() {
-	r.Helper()
-	r.must(r.s.Tick())
-	r.s.wg.Wait()
-}
-
-func (r *rig) want(id int64, status string, sent int) *Post {
-	r.Helper()
-	posts, err := r.store.Posts()
-	r.must(err)
-	for _, p := range posts {
-		if p.ID == id {
-			if p.Status != status || sent >= 0 && len(r.pub.sent) != sent {
-				r.Fatalf("got status %q after %d sends, want %q after %d", p.Status, len(r.pub.sent), status, sent)
-			}
-			return p
-		}
-	}
-	r.Fatalf("post %d not found", id)
-	return nil
-}
-
 func TestPublishesOnceWhenDue(t *testing.T) {
 	r := newRig(t)
 	p := r.add(time.Minute, false, "fb", "x")
@@ -433,19 +281,107 @@ func TestRetryOnlyTheAccountThatFailed(t *testing.T) {
 	}
 }
 
-func TestCannotChangeWhileSending(t *testing.T) {
+func TestTapalChecksForItself(t *testing.T) {
+	lost := func(Job) error { return errors.New("lost") }
+	r := newRig(t)
+	add := func() *Post {
+		p := &Post{Date: r.clock, Text: "x", Acc: []string{"fb"}, Comment: "link"}
+		r.pub.sent, r.pub.checked = nil, nil
+		r.must(r.store.SavePost(p, false))
+		return p
+	}
+	r.pub.reply = lost
+	r.pub.check = func(Job) (Receipt, error) { return Receipt{"found", "u"}, nil }
+	p := add()
+	r.tick()
+	if got := r.want(p.ID, unknown, 1); !got.Targets["fb"].Checking || len(r.pub.checked) != 0 {
+		t.Fatalf("%+v", got)
+	}
+	at := r.clock
+	r.clock = r.clock.Add(firstCheck)
+	r.tick()
+	if fb := r.want(p.ID, published, 1).Targets["fb"]; fb.URL != "u" || fb.Comment != published && fb.Comment != scheduled || !fb.Sent.At.Equal(at) || fb.Checking {
+		t.Fatalf("%+v", fb)
+	}
+
+	// Proof that it is not there: sent again, but only a few times.
+	r.pub.check = func(Job) (Receipt, error) { return Receipt{}, NotThere{} }
+	p = add()
+	for range 12 {
+		r.tick()
+		r.clock = r.clock.Add(firstCheck)
+	}
+	r.want(p.ID, failed, maxTries)
+
+	// More than an hour late by then: the user decides.
+	p = add()
+	r.tick()
+	r.clock = r.clock.Add(2 * time.Hour)
+	r.tick()
+	r.tick()
+	r.want(p.ID, missed, 1)
+
+	// No way to tell, or never an answer: it stays with the user and is never sent again.
+	for _, reply := range []error{errCannotCheck, errors.New("offline"), RetryLater{"busy", time.Minute}} {
+		r.pub.check = func(Job) (Receipt, error) { return Receipt{}, reply }
+		p = add()
+		for range 20 {
+			r.tick()
+			r.clock = r.clock.Add(3 * time.Minute)
+		}
+		if got := r.want(p.ID, unknown, 1); got.Targets["fb"].Checking || len(r.pub.checked) > maxChecks {
+			t.Fatalf("%v: %+v after %d checks", reply, got, len(r.pub.checked))
+		}
+		r.must(r.store.Resolve(p.ID, "fb", false))
+		if err := r.store.Resolve(p.ID, "fb", true); !errors.Is(err, errSettled) {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestCrashThenCheck(t *testing.T) {
 	r := newRig(t)
 	p := r.add(0, false, "fb")
-	r.pub.reply = func(Job) error {
-		if err := r.store.SavePost(p, false); !errors.Is(err, errBusy) {
-			t.Errorf("save: %v", err)
+	crash := func() {
+		t.Helper()
+		_, err := r.store.db.Exec(`UPDATE targets SET prep = 'ready', prep_revision = (SELECT revision FROM posts WHERE id = post_id), status = 'scheduled'`)
+		r.must(err)
+		if ids, err := r.s.claimDue(0); err != nil || len(ids) != 1 {
+			t.Fatal(ids, err)
 		}
-		if err := r.store.DeletePost(p.ID); !errors.Is(err, errBusy) {
-			t.Errorf("delete: %v", err)
+		r.must(r.store.Close())
+		r.open()
+		r.must(r.s.Recover())
+	}
+	crash()
+	r.pub.check = func(Job) (Receipt, error) { return Receipt{"found", ""}, nil }
+	r.tick()
+	r.want(p.ID, unknown, 0) // just now, so it gets a moment to show up
+	r.clock = r.clock.Add(firstCheck)
+	r.tick()
+	r.want(p.ID, published, 0)
+}
+
+func TestLateCheckNeverSettlesANewerAttempt(t *testing.T) {
+	r := newRig(t)
+	r.pub.reply = func(Job) error { return errors.New("lost") }
+	p := r.add(0, false, "fb")
+	r.tick()
+	r.clock = r.clock.Add(firstCheck)
+	r.pub.check = func(Job) (Receipt, error) { // meanwhile the user answers, and sends it again
+		r.pub.check = nil
+		r.must(r.store.Resolve(p.ID, "fb", false))
+		p.Date = r.clock
+		r.must(r.store.SavePost(p, false))
+		r.must(r.s.Tick())
+		for {
+			if posts, err := r.store.Posts(); err != nil || posts[0].Status == unknown {
+				break
+			}
 		}
-		return nil
+		return Receipt{}, NotThere{}
 	}
 	r.tick()
-	r.want(p.ID, published, 1)
-	r.must(r.store.DeletePost(p.ID))
+	r.tick()
+	r.want(p.ID, unknown, 2)
 }

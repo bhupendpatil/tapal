@@ -8,6 +8,30 @@ import (
 	"time"
 )
 
+func TestImportReadsTheRightTime(t *testing.T) {
+	for _, c := range []struct{ folder, post, caption, want string }{
+		{"2027-01-15-a", "", "When: 7:30 PM\n\n> Hi", "2027-01-15 19:30"},
+		{"2027-01-15-a", "", "When: 12:05 a.m.\n\n> Hi", "2027-01-15 00:05"},
+		{"2027-01-15-a", "", "When: 19:30\n\n> Hi", "2027-01-15 19:30"},
+		{"2027-01-02-a", "", "When: 30 Dec 19:30\n\n> Hi", "2026-12-30 19:30"},
+		{"2026-12-30-a", "", "When: 2 Jan, 09:15\n\n> Hi", "2027-01-02 09:15"},
+		{"2027-01-15-a", "# A\n\n| 10:30 | X | |\n", "> Pottery night\n> When: Sat 23 Jan, 18:00", "2027-01-15 10:30"},
+		{"2027-01-15-a", "# A\n\n| 6:15 pm | X | |\n", "> Hi", "2027-01-15 18:15"},
+	} {
+		idea, err := ReadIdea(fstest.MapFS{c.folder + "/post.md": {Data: []byte(c.post)}, c.folder + "/x/caption.md": {Data: []byte(c.caption)}}, c.folder, time.UTC)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := idea.Posts[0]; !got.HasTime || got.At.Format("2006-01-02 15:04") != c.want {
+			t.Errorf("%q: got %v %v, want %s", c.caption, got.At, got.HasTime, c.want)
+		}
+	}
+	idea, _ := ReadIdea(fstest.MapFS{"2027-01-15-a/threads/caption.md": {Data: []byte("> Hot topic: why clay cracks")}}, "2027-01-15-a", time.UTC)
+	if got := idea.Posts[0].Topic; got != "" {
+		t.Error("topic:", got)
+	}
+}
+
 func readTestIdea(t *testing.T, name string, files map[string]string) (*Idea, map[string]IdeaPost) {
 	t.Helper()
 	fsys := fstest.MapFS{}

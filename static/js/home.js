@@ -1,0 +1,121 @@
+'use strict';
+// The home page: the day strip, cards, the month and dragging.
+
+const canMove = p => ['scheduled', 'draft', 'missed', 'failed'].includes(p.status);
+function dropOn(el, day) {
+  el.addEventListener('dragover', e => { if (dragged) { e.preventDefault(); el.classList.add('over'); } });
+  el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('over'); });
+  el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('over'); if (dragged?.whole) moveIdea(dragged.whole, dragged.date, day); else if (dragged) move(dragged, setDay(dragged.date, day)); dragged = null; });
+  return el;
+}
+function dayButton(d, onclick, pressed) {
+  const list = on(d), dots = [...new Set(list.flatMap(p => p.acc))].slice(0, 3);
+  return h('button', { type: 'button', class: `day ${list.length ? 'busy' : ''} ${same(d, now()) ? 'today' : ''}`, 'aria-pressed': pressed == null ? null : String(pressed),
+    'aria-label': `${dayName(d)}, ${list.length ? list.length + (list.length === 1 ? ' post' : ' posts') : 'free'}`, onclick },
+    h('small', {}, same(d, now()) ? 'Today' : fmt(d, { weekday: 'short' })), String(d.getDate()),
+    h('span', { class: 'dots' }, dots.length ? dots.map(p => h('i', { 'data-p': p })) : pressed == null && key(d) >= key(now()) ? '+' : ''));
+}
+function goDay(d) {
+  if (!on(d).length) return key(d) < key(now()) ? toast('Nothing was posted that day.') : compose({ date: slot(d) });
+  if (key(d) < key(now())) { showEarlier = true; render(); }
+  const el = $('d' + key(d));
+  el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  el.querySelector('.open').focus({ preventScroll: true });
+}
+const badge = id => h('span', { class: 'badge', 'data-p': id, title: ACC[id].name }, h('span', { 'aria-label': ACC[id].name, role: 'img' }, ACC[id].mark));
+const altOf = (p, m) => p.alt?.[m.id] || '';
+function pic(m, alt = '') {
+  if (m.kind === 'image') return h('img', { class: 'pic', loading: 'lazy', src: m.url, alt, draggable: 'false' });
+  if (m.kind === 'video') return h('video', { class: 'pic', src: m.url, muted: true, playsinline: true, preload: 'metadata' });
+  return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
+}
+
+const TAG = { draft: 'Draft', publishing: 'Sending', published: 'Posted', missed: 'Missed', failed: 'Failed', unknown: 'Check this' };
+const BAD = ['missed', 'failed', 'unknown'];
+const which = (p, status) => new Intl.ListFormat('en').format(p.acc.filter(id => p.targets[id].status === status).map(id => ACC[id].name));
+function card(p) {
+  const el = h('article', { class: 'card', draggable: String(canMove(p)),
+    ondragstart: e => { dragged = p; e.dataTransfer.setData('text/plain', p.text); el.classList.add('dragging'); },
+    ondragend: () => { dragged = null; el.classList.remove('dragging'); } },
+    p.media[0] && pic(p.media[0]),
+    h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
+      h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status]), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
+      h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet'))),
+    h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
+  return el;
+}
+// Posts from one idea share one card on each day.
+function cards(d) {
+  const list = on(d), mine = i => list.filter(p => p.idea === i), done = new Set();
+  return list.map(p => {
+    if (!p.idea || mine(p.idea).length < 2) return card(p);
+    if (done.has(p.idea)) return null;
+    done.add(p.idea);
+    return ideaCard(ideas.get(p.idea), mine(p.idea));
+  });
+}
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status]);
+const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
+function ideaCard(idea, list) {
+  const cover = list.find(p => p.media[0]?.kind === 'image')?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
+  const worst = list.find(p => BAD.includes(p.status)) || (list.every(p => p.status === list[0].status) && list[0]);
+  const free = list.some(movable), el = h('article', { class: 'card', draggable: String(free),
+    ondragstart: e => { dragged = { whole: idea.id, date: list[0].date }; e.dataTransfer.setData('text/plain', idea.name); el.classList.add('dragging'); },
+    ondragend: () => { dragged = null; el.classList.remove('dragging'); } }, cover && pic(cover),
+    h('a', { href: '#idea-' + idea.id, class: 'open', draggable: String(free), 'data-idea': idea.id, onclick: e => { e.preventDefault(); ideaSheet(idea.id); } },
+      h('span', { class: 'words' }, h('strong', {}, idea.name)),
+      h('span', { class: 'meta' }, h('time', {}, [...new Set([list[0], list.at(-1)].map(p => clock(p.date)))].join(' to ')), h('span', { class: 'badges' }, [...new Set(list.flatMap(p => p.acc))].map(badge)), worst && tagOf(worst))));
+  return el;
+}
+
+const group = d => dropOn(h('section', { class: 'group', id: 'd' + key(d) }, h('h2', {}, dayName(d)), cards(d)), d);
+const badComments = p => p.acc.filter(id => ['failed', 'unknown'].includes(p.targets[id].comment));
+function todo() {
+  return [...posts.filter(p => BAD.includes(p.status)).map(p => {
+    const why = Object.values(p.targets).find(t => t.status === p.status).error;
+    if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p)];
+    if (p.status === 'failed') return [`This did not go out on ${which(p, 'failed')}`, `${p.text} ${why}`, 'Fix it', closing(() => compose(p, p))];
+    return ['This post was missed', `${p.text} ${why}`, 'Pick a new time', () => mover(p)];
+  }), ...posts.flatMap(p => badComments(p).map(id => [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
+}
+// Drawing again must not lose the place of someone who uses the keyboard.
+function render() {
+  const el = document.activeElement, box = el?.closest('.card, #strip'), n = box && [...box.querySelectorAll('a, button')].indexOf(el);
+  const post = box?.querySelector('.open')?.dataset, day = box?.closest('.group')?.id;
+  drawHome();
+  if (!box || el.isConnected) return;
+  const again = box.id ? $('strip') : (document.querySelector(post.id ? `.card:has([data-id="${post.id}"])` : `#${day} .card:has([data-idea="${post.idea}"])`));
+  again?.querySelectorAll('a, button')[n]?.focus({ preventScroll: true });
+}
+function drawHome() {
+  const n = todo().length;
+  $('fix').hidden = !n;
+  $('fix').textContent = `${n} to fix`;
+  const scroll = $('strip').firstChild?.scrollLeft || 0;
+  $('strip').replaceChildren(h('div', { class: 'days' }, Array.from({ length: 14 }, (_, i) => dropOn(dayButton(at(i, 0), () => goDay(at(i, 0))), at(i, 0)))));
+  $('strip').firstChild.scrollLeft = scroll;
+  const days = [...new Map(posts.map(p => [key(p.date), p.date])).entries()].sort().map(e => e[1]);
+  const past = days.filter(d => key(d) < key(now())), next = days.filter(d => key(d) >= key(now()));
+  $('feed').replaceChildren(...[
+    past.length && h('button', { type: 'button', class: 'link earlier', 'aria-expanded': String(showEarlier), onclick: () => { showEarlier = !showEarlier; render(); document.querySelector('.earlier').focus(); } }, showEarlier ? 'Hide earlier posts' : 'Show earlier posts'),
+    ...(showEarlier ? past.map(group) : []), ...next.map(group),
+    !next.length && h('p', { class: 'group' }, 'Nothing planned yet. Tap a day above to fill it. ', !posts.length && h('a', { class: 'link', href: '/guide' }, 'New here? Read the guide'))].filter(Boolean));
+  drawMonth();
+}
+function drawMonth() {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1), start = plus(first, -((first.getDay() + 6) % 7));
+  const go = n => { month = new Date(month.getFullYear(), month.getMonth() + n, 1); drawMonth(); $('month').querySelectorAll('.round')[n < 0 ? 0 : 1].focus(); };
+  $('month').replaceChildren(h('header', {}, h('h2', {}, fmt(first, { month: 'long', year: 'numeric' })),
+    h('button', { type: 'button', class: 'round', 'aria-label': 'Previous month', onclick: () => go(-1) }, '‹'), h('button', { type: 'button', class: 'round', 'aria-label': 'Next month', onclick: () => go(1) }, '›')),
+    h('div', { class: 'grid' }, Array.from({ length: 42 }, (_, i) => plus(start, i)).filter((d, i) => i < 35 || plus(start, 35).getMonth() === first.getMonth()).map(d => { const b = dropOn(dayButton(d, () => goDay(d)), d); if (d.getMonth() !== first.getMonth()) b.classList.add('out'); return b; })));
+}
+const focusPost = p => (document.querySelector(`[data-id="${p.id}"]`) || document.querySelector(`#d${key(p.date)} [data-idea="${p.idea}"]`) || $('write')).focus();
+async function move(p, date) {
+  if (date < now()) return toast('That time has already passed. Pick a later one.', 'Pick a time', () => mover(p));
+  const draft = p.status === 'draft', old = p.date, undo = draft || p.status === 'scheduled';
+  try {
+    const q = await save({ ...p, date }, { draft });
+    focusPost(q);
+    toast(`Moved to ${when(date)}.`, undo && 'Undo', () => save({ ...q, date: old }, { draft }).then(focusPost, tell));
+  } catch (e) { tell(e); }
+}
