@@ -128,6 +128,15 @@ dialog::backdrop { background: #2d1b1680; }
 #c-topic { width: 10rem; }
 #c-cover { display: flex; align-items: center; gap: .6rem; }
 #c-cover .pic { width: 2.75rem; height: 2.75rem; border-radius: .6rem; }
+#c-usual { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-top: .75rem; }
+#c-usual:empty { display: none; }
+#sheet h3 { font-size: 1rem; }
+.field { display: grid; gap: .4rem; font-weight: 700; }
+.field select, .usual input { min-height: 2.75rem; padding: 0 1rem; border: 2px solid var(--soft); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
+.field select { width: 100%; }
+.usual { display: grid; gap: .4rem; }
+.usual label { display: flex; align-items: center; gap: .75rem; font-weight: 700; }
+.usual label > span:nth-child(2) { flex: 1; }
 .rows, .picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
 .picks { max-height: 50vh; overflow: auto; }
 .rows { list-style: none; padding: 0; }

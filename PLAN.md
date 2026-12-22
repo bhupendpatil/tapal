@@ -214,7 +214,7 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
 - X posts that would exceed the monthly cap are stopped and reported. Costs are kept in a list that edits and deletes cannot shorten.
 - **Nothing is scheduled in the past.** The server refuses it, whichever way the post arrives: composer, drag, "schedule all", folder import or API. An imported post whose time has passed stays a draft until it gets a new time. "Schedule all" skips such posts and says which.
 - **Post now** waits a few seconds on the server before publishing, so undo works even if the browser is closed.
-- Times are stored in UTC. Usual times, queues and recurring posts use the time zone in Settings, so daylight saving changes do not move them.
+- Times are stored in UTC. Usual times, queues and recurring posts use the time zone in Settings, so daylight saving changes do not move them. The calendar itself shows the computer's own time, and the composer says so when the two differ.
 
 ## 6. Media
 
@@ -364,13 +364,12 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times.
 
 Left, one at a time:
 
-1. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
-2. **File order.**
-3. **Rename an idea and edit its notes.** Until then an idea made by a separate version is named after the first line of its text.
+1. **File order.**
+2. **Rename an idea and edit its notes.** Until then an idea made by a separate version is named after the first line of its text.
 
 ### Phase 0 checklist
 

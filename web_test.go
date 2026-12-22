@@ -185,3 +185,26 @@ func TestImportAndIdeas(t *testing.T) {
 	}
 	c.want(c.do("DELETE", "/posts/"+strconv.FormatInt(posts[0].ID, 10), ""), 200, `"ideas":[]`)
 }
+
+func TestSettings(t *testing.T) {
+	c, w := newClient(t)
+	c.want(c.do("POST", "/settings", `{"zone":"Asia/Kolkata"}`), 401, "")
+	c.login("correct horse")
+	if err := addMockAccounts(w.store); err != nil {
+		t.Fatal(err)
+	}
+	c.want(c.do("GET", "/state", ""), 200, `"zone":""`)
+	c.want(c.do("POST", "/settings", `{"zone":"Asia/Kolkata","usual":{"ig":"19:30","nobody":"10:00"}}`), 200, `"name":"@me","usual":"19:30"`)
+	c.want(c.do("POST", "/settings", `{"zone":"Europe/London","usual":{"fb":"13:35"}}`), 200, `"usual":"19:30"`)
+	c.want(c.do("GET", "/state", ""), 200, `"zone":"Europe/London"`)
+	for _, zone := range []string{"", "Local", "Nowhere", "../etc/passwd"} {
+		c.want(c.do("POST", "/settings", `{"zone":"`+zone+`"}`), 400, "time zone")
+	}
+	for _, at := range []string{"25:00", "9:00", "noon", "19:30:00"} {
+		c.want(c.do("POST", "/settings", `{"zone":"Europe/London","usual":{"ig":"`+at+`"}}`), 400, "19:30")
+	}
+	if err := addMockAccounts(w.store); err != nil { // as at every start
+		t.Fatal(err)
+	}
+	c.want(c.do("POST", "/settings", `{"zone":"Europe/London","usual":{"fb":""}}`), 200, `"usual":"19:30"`)
+}

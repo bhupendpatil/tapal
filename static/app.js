@@ -40,15 +40,30 @@ const dayName = d => same(d, now()) ? 'Today' : same(d, at(1, 0)) ? 'Tomorrow' :
 const when = d => `${dayName(d)}, ${clock(d)}`;
 const setDay = (d, day) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), d.getHours(), d.getMinutes());
 const soon = () => { const d = new Date(Date.now() + 36e5); d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0); return d; };
-const slot = day => { const nine = setDay(at(0, 9), day); return nine > now() ? nine : same(day, now()) ? soon() : nine; };
+// What a clock on the wall in that zone shows, as if it were UTC.
+const wall = (t, zone) => Date.parse(new Date(t).toLocaleString('sv-SE', { timeZone: zone }).replace(' ', 'T') + 'Z');
+// The moment when a clock in that zone shows this time on this day. Twice, for days when the clocks change.
+function zoned(day, time, zone) {
+  const want = Date.parse(`${day}T${time}Z`), guess = want - (wall(want, zone) - want);
+  return new Date(want - (wall(guess, zone) - guess));
+}
+const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+let zone = hereZone();
+const awayOn = d => wall(d.getTime(), zone) !== wall(d.getTime(), hereZone()) && d;
+const usualOn = (id, day) => ACC[id].usual ? zoned(day, ACC[id].usual, zone) : null;
+function slot(day) {
+  const usual = lastAcc.map(id => usualOn(id, key(day))).find(Boolean), d = usual || setDay(at(0, 9), day);
+  return d < now() && same(day, now()) ? soon() : d;
+}
 
 /* Server */
 let posts = [], ideas = new Map(), files = new Map(), seen = '';
-function apply({ accounts, media, ideas: names, posts: list }) {
-  const text = JSON.stringify([accounts, media, names, list]);
+function apply({ zone: home, accounts, media, ideas: names, posts: list }) {
+  const text = JSON.stringify([home, accounts, media, names, list]);
   if (text === seen) return;
   seen = text;
-  for (const a of accounts) if (ACC[a.id]) ACC[a.id].who = a.name;
+  zone = home || hereZone();
+  for (const a of accounts) if (ACC[a.id]) { ACC[a.id].who = a.name; ACC[a.id].usual = a.usual; }
   files = new Map(media.map(m => [m.id, m]));
   ideas = new Map(names.map(i => [i.id, i]));
   const real = ids => ids.map(id => files.get(id)).filter(Boolean);
@@ -445,7 +460,7 @@ function compose(from = {}, post = null) {
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-saved').textContent = '';
-  $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7));
+  drawWhen();
   mode('write');
   draw();
   if (!$('composer').open) $('composer').showModal();
@@ -462,6 +477,34 @@ function changed() {
   if (drafting()) saveTimer = setTimeout(autosave, 700);
 }
 // Saves run one after another, so a slow early save can never overwrite a later one.
+function drawWhen() {
+  $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7), h('p', { id: 'c-usual' }));
+}
+// One tap to the usual time of each picked place, on the day that is picked.
+function drawUsual() {
+  const times = new Map();
+  for (const id of w.acc) { const t = usualOn(id, key(w.date)); if (t && t > now() && hm(t) !== hm(w.date)) times.set(+t, [...(times.get(+t) || []), ACC[id].name]); }
+  $('c-usual').replaceChildren(...[...times].map(([t, names]) => link(`Usual for ${new Intl.ListFormat('en').format(names)}: ${clock(new Date(t))}`, () => { w.date = new Date(t); drawWhen(); changed(); $('c-when').querySelector('input').focus(); })),
+    ...(awayOn(w.date) ? [h('span', {}, `Shown in this computer's time zone. In ${place(zone)} it is ${w.date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone })}.`)] : []));
+}
+// Browsers still use some old city names.
+const CITY = { Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Saigon: 'Ho Chi Minh City', Rangoon: 'Yangon', Kiev: 'Kyiv' };
+const place = z => z.replace(/[^/]+$/, c => CITY[c] || c).replace(/_/g, ' ').replaceAll('/', ', ');
+function settings() {
+  const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
+  const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
+  const times = Object.entries(ACC).map(([id, a]) => [id, h('input', { type: 'time', value: a.usual || '', 'aria-label': `Usual time for ${a.name}` })]);
+  sheet('Settings',
+    h('label', { class: 'field' }, 'Time zone', pick),
+    awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
+    h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
+    h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el))),
+    pill('Save', async () => {
+      if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');
+      try { apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }
+    }, 'primary'), cancel());
+}
+$('settings').onclick = settings;
 function autosave() {
   clearTimeout(saveTimer);
   const mine = w;
@@ -519,6 +562,7 @@ function draw() {
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
   $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name));
   drawOptions();
+  drawUsual();
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
   look();
 }
@@ -652,16 +696,16 @@ $('import-dir').onchange = async e => {
   if (!picked.size) return toast('No ideas found. Pick a folder whose name starts with a date, such as 2027-01-15-spring-menu, or a folder that holds such folders.', '', null, 10);
   try {
     const words = await Promise.all([...picked].map(async ([name, f]) => [name, name.endsWith('.md') ? await f.text() : '']));
-    chooseIdeas(await api('POST', '/import', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone, files: Object.fromEntries(words) }), picked);
+    chooseIdeas(await api('POST', '/import', { zone, files: Object.fromEntries(words) }), picked);
   } catch (err) { tell(err); }
 };
 function chooseIdeas({ ideas: found, problems }, picked) {
   const have = new Set([...ideas.values()].map(i => i.source));
-  for (const i of found) for (const p of i.posts) { p.date = new Date(p.at); if (!p.hasTime) p.date.setHours(9, 0, 0, 0); }
+  for (const i of found) for (const p of i.posts) { p.date = p.hasTime ? new Date(p.at) : zoned(p.at.slice(0, 10), ACC[p.platform].usual || '09:00', zone); }
   const rows = found.filter(i => i.posts.length).map(i => {
-    const late = i.posts.filter(p => p.date < now()).length, days = [...new Set(i.posts.map(p => dayName(p.date)))], untimed = i.posts.filter(p => !p.hasTime).length;
+    const late = i.posts.filter(p => p.date < now()).length, days = [...new Set(i.posts.map(p => dayName(p.date)))], untimed = i.posts.filter(p => !p.hasTime);
     const box = h('input', { type: 'checkbox', checked: !have.has(i.folder) && late < i.posts.length, onchange: () => count() });
-    const say = [have.has(i.folder) && 'Already imported.', late === i.posts.length ? 'All in the past.' : late && `${late} in the past.`, untimed && `${untimed} without a time, set to 9:00.`, i.left.length && `Left out: ${i.left.join(', ')}.`].filter(Boolean);
+    const say = [have.has(i.folder) && 'Already imported.', late === i.posts.length ? 'All in the past.' : late && `${late} in the past.`, untimed.length > 0 && `${untimed.length} without a time, set to ${new Intl.ListFormat('en').format([...new Set(untimed.map(p => clock(p.date)))])}.`, i.left.length && `Left out: ${i.left.join(', ')}.`].filter(Boolean);
     return { idea: i, box, el: h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, i.name), h('small', {}, `${days.slice(0, 2).join(' and ')} · ${i.posts.length} ${i.posts.length === 1 ? 'post' : 'posts'}`), say.length > 0 && h('small', {}, say.join(' '))), h('span', { class: 'badges' }, [...new Set(i.posts.map(p => p.platform))].map(badge))) };
   });
   rows.sort((a, b) => b.box.checked - a.box.checked); // new and upcoming ones first

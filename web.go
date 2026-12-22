@@ -53,6 +53,7 @@ type Account struct {
 	ID       string `json:"id"`
 	Platform string `json:"platform"`
 	Name     string `json:"name"`
+	Usual    string `json:"usual"` // usual time to post, in the user's time zone
 }
 
 type Media struct {
@@ -63,6 +64,7 @@ type Media struct {
 }
 
 type State struct {
+	Zone     string    `json:"zone"`
 	Accounts []Account `json:"accounts"`
 	Media    []Media   `json:"media"`
 	Ideas    []IdeaRow `json:"ideas"`
@@ -93,6 +95,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /ideas/{id}/move", w.private(w.moveIdea))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
+	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 
@@ -222,14 +225,14 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 
 func (w *Web) state() (*State, error) {
 	st := &State{Accounts: []Account{}, Media: []Media{}}
-	rows, err := w.store.db.Query(`SELECT id, platform, name FROM accounts ORDER BY rowid`)
+	rows, err := w.store.db.Query(`SELECT id, platform, name, usual FROM accounts ORDER BY rowid`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Platform, &a.Name); err != nil {
+		if err := rows.Scan(&a.ID, &a.Platform, &a.Name, &a.Usual); err != nil {
 			return nil, err
 		}
 		st.Accounts = append(st.Accounts, a)
@@ -251,6 +254,9 @@ func (w *Web) state() (*State, error) {
 		st.Media = append(st.Media, m)
 	}
 	if err := media.Err(); err != nil {
+		return nil, err
+	}
+	if st.Zone, err = w.store.Zone(); err != nil {
 		return nil, err
 	}
 	if st.Ideas, err = w.store.Ideas(); err != nil {
@@ -463,6 +469,29 @@ func pathID(r *http.Request) (int64, error) {
 		return 0, errNotFound
 	}
 	return id, nil
+}
+
+func (w *Web) saveSettings(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Zone  string            `json:"zone"`
+		Usual map[string]string `json:"usual"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	// "" and "Local" would mean the server's own zone.
+	if _, err := time.LoadLocation(in.Zone); err != nil || in.Zone == "" || in.Zone == "Local" {
+		return userError{"Pick a time zone from the list."}
+	}
+	for _, t := range in.Usual {
+		if _, err := time.Parse("15:04", t); t != "" && (err != nil || len(t) != 5) {
+			return userError{"A usual time looks like 19:30."}
+		}
+	}
+	if err := w.store.SaveSettings(in.Zone, in.Usual); err != nil {
+		return err
+	}
+	return w.reply(rw, 0)
 }
 
 func (w *Web) splitPost(rw http.ResponseWriter, r *http.Request) error {

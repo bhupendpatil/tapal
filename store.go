@@ -97,6 +97,7 @@ var migrations = []string{
 	ALTER TABLE targets ADD COLUMN attempt_at INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE targets ADD COLUMN check_at INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE targets ADD COLUMN checks INTEGER NOT NULL DEFAULT 0`,
+	`ALTER TABLE accounts ADD COLUMN usual TEXT NOT NULL DEFAULT ''`, // the usual time to post, such as 19:30
 }
 
 // Options only matter on the platforms that have them.
@@ -195,6 +196,27 @@ func (s *Store) UseMode(mode string) error {
 		return fmt.Errorf("this data folder was used in %s mode and cannot be used in %s mode: set TAPAL_DATA_DIR to a new folder", have, mode)
 	}
 	return nil
+}
+
+// Zone returns the user's time zone, or nothing if they have not picked one.
+func (s *Store) Zone() (zone string, err error) {
+	err = s.db.QueryRow(`SELECT coalesce((SELECT value FROM settings WHERE key = 'zone'), '')`).Scan(&zone)
+	return zone, err
+}
+
+// SaveSettings keeps the time zone and the usual times by account. An account that is left out keeps its time.
+func (s *Store) SaveSettings(zone string, usual map[string]string) error {
+	return s.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`INSERT INTO settings (key, value) VALUES ('zone', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, zone); err != nil {
+			return err
+		}
+		for acc, t := range usual {
+			if _, err := tx.Exec(`UPDATE accounts SET usual = ? WHERE id = ?`, t, acc); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *Store) migrate() error {
