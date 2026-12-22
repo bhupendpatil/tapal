@@ -16,29 +16,57 @@ const (
 	missedAfter    = time.Hour
 	maxTries       = 3
 	publishTimeout = 15 * time.Minute
+	prepareEarly   = time.Hour // time for a large video to upload and be processed
+	prepareTimeout = time.Hour
+	firstCheck     = time.Minute // a post can take a moment to show up
+	maxChecks      = 5
 	stopGrace      = 30 * time.Second
 )
 
 type Job struct {
-	target            int64
+	target, post      int64
+	prep              string
+	revision, claimed int64
 	Account, Platform string
 	Text              string
 	Media             []int64
 	Alt               map[int64]string // image descriptions, by media id
 	Comment           string           // first comment or reply, empty if none
 	Options           Options
-	RemoteID          string // the platform's id of the post, once it is out
+	RemoteID          string    // the platform's id of the post, once it is out
+	Prepared          string    // what Prepare kept, in the platform's own form
+	Attempt           time.Time // when Publish was last started
+
+	// Keep saves what Prepare has so far. An error means the post was changed, so Prepare should stop.
+	Keep func(state string) error
 }
 
 // Receipt is what a platform gives back for a post that went out.
 type Receipt struct{ ID, URL string }
 
-// Publisher sends one post to one account. Comment adds job.Comment under the post job.RemoteID.
-// Any error that is not a Rejected or RetryLater means the post may have gone out.
+// Publisher talks to the platforms, for one account at a time.
 type Publisher interface {
+	// Prepare uploads the files and does everything else that is not public yet. It may be cut off
+	// and run again, and then gets back what it kept.
+	Prepare(context.Context, Job) error
+	// Publish makes the post public. Any error that is not a Rejected or RetryLater means it may have gone out.
 	Publish(context.Context, Job) (Receipt, error)
+	// Check looks for a post that may have gone out. No error means it is there, NotThere that it
+	// certainly is not, and errCannotCheck that this platform gives no way to tell.
+	Check(context.Context, Job) (Receipt, error)
+	// Comment adds job.Comment under the post job.RemoteID. Its errors mean the same as those of Publish.
 	Comment(context.Context, Job) error
 }
+
+// NotThere is only for proof that the post did not go out, because it will be sent again.
+type NotThere struct{}
+
+func (NotThere) Error() string { return "the post is not there" }
+
+var (
+	errCannotCheck = errors.New("this platform does not let apps check")
+	errChanged     = errors.New("the post was changed meanwhile")
+)
 
 // Rejected means the platform definitely did not publish the post, and trying again will not help.
 type Rejected struct{ Reason string }
@@ -58,14 +86,19 @@ type Scheduler struct {
 	pub   Publisher
 	now   func() time.Time
 	wg    sync.WaitGroup
+	stop  context.Context // ends when Tapal stops; nil in tests
 }
 
 // Recover must run once at start-up, before the first Tick. Anything still marked as
 // publishing was cut off, so nobody knows whether it went out. It is never sent again blindly.
 func (s *Scheduler) Recover() error {
-	_, err := s.store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ?`,
-		unknown, "Tapal stopped while sending this, so it may or may not have gone out.", publishing)
+	_, err := s.store.db.Exec(`UPDATE targets SET status = ?, error = ?, tries = tries + 1, checks = 0, check_at = attempt_at + ? WHERE status = ?`,
+		unknown, "Tapal stopped while sending this, so it may or may not have gone out.", firstCheck.Milliseconds(), publishing)
 	if err != nil {
+		return err
+	}
+	// Nothing is public yet, so this can simply be done again.
+	if _, err := s.store.db.Exec(`UPDATE targets SET prep = '' WHERE prep = 'preparing'`); err != nil {
 		return err
 	}
 	_, err = s.store.db.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE comment_status = ?`,
@@ -74,6 +107,7 @@ func (s *Scheduler) Recover() error {
 }
 
 func (s *Scheduler) Run(ctx context.Context) {
+	s.stop = ctx
 	tick := time.NewTicker(checkEvery)
 	defer tick.Stop()
 	for {
@@ -94,20 +128,38 @@ func (s *Scheduler) Run(ctx context.Context) {
 	}
 }
 
-// Tick starts every post that is due. Sending happens in the background.
+// Tick starts everything that is due: getting posts ready, sending them, checking on them, and comments.
+// The work itself happens in the background.
 func (s *Scheduler) Tick() error {
 	now := s.now()
-	if _, err := s.store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ? AND next_try < ?
+	if _, err := s.store.db.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ? AND next_try < ? AND prep <> 'preparing'
 		AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at < ?)`,
 		missed, "Tapal was not running at this time, so this was not sent.", scheduled, now.Add(-missedAfter).UnixMilli(), now.Add(-missedAfter).UnixMilli()); err != nil {
 		return err
 	}
-	ids, err := s.claimPosts(now)
+	ids, err := s.claim(`UPDATE targets SET prep = 'preparing', prep_revision = (SELECT revision FROM posts WHERE id = post_id)
+		WHERE status = ? AND prep = '' AND next_try <= ? AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at <= ?) RETURNING id`,
+		scheduled, now.UnixMilli(), now.Add(prepareEarly).UnixMilli())
 	if err != nil {
 		return err
 	}
 	for _, id := range ids {
+		s.wg.Go(func() { s.prepare(id) })
+	}
+	if ids, err = s.claimDue(0); err != nil {
+		return err
+	}
+	for _, id := range ids {
 		s.wg.Go(func() { s.send(id) })
+	}
+	// If Tapal stops during a check, it is due again after the longest time a check can take.
+	ids, err = s.claim(`UPDATE targets SET check_at = ? WHERE status = ? AND check_at > 0 AND check_at <= ? RETURNING id`,
+		now.Add(publishTimeout+time.Minute).UnixMilli(), unknown, now.UnixMilli())
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		s.wg.Go(func() { s.check(id) })
 	}
 	// Comments wait here only once their post is out.
 	ids, err = s.claim(`UPDATE targets SET comment_status = ? WHERE comment_status = ? AND next_try <= ? RETURNING id`, publishing, scheduled, now.UnixMilli())
@@ -120,10 +172,12 @@ func (s *Scheduler) Tick() error {
 	return nil
 }
 
-func (s *Scheduler) claimPosts(now time.Time) ([]int64, error) {
-	return s.claim(`UPDATE targets SET status = ? WHERE status = ? AND next_try <= ?
-		AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at <= ?) RETURNING id`,
-		publishing, scheduled, now.UnixMilli(), now.UnixMilli())
+// claimDue claims every post that is ready and due, or only the given target.
+func (s *Scheduler) claimDue(only int64) ([]int64, error) {
+	now := s.now().UnixMilli()
+	return s.claim(`UPDATE targets SET status = ?, attempt_at = ? WHERE status = ? AND prep = 'ready' AND next_try <= ? AND (? = 0 OR id = ?)
+		AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at <= ? AND revision = prep_revision) RETURNING id`,
+		publishing, now, scheduled, now, only, only, now)
 }
 
 // claim saves what is due as publishing in one step, before anything is sent.
@@ -144,19 +198,78 @@ func (s *Scheduler) claim(query string, args ...any) ([]int64, error) {
 	return ids, rows.Err()
 }
 
+func (s *Scheduler) prepare(id int64) {
+	job, tries, err := s.load(id)
+	if err != nil {
+		s.save(id, `UPDATE targets SET status = ?, error = ?, prep = '' WHERE id = ? AND prep = 'preparing'`, failed, "Tapal could not read this post: "+err.Error(), id)
+		return
+	}
+	if job.prep != "preparing" || job.claimed != job.revision {
+		return // changed since it was claimed
+	}
+	// Every save names the revision, so work on an old version of the post is thrown away.
+	const mine = ` WHERE id = ? AND post_id = ? AND prep = 'preparing' AND prep_revision = ?`
+	job.Keep = func(state string) error {
+		if !s.save(id, `UPDATE targets SET prep_state = ?`+mine, state, id, job.post, job.revision) {
+			return errChanged
+		}
+		return nil
+	}
+	stop := s.stop
+	if stop == nil {
+		stop = context.Background()
+	}
+	err = guard(stop, prepareTimeout, func(ctx context.Context) error { return s.pub.Prepare(ctx, job) })
+	if err != nil {
+		if stop.Err() != nil {
+			return // cut off by a stop: Recover starts it again
+		}
+		var no Rejected
+		var later RetryLater
+		if !errors.As(err, &no) && !errors.As(err, &later) {
+			err = RetryLater{"Getting this ready did not work: " + err.Error(), time.Duration((tries+1)*(tries+1)) * time.Minute}
+		}
+		status, msg, next := s.outcome(err, tries+1, "")
+		s.save(id, `UPDATE targets SET status = ?, error = ?, tries = ?, next_try = ?, prep = ''`+mine, status, msg, tries+1, next, id, job.post, job.revision)
+		return
+	}
+	// next_try is now, so a post whose upload took long is sent late instead of being called missed.
+	if !s.save(id, `UPDATE targets SET prep = 'ready', error = '', tries = 0, next_try = ?`+mine, s.now().UnixMilli(), id, job.post, job.revision) || stop.Err() != nil {
+		return
+	}
+	due, err := s.claimDue(id)
+	if err != nil {
+		log.Printf("target %d stays ready for the next look: %v", id, err)
+	}
+	for _, id := range due {
+		s.send(id)
+	}
+}
+
 func (s *Scheduler) send(id int64) {
 	job, tries, err := s.load(id)
 	if err != nil {
-		s.finish(id, failed, "Tapal could not read this post: "+err.Error(), tries, 0)
+		s.save(id, `UPDATE targets SET status = ?, error = ? WHERE id = ? AND status = ?`, failed, "Tapal could not read this post: "+err.Error(), id, publishing)
 		return
 	}
 	var got Receipt
-	err = guard(func(ctx context.Context) (err error) { got, err = s.pub.Publish(ctx, job); return })
-	if err != nil {
-		status, msg, next := s.outcome(err, tries+1, "this may or may not have gone out")
-		s.finish(id, status, msg, tries+1, next)
+	err = guard(context.Background(), publishTimeout, func(ctx context.Context) (err error) { got, err = s.pub.Publish(ctx, job); return })
+	if err == nil {
+		s.out(job, got, publishing, s.now())
 		return
 	}
+	status, msg, next := s.outcome(err, tries+1, "this may or may not have gone out")
+	checkAt := int64(0)
+	if status == unknown {
+		checkAt = s.now().Add(firstCheck).UnixMilli()
+	}
+	// If saving fails here, the target stays as publishing and Recover marks it unknown at the next start.
+	s.save(id, `UPDATE targets SET status = ?, error = ?, tries = ?, next_try = ?, check_at = ?, checks = 0 WHERE id = ? AND status = ?`,
+		status, msg, tries+1, next, checkAt, id, publishing)
+}
+
+// out records that a post is live.
+func (s *Scheduler) out(job Job, got Receipt, from string, at time.Time) {
 	comment, why := "", ""
 	switch {
 	case job.Comment != "" && got.ID == "":
@@ -164,13 +277,49 @@ func (s *Scheduler) send(id int64) {
 	case job.Comment != "":
 		comment = scheduled
 	}
-	sent, err := json.Marshal(Sent{s.now().UTC(), job.Text, append([]int64{}, job.Media...), job.Alt, job.Comment, job.Options})
+	sent, err := json.Marshal(Sent{at.UTC(), job.Text, append([]int64{}, job.Media...), job.Alt, job.Comment, job.Options})
 	if err != nil {
 		log.Printf("keeping a copy of what was sent: %v", err)
 	}
 	// Saved together, so a crash can never leave a live post without its comment waiting.
-	s.save(id, `UPDATE targets SET status = ?, error = '', url = ?, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = 0 WHERE id = ? AND status = ?`,
-		published, got.URL, got.ID, comment, why, string(sent), id, publishing)
+	s.save(job.target, `UPDATE targets SET status = ?, error = '', url = ?, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = 0, check_at = 0
+		WHERE id = ? AND post_id = ? AND status = ? AND attempt_at = ?`,
+		published, got.URL, got.ID, comment, why, string(sent), job.target, job.post, from, job.Attempt.UnixMilli())
+}
+
+// check finds out what happened to a post that got no clear answer, where the platform allows it.
+// Otherwise it stays unknown and the user looks.
+func (s *Scheduler) check(id int64) {
+	job, tries, err := s.load(id)
+	if err != nil {
+		log.Printf("checking target %d: %v", id, err)
+		return
+	}
+	var got Receipt
+	err = guard(context.Background(), publishTimeout, func(ctx context.Context) (err error) { got, err = s.pub.Check(ctx, job); return })
+	if err == nil {
+		s.out(job, got, unknown, job.Attempt)
+		return
+	}
+	// The attempt is named, so an answer about an old attempt never settles a newer one.
+	const mine = ` WHERE id = ? AND post_id = ? AND status = 'unknown' AND attempt_at = ?`
+	at := job.Attempt.UnixMilli()
+	var later RetryLater
+	switch {
+	case errors.Is(err, NotThere{}) && tries < maxTries:
+		// next_try is 0, so the usual rule for late posts applies.
+		s.save(id, `UPDATE targets SET status = ?, error = '', next_try = 0, check_at = 0`+mine, scheduled, id, job.post, at)
+	case errors.Is(err, NotThere{}):
+		s.save(id, `UPDATE targets SET status = ?, error = ?, check_at = 0`+mine, failed, fmt.Sprintf("Tapal tried %d times and checked: it did not go out.", tries), id, job.post, at)
+	case errors.Is(err, errCannotCheck):
+		s.save(id, `UPDATE targets SET check_at = 0`+mine, id, job.post, at)
+	default:
+		wait := 2 * time.Minute
+		if errors.As(err, &later) {
+			wait = later.After
+		}
+		s.save(id, `UPDATE targets SET checks = checks + 1, check_at = CASE WHEN checks + 1 < ? THEN ? ELSE 0 END`+mine, maxChecks, s.now().Add(wait).UnixMilli(), id, job.post, at)
+	}
 }
 
 func (s *Scheduler) comment(id int64) {
@@ -178,7 +327,7 @@ func (s *Scheduler) comment(id int64) {
 	status, msg, next := published, "", int64(0)
 	if err != nil {
 		status, msg = failed, "Tapal could not read this comment: "+err.Error()
-	} else if err := guard(func(ctx context.Context) error { return s.pub.Comment(ctx, job) }); err != nil {
+	} else if err := guard(context.Background(), publishTimeout, func(ctx context.Context) error { return s.pub.Comment(ctx, job) }); err != nil {
 		status, msg, next = s.outcome(err, tries+1, "the comment may or may not be there")
 	}
 	s.save(id, `UPDATE targets SET comment_status = ?, comment_error = ?, tries = ?, next_try = ? WHERE id = ? AND comment_status = ?`,
@@ -201,14 +350,14 @@ func (s *Scheduler) outcome(err error, tries int, unclear string) (status, msg s
 }
 
 // guard runs one call to a platform, and turns a crash in it into an error.
-func guard(f func(context.Context) error) (err error) {
+// Only Prepare is tied to shutdown: cutting off a send is what makes a post unknown.
+func guard(parent context.Context, limit time.Duration, f func(context.Context) error) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("internal error: %v", r)
 		}
 	}()
-	// Not tied to shutdown: cutting off a send is what makes a post unknown.
-	ctx, cancel := context.WithTimeout(context.Background(), publishTimeout)
+	ctx, cancel := context.WithTimeout(parent, limit)
 	defer cancel()
 	return f(ctx)
 }
@@ -217,13 +366,17 @@ func (s *Scheduler) load(id int64) (Job, int, error) {
 	job, tries := Job{target: id}, 0
 	var files, options string
 	var own sql.NullString
+	var attempt int64
 	err := s.store.db.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, `+attached+`, t.tries, t.remote_id,
-		coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment), p.options FROM targets t
+		coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment), p.options,
+		p.id, p.revision, t.prep, t.prep_revision, t.prep_state, t.attempt_at FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
-		Scan(&job.Account, &job.Platform, &job.Text, &own, &files, &tries, &job.RemoteID, &job.Comment, &options)
+		Scan(&job.Account, &job.Platform, &job.Text, &own, &files, &tries, &job.RemoteID, &job.Comment, &options,
+			&job.post, &job.revision, &job.prep, &job.claimed, &job.Prepared, &attempt)
 	if err != nil {
 		return job, tries, err
 	}
+	job.Attempt = time.UnixMilli(attempt)
 	if own.Valid {
 		job.Text = own.String
 	}
@@ -237,13 +390,13 @@ func (s *Scheduler) load(id int64) (Job, int, error) {
 	return job, tries, err
 }
 
-// If saving fails here, the target stays as publishing and Recover marks it unknown at the next start.
-func (s *Scheduler) finish(id int64, status, msg string, tries int, nextTry int64) {
-	s.save(id, `UPDATE targets SET status = ?, error = ?, tries = ?, next_try = ? WHERE id = ? AND status = ?`, status, msg, tries, nextTry, id, publishing)
-}
-
-func (s *Scheduler) save(id int64, query string, args ...any) {
-	if _, err := s.store.db.Exec(query, args...); err != nil {
+// save reports whether the target was still in the state that the query asks for.
+func (s *Scheduler) save(id int64, query string, args ...any) bool {
+	r, err := s.store.db.Exec(query, args...)
+	if err != nil {
 		log.Printf("saving the result of target %d: %v", id, err)
+		return false
 	}
+	n, err := r.RowsAffected()
+	return err == nil && n > 0
 }

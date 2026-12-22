@@ -32,6 +32,7 @@ var (
 	errPosted    = errors.New("this post has already gone out, so it cannot be stopped")
 	errNoComment = errors.New("Tapal cannot send this comment: add it on the platform yourself")
 	errNotFound  = errors.New("this post no longer exists")
+	errSettled   = errors.New("this is already settled: close this window to see the result")
 )
 
 const schema = `
@@ -85,6 +86,12 @@ var migrations = []string{
 	ALTER TABLE posts DROP COLUMN media;
 	ALTER TABLE posts DROP COLUMN alt;
 	ALTER TABLE posts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1`,
+	`ALTER TABLE targets ADD COLUMN prep TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN prep_state TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN prep_revision INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE targets ADD COLUMN attempt_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE targets ADD COLUMN check_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE targets ADD COLUMN checks INTEGER NOT NULL DEFAULT 0`,
 }
 
 // Options only matter on the platforms that have them.
@@ -121,6 +128,7 @@ type Target struct {
 	Comment      string `json:"comment,omitempty"`
 	CommentError string `json:"commentError,omitempty"`
 	Sent         *Sent  `json:"sent,omitempty"`
+	Checking     bool   `json:"checking,omitempty"` // Tapal is still finding out what happened
 }
 
 type Post struct {
@@ -353,7 +361,8 @@ func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
 			own = t
 		}
 		if _, err := tx.Exec(`INSERT INTO targets (post_id, account_id, text, status) VALUES (?, ?, ?, ?)
-			ON CONFLICT (post_id, account_id) DO UPDATE SET text = excluded.text, status = excluded.status, error = '', tries = 0, next_try = 0`, id, acc, own, scheduled); err != nil {
+			ON CONFLICT (post_id, account_id) DO UPDATE SET text = excluded.text, status = excluded.status, error = '', tries = 0, next_try = 0,
+				prep = '', prep_state = '', attempt_at = 0, check_at = 0, checks = 0`, id, acc, own, scheduled); err != nil {
 			return err
 		}
 		added++
@@ -417,12 +426,12 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		if wasPosted {
 			to, why = published, ""
 		}
-		r, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0 WHERE post_id = ? AND account_id = ? AND status = ?`, to, why, id, account, unknown)
+		r, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ? AND status = ?`, to, why, id, account, unknown)
 		if err != nil {
 			return err
 		}
 		if n, err := r.RowsAffected(); err != nil || n == 0 {
-			return errors.Join(err, errNotFound)
+			return errors.Join(err, errSettled)
 		}
 		if !wasPosted {
 			return nil
@@ -453,7 +462,7 @@ func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
 }
 
 func (s *Store) Posts() ([]*Post, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent
+	rows, err := s.db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -465,7 +474,8 @@ func (s *Store) Posts() ([]*Post, error) {
 		var text, files, comment, options string
 		var isDraft bool
 		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
-		if err := rows.Scan(&id, &text, &files, &comment, &options, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent); err != nil {
+		var checking sql.NullBool
+		if err := rows.Scan(&id, &text, &files, &comment, &options, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
@@ -484,7 +494,7 @@ func (s *Store) Posts() ([]*Post, error) {
 		}
 		p := out[len(out)-1]
 		p.Acc = append(p.Acc, acc.String)
-		t := Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String}
+		t := Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String, Checking: checking.Bool && st.String == unknown}
 		if sent.String != "" {
 			if err := json.Unmarshal([]byte(sent.String), &t.Sent); err != nil {
 				return nil, err

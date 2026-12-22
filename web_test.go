@@ -106,6 +106,7 @@ func TestPosts(t *testing.T) {
 	}
 	c.want(c.do("POST", "/posts", postJSON(-time.Hour, "hi", "")), 400, "already passed")
 	c.want(c.do("POST", "/posts", postJSON(-time.Second, "hi", "")), 400, "already passed")
+	c.want(c.do("POST", "/posts/1/comment", `{"account":"fb","there":true}`), 409, "add it on the platform yourself")
 	c.want(c.do("POST", "/posts", postJSON(-time.Hour, "hi", `,"now":true`)), 200, "")
 	c.want(c.do("POST", "/posts", postJSON(time.Hour, " ", "")), 400, "nothing to post")
 	c.want(c.do("POST", "/posts", postJSON(time.Hour, "hi", `,"media":[99]`)), 400, "missing")

@@ -187,7 +187,10 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
 | LinkedIn Page | Look through the Page's recent posts |
 | LinkedIn profile | **No.** LinkedIn does not let apps read them. The user checks |
 
-- If Tapal restarts and finds a target in `publishing`, it becomes `unknown` and the same check runs. It is never resent blindly.
+- If Tapal restarts and finds a target in `publishing`, it becomes `unknown` and the same check runs. It is never resent blindly. The first check comes a minute after the attempt, and there are at most five.
+- Only proof that a post is not there sends it again, up to three attempts in all. Any doubt goes to the user.
+- After a restore nothing is checked or reused: what was prepared may have gone out since the backup.
+- Mock mode has nothing to check, so there an unclear post always goes to the user.
 - Each account is checked on its own. One answer never settles another platform.
 - A refusal as a "duplicate" does not prove that this post went out: it may match last week's. LinkedIn names the post it matches, so Tapal looks at that; for X it looks it up or stays `unknown`.
 - A LinkedIn profile post is shown as "accepted by LinkedIn" with a link, because LinkedIn can still fail it later and does not let Tapal see that.
@@ -357,15 +360,14 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers).
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking.
 
 Left, one at a time:
 
-1. **Three publishing steps:** prepare, publish, first comment, with checking.
-2. **Limits checked on the server** as well as in the page.
-3. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
-4. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
-5. **File order.**
+1. **Limits checked on the server** as well as in the page.
+2. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
+3. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
+4. **File order.**
 
 ### Phase 0 checklist
 

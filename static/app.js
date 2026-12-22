@@ -324,6 +324,7 @@ function check(p) {
     } catch (e) { tell(e); }
   };
   sheet(`Is this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
+    p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
 }
 function checkComment(p, id) {

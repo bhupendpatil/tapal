@@ -11,6 +11,17 @@ import (
 // mockPublisher pretends to post. Put [fail] or [unknown] in the text to see those cases.
 type mockPublisher struct{}
 
+func (mockPublisher) Prepare(ctx context.Context, j Job) error {
+	select {
+	case <-time.After(time.Second):
+		return j.Keep("ready")
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (mockPublisher) Check(context.Context, Job) (Receipt, error) { return Receipt{}, errCannotCheck }
+
 func (mockPublisher) Publish(_ context.Context, j Job) (Receipt, error) {
 	time.Sleep(time.Second)
 	switch {

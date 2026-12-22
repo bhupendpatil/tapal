@@ -205,7 +205,7 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 		http.Error(rw, u.msg, http.StatusBadRequest)
 		return
 	}
-	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound} {
+	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound, errSettled, errPosted, errNoComment} {
 		if errors.Is(err, known) {
 			msg := known.Error()
 			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)

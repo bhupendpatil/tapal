@@ -16,6 +16,30 @@ type fakePub struct {
 	reply        func(Job) error
 	comments     []Job
 	commentReply func(Job) error
+	prepared     []Job
+	prepare      func(context.Context, Job) error
+	checked      []Job
+	check        func(Job) (Receipt, error)
+}
+
+func (f *fakePub) Prepare(ctx context.Context, j Job) error {
+	f.mu.Lock()
+	f.prepared = append(f.prepared, j)
+	f.mu.Unlock()
+	if f.prepare != nil {
+		return f.prepare(ctx, j)
+	}
+	return nil
+}
+
+func (f *fakePub) Check(_ context.Context, j Job) (Receipt, error) {
+	f.mu.Lock()
+	f.checked = append(f.checked, j)
+	f.mu.Unlock()
+	if f.check != nil {
+		return f.check(j)
+	}
+	return Receipt{}, errCannotCheck
 }
 
 func (f *fakePub) Publish(_ context.Context, j Job) (Receipt, error) {
@@ -305,7 +329,9 @@ func TestCrashWhilePublishingNeverSendsTwice(t *testing.T) {
 	r := newRig(t)
 	p := r.add(0, false, "fb")
 	// Stopped after the claim was saved: the platform may or may not have the post.
-	if ids, err := r.s.claimPosts(r.clock); err != nil || len(ids) != 1 {
+	_, err := r.store.db.Exec(`UPDATE targets SET prep = 'ready', prep_revision = 1`)
+	r.must(err)
+	if ids, err := r.s.claimDue(0); err != nil || len(ids) != 1 {
 		t.Fatal(ids, err)
 	}
 	r.must(r.store.Close())

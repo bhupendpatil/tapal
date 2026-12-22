@@ -135,6 +135,10 @@ func Restore(dir, from string, now time.Time, keepSchedule bool) error {
 			unknown, "This was waiting when the backup was made, so it may already be there.", scheduled, publishing)
 	}
 	if err == nil {
+		// What was made ready may have been posted since, and a check could answer for a later attempt.
+		_, err = store.db.Exec(`UPDATE targets SET prep = '', prep_state = '', check_at = 0`)
+	}
+	if err == nil {
 		_, err = store.db.Exec(`DELETE FROM sessions`)
 	}
 	if err == nil {
