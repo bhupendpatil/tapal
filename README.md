@@ -7,7 +7,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 > **Practice mode only, for now.** Tapal cannot connect to real accounts yet. You can write, plan and schedule, and Tapal pretends to post. Nothing reaches a real platform.
 
 - **Installing it:** this page
-- **Using it:** [GUIDE.md](GUIDE.md)
+- **Using it:** [GUIDE.md](GUIDE.md), also inside Tapal under **Guide**
 - **What is planned:** [PLAN.md](PLAN.md)
 
 ## Install

@@ -339,7 +339,7 @@ function drawHome() {
   $('feed').replaceChildren(...[
     past.length && h('button', { type: 'button', class: 'link earlier', 'aria-expanded': String(showEarlier), onclick: () => { showEarlier = !showEarlier; render(); document.querySelector('.earlier').focus(); } }, showEarlier ? 'Hide earlier posts' : 'Show earlier posts'),
     ...(showEarlier ? past.map(group) : []), ...next.map(group),
-    !next.length && h('p', { class: 'group' }, 'Nothing planned yet. Tap a day above to fill it.')].filter(Boolean));
+    !next.length && h('p', { class: 'group' }, 'Nothing planned yet. Tap a day above to fill it. ', !posts.length && h('a', { class: 'link', href: '/guide' }, 'New here? Read the guide'))].filter(Boolean));
   drawMonth();
 }
 function drawMonth() {

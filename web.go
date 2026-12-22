@@ -80,10 +80,18 @@ func (w *Web) Handler() http.Handler {
 	file := func(name string) http.HandlerFunc {
 		return func(rw http.ResponseWriter, r *http.Request) { http.ServeFileFS(rw, r, files, name) }
 	}
+	page, err := fs.ReadFile(files, "guide.html")
+	if err != nil {
+		panic(err)
+	}
+	guide := strings.Replace(string(page), "{{GUIDE}}", guideHTML(guideText), 1)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /style.css", file("style.css"))
 	mux.HandleFunc("GET /app.js", file("app.js"))
 	mux.HandleFunc("GET /login", file("login.html"))
+	mux.HandleFunc("GET /guide", func(rw http.ResponseWriter, r *http.Request) {
+		http.ServeContent(rw, r, "guide.html", time.Time{}, strings.NewReader(guide))
+	})
 	mux.HandleFunc("POST /login", w.login)
 	mux.HandleFunc("POST /logout", w.logout)
 	mux.HandleFunc("GET /{$}", w.private(w.home))
