@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"sync"
 	"time"
 )
@@ -33,6 +34,7 @@ type Job struct {
 	Alt               map[int64]string // image descriptions, by media id
 	Comment           string           // first comment or reply, empty if none
 	Options           Options
+	Carousel          string    // path of the PDF to upload in place of Media, only during Prepare
 	RemoteID          string    // the platform's id of the post, once it is out
 	Prepared          string    // what Prepare kept, in the platform's own form
 	Attempt           time.Time // when Publish was last started
@@ -82,11 +84,12 @@ type RetryLater struct {
 func (e RetryLater) Error() string { return e.Reason }
 
 type Scheduler struct {
-	store *Store
-	pub   Publisher
-	now   func() time.Time
-	wg    sync.WaitGroup
-	stop  context.Context // ends when Tapal stops; nil in tests
+	store    *Store
+	pub      Publisher
+	now      func() time.Time
+	wg       sync.WaitGroup
+	stop     context.Context // ends when Tapal stops; nil in tests
+	mediaDir string
 }
 
 // Recover must run once at start-up, before the first Tick. Anything still marked as
@@ -219,7 +222,14 @@ func (s *Scheduler) prepare(id int64) {
 	if stop == nil {
 		stop = context.Background()
 	}
-	err = guard(stop, prepareTimeout, func(ctx context.Context) error { return s.pub.Prepare(ctx, job) })
+	err = guard(stop, prepareTimeout, func(ctx context.Context) error {
+		remove, err := s.addCarousel(&job)
+		if err != nil {
+			return err
+		}
+		defer remove()
+		return s.pub.Prepare(ctx, job)
+	})
 	if err != nil {
 		if stop.Err() != nil {
 			return // cut off by a stop: Recover starts it again
@@ -244,6 +254,38 @@ func (s *Scheduler) prepare(id int64) {
 	for _, id := range due {
 		s.send(id)
 	}
+}
+
+// addCarousel turns the photos into a PDF if this post asks for one.
+func (s *Scheduler) addCarousel(job *Job) (remove func(), err error) {
+	if !job.Options.Carousel {
+		return func() {}, nil
+	}
+	files, err := s.store.files(s.mediaDir, job.Media)
+	if err != nil || !isCarousel(job.Platform, job.Options, files) {
+		return func() {}, err
+	}
+	f, err := os.CreateTemp("", "tapal-carousel-*.pdf")
+	if err != nil {
+		return nil, err
+	}
+	remove = func() { os.Remove(f.Name()) }
+	paths := make([]string, len(files))
+	for i, m := range files {
+		paths[i] = m.path
+	}
+	err = writeCarousel(f, paths)
+	info, statErr := f.Stat()
+	if err = errors.Join(err, statErr, f.Close()); err != nil {
+		remove()
+		return nil, fmt.Errorf("the LinkedIn carousel could not be made: %w", err)
+	}
+	if info.Size() > maxPDF {
+		remove()
+		return nil, Rejected{"This carousel is over 100 MB, which is LinkedIn's limit. Use fewer or smaller photos."}
+	}
+	job.Carousel = f.Name()
+	return remove, nil
 }
 
 func (s *Scheduler) send(id int64) {

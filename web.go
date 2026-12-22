@@ -356,7 +356,7 @@ func (w *Web) check(p *Post, asDraft bool) error {
 	case !slices.Contains([]string{"", "reel", "story"}, p.Options.Kind):
 		return userError{"Pick a post, a Reel or a Story."}
 	case utf8.RuneCountInString(p.Options.Title) > 400:
-		return userError{"A PDF title can have at most 400 characters."}
+		return userError{"A title can have at most 400 characters."}
 	case utf8.RuneCountInString(p.Options.Topic) > 50:
 		return userError{"A Threads topic can have at most 50 characters."}
 	}

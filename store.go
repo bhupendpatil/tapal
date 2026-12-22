@@ -102,10 +102,11 @@ var migrations = []string{
 
 // Options only matter on the platforms that have them.
 type Options struct {
-	Kind  string `json:"kind,omitempty"`  // reel or story, on Facebook and Instagram
-	Cover int64  `json:"cover,omitempty"` // media id of a video's cover
-	Title string `json:"title,omitempty"` // of a PDF, on LinkedIn
-	Topic string `json:"topic,omitempty"` // on Threads
+	Kind     string `json:"kind,omitempty"`     // reel or story, on Facebook and Instagram
+	Cover    int64  `json:"cover,omitempty"`    // media id of a video's cover
+	Title    string `json:"title,omitempty"`    // of a PDF or carousel, on LinkedIn
+	Carousel bool   `json:"carousel,omitempty"` // photos become a PDF to swipe through, on LinkedIn
+	Topic    string `json:"topic,omitempty"`    // on Threads
 }
 
 // IdeaRow is a name that holds the posts made from one idea.

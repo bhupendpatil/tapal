@@ -80,7 +80,7 @@ func serve(dir string) error {
 	if err := addMockAccounts(store); err != nil {
 		return err
 	}
-	sched := &Scheduler{store: store, pub: mockPublisher{}, now: time.Now}
+	sched := &Scheduler{store: store, pub: mockPublisher{}, now: time.Now, mediaDir: filepath.Join(dir, "media")}
 	if err := sched.Recover(); err != nil {
 		return err
 	}

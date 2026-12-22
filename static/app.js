@@ -148,9 +148,12 @@ function icon(name) {
 const row = (...items) => h('div', { class: 'acts', 'aria-hidden': 'true' }, items.map(([i, label]) => h('span', {}, icon(i), label)));
 const KIND = { reel: 'Reel', story: 'Story' };
 const kindOf = (id, o) => (id === 'fb' || id === 'ig') && KIND[o?.kind] || '';
-function shots(id, list, alt) {
+// The photos LinkedIn can show as a carousel. carousel.go decides the same way.
+const slides = list => list.length > 1 && list.every(m => m.kind === 'image' && !/\.gif$/.test(m.url));
+const swipes = (id, o, list) => linked(id) && !!o?.carousel && slides(list);
+function shots(id, list, alt, options) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
-  const slide = ['ig', 'th'].includes(id) && list.length > 1, shown = slide ? list : list.slice(0, 4);
+  const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
   return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
     shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
 }
@@ -166,9 +169,9 @@ function postView(id, text, list, date, alt, comment, options) {
   const a = ACC[id], over = size(id, text) > a.limit, fits = over ? fitting(id, text) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
   const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
-  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt);
+  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt, options);
   if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, 'Story')), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
-  const topic = id === 'th' && options?.topic ? ` › ${options.topic}` : '', title = linked(id) && list[0]?.kind === 'pdf' && options?.title;
+  const topic = id === 'th' && options?.topic ? ` › ${options.topic}` : '', title = (linked(id) && list[0]?.kind === 'pdf' || swipes(id, options, list)) && options?.title;
   const reply = h('div', { class: 'reply', hidden: !comment }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
   const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
   const body = {
@@ -435,6 +438,7 @@ function issue(id, v = w, strict = tried) {
   if (kind && (v.media.length !== 1 || kind === 'Reel' && v.media[0].kind !== 'video' || pdf)) return [kind === 'Reel' ? 'A Reel needs one video, and nothing else.' : 'A Story needs one photo or one video.', 'Make it a normal post', () => { delete w.options.kind; changed(); }];
   if (pdf && !linked(id)) return ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)];
   if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];
+  if (swipes(id, v.options, v.media) && !v.options.title?.trim()) return ['LinkedIn needs a title for the carousel.', 'Write one', () => $('c-title').focus()];
   if (pdf && v.media.length > 1) return ['LinkedIn takes a PDF on its own.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
   const has = f => v.media.some(f), name = linked(id) ? 'LinkedIn' : ACC[id].name, gif = m => /\.gif$/.test(m.url), video = m => m.kind === 'video';
   const no = has(gif) && !linked(id) && id !== 'x' ? `A GIF does not move on ${name}. Use a video or a picture.`
@@ -591,13 +595,18 @@ function drawOptions() {
   const o = w.options, meta = w.acc.some(id => id === 'fb' || id === 'ig'), video = w.media.some(m => m.kind === 'video'), cover = files.get(o.cover);
   $('c-kind-box').hidden = !meta;
   $('c-kind').value = o.kind || '';
-  $('c-title-box').hidden = !(w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
+  const swipe = w.acc.some(id => swipes(id, o, w.media));
+  $('c-photos-box').hidden = !(w.acc.some(linked) && slides(w.media));
+  $('c-photos').value = o.carousel ? '1' : '';
+  $('c-title-label').textContent = swipe ? 'Carousel title' : 'PDF title';
+  $('c-title-box').hidden = !(swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
   $('c-topic-box').hidden = !w.acc.includes('th');
   for (const k of ['title', 'topic']) if ($('c-' + k).value !== (o[k] || '')) $('c-' + k).value = o[k] || '';
   $('c-cover-box').hidden = !(video && w.acc.some(id => id !== 'th' && id !== 'x'));
   $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
 }
 $('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
+$('c-photos').onchange = e => { w.options.carousel = !!e.target.value; if (w.options.carousel) w.options.title ||= w.text.trim().split('\n')[0].slice(0, 100); changed(); };
 for (const k of ['title', 'topic']) $('c-' + k).oninput = e => { w.options[k] = e.target.value; changed(); };
 $('c-cover-file').onchange = async e => {
   const mine = w, [f] = e.target.files;

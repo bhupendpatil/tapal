@@ -111,11 +111,13 @@ Shown only when that platform is picked, behind "More options".
 | Instagram | Reel cover, show Reel in feed, AI label, paid label |
 | Facebook | Reel title and cover |
 | Threads | Topic, who can reply, AI label |
-| LinkedIn | PDF title (required), who can see it, no reshares, video cover |
+| LinkedIn | Photos as a swipe carousel, PDF or carousel title (required), who can see it, no reshares, video cover |
 | X | Who can reply, AI label, paid label |
 | Later, if someone asks | Collaborators, polls, link cards, LinkedIn video captions, Threads spoilers |
 
 Left out: native drafts and native scheduling (Tapal does this), locations and tagging by ID (need lookups or review), GIF search, quote posts (X sells them only to enterprises), communities, ghost posts, reshares.
+
+**LinkedIn carousel:** LinkedIn's API has no photo carousel for normal posts, so Tapal makes a PDF from the photos just before uploading. Every page has the shape of the first photo. LinkedIn does not document alt text for PDFs, so none is sent.
 
 ### Scheduling
 
@@ -364,7 +366,7 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels.
 
 Left, one at a time:
 

@@ -140,6 +140,8 @@ func problem(platform string, p *Post, text string, files []mediaFile) string {
 		return "PDFs only work on LinkedIn."
 	case count["pdf"] > 0 && strings.TrimSpace(p.Options.Title) == "":
 		return "LinkedIn needs a title for the PDF."
+	case isCarousel(platform, p.Options, files) && strings.TrimSpace(p.Options.Title) == "":
+		return "LinkedIn needs a title for the carousel."
 	case count["pdf"] > 0 && len(files) > 1:
 		return "LinkedIn takes a PDF on its own."
 	case platform == "ig" && len(files) == 0:
@@ -154,6 +156,9 @@ func problem(platform string, p *Post, text string, files []mediaFile) string {
 		return fmt.Sprintf("%s takes at most %d files in one post.", l.name, l.files)
 	}
 
+	if isCarousel(platform, p.Options, files) {
+		return carouselProblem(files)
+	}
 	switch { // Reels and Stories have limits of their own
 	case kind == "story":
 		l.min, l.max = 3*time.Second, time.Minute
@@ -283,17 +288,25 @@ func videoInfo(path string) (long time.Duration, width int, err error) {
 	return long, width, walk(0, info.Size())
 }
 
-// checkLimits asks every platform that has not had this post yet.
-func (w *Web) checkLimits(p *Post) error {
-	var files []mediaFile
-	for _, id := range p.Media {
+// files looks up media by id, in the same order.
+func (s *Store) files(dir string, ids []int64) (files []mediaFile, err error) {
+	for _, id := range ids {
 		f := mediaFile{id: id}
 		var file string
-		if err := w.store.db.QueryRow(`SELECT kind, file, size FROM media WHERE id = ?`, id).Scan(&f.kind, &file, &f.size); err != nil {
-			return err
+		if err := s.db.QueryRow(`SELECT kind, file, size FROM media WHERE id = ?`, id).Scan(&f.kind, &file, &f.size); err != nil {
+			return nil, err
 		}
-		f.ext, f.path = filepath.Ext(file), filepath.Join(w.mediaDir, file)
+		f.ext, f.path = filepath.Ext(file), filepath.Join(dir, file)
 		files = append(files, f)
+	}
+	return files, nil
+}
+
+// checkLimits asks every platform that has not had this post yet.
+func (w *Web) checkLimits(p *Post) error {
+	files, err := w.store.files(w.mediaDir, p.Media)
+	if err != nil {
+		return err
 	}
 	for _, acc := range p.Acc {
 		var platform string
