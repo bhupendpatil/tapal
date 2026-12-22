@@ -1,9 +1,12 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -97,5 +100,127 @@ func TestEditsKeepTargetsAndCountRevisions(t *testing.T) {
 	r.must(r.store.db.QueryRow(`SELECT (SELECT count(*) FROM post_media) || ' ' || (SELECT count(*) FROM targets)`).Scan(&left))
 	if left != fmt.Sprint(0, 0) {
 		t.Fatal(left)
+	}
+}
+
+func TestSplitPost(t *testing.T) {
+	r, dir := dataDir(t)
+	a := r.file(dir, "a.png")
+	p := &Post{Date: r.clock.Add(2 * time.Hour), Text: "All\nmore", Acc: []string{"fb", "x"}, Per: map[string]string{"x": "Own"}, Media: []int64{a}, Alt: map[int64]string{a: "A"}, Comment: "c", Options: Options{Kind: "reel", Cover: a}}
+	r.must(r.store.SavePost(p, false))
+	id, err := r.store.SplitPost(p.ID, "x")
+	r.must(err)
+	old, made := r.want(p.ID, scheduled, 0), r.want(id, scheduled, 0)
+	if !reflect.DeepEqual(old.Acc, []string{"fb"}) || old.Text != "All\nmore" || old.Idea == 0 {
+		t.Errorf("%+v", old)
+	}
+	if !reflect.DeepEqual(made.Acc, []string{"x"}) || made.Text != "Own" || len(made.Per) != 0 || made.Idea != old.Idea || !made.Date.Equal(old.Date) || !reflect.DeepEqual(made.Media, old.Media) || !reflect.DeepEqual(made.Alt, old.Alt) || made.Options != old.Options || made.Comment != "c" {
+		t.Errorf("%+v", made)
+	}
+	if ideas, err := r.store.Ideas(); err != nil || len(ideas) != 1 || ideas[0].Name != "All" {
+		t.Errorf("%+v %v", ideas, err)
+	}
+	if _, err := r.store.SplitPost(p.ID, "fb"); !errors.Is(err, errOnly) {
+		t.Error(err)
+	}
+	if _, err := r.store.SplitPost(p.ID, "x"); !errors.Is(err, errNotFound) {
+		t.Error(err)
+	}
+	r.clock = r.clock.Add(2 * time.Hour)
+	r.tick()
+	r.want(p.ID, published, 2)
+	r.want(id, published, 2)
+
+	// Facebook is out and X failed. Splitting X off sends nothing and leaves Facebook alone.
+	r.pub.reply = func(j Job) error {
+		if j.Account == "x" {
+			return Rejected{"no"}
+		}
+		return nil
+	}
+	p = r.add(0, false, "fb", "x")
+	r.tick()
+	if _, err := r.store.SplitPost(p.ID, "fb"); !errors.Is(err, errPosted) {
+		t.Error(err)
+	}
+	id, err = r.store.SplitPost(p.ID, "x")
+	r.must(err)
+	r.tick()
+	r.want(p.ID, published, 4)
+	r.want(id, draft, 4)
+
+	d := r.add(time.Hour, true, "fb", "x")
+	id, err = r.store.SplitPost(d.ID, "x")
+	r.must(err)
+	r.want(id, draft, 4)
+	r.want(d.ID, draft, 4)
+}
+
+func TestSplitWhileUploading(t *testing.T) {
+	r := newRig(t)
+	p := r.add(30*time.Minute, false, "fb", "x")
+	r.pub.prepare = func(_ context.Context, j Job) error {
+		if j.Account == "x" && j.post == p.ID {
+			_, err := r.store.SplitPost(p.ID, "x")
+			r.must(err)
+			if err := j.Keep("old"); !errors.Is(err, errChanged) {
+				t.Error("the upload for the original was kept:", err)
+			}
+		}
+		return nil
+	}
+	r.tick()
+	r.clock = r.clock.Add(30 * time.Minute)
+	r.tick()
+	r.want(p.ID, published, 2) // once each
+}
+
+func TestMoveIdea(t *testing.T) {
+	r := newRig(t)
+	one, two := r.add(time.Hour, false, "fb"), r.add(26*time.Hour, true, "x")
+	other := r.add(time.Hour, false, "fb")
+	_, err := r.store.db.Exec(`INSERT INTO ideas VALUES (1, 'i', '', ''); UPDATE posts SET idea_id = 1 WHERE id IN (?, ?)`, one.ID, two.ID)
+	r.must(err)
+	day := 24 * time.Hour
+	r.must(r.store.MoveIdea(1, map[int64]time.Time{one.ID: one.Date.Add(day), two.ID: two.Date.Add(day)}, r.clock))
+	if a, b := r.want(one.ID, scheduled, 0), r.want(two.ID, draft, 0); !a.Date.Equal(one.Date.Add(day)) || !b.Date.Equal(two.Date.Add(day)) {
+		t.Fatal(a.Date, b.Date)
+	}
+	for name, c := range map[string]struct {
+		to   map[int64]time.Time
+		want error
+	}{
+		"past":       {map[int64]time.Time{two.ID: r.clock.Add(day), one.ID: r.clock.Add(-time.Minute)}, errPast},
+		"other idea": {map[int64]time.Time{one.ID: r.clock.Add(day), other.ID: r.clock.Add(day)}, errStale},
+		"gone":       {map[int64]time.Time{one.ID: r.clock.Add(day), 99: r.clock.Add(day)}, errStale},
+		"none":       {nil, errStale},
+	} {
+		if err := r.store.MoveIdea(1, c.to, r.clock); !errors.Is(err, c.want) {
+			t.Error(name, err)
+		}
+		if got := r.want(one.ID, scheduled, 0); !got.Date.Equal(one.Date.Add(day)) {
+			t.Error(name, "moved half of the idea")
+		}
+	}
+	r.clock = r.clock.Add(27 * time.Hour)
+	r.tick()
+	r.want(one.ID, missed, 0)
+	r.must(r.store.MoveIdea(1, map[int64]time.Time{one.ID: r.clock}, r.clock))
+	r.tick()
+	r.want(one.ID, published, 1)
+	if err := r.store.MoveIdea(1, map[int64]time.Time{one.ID: r.clock.Add(day)}, r.clock); !errors.Is(err, errStale) {
+		t.Error("moved a post that is out:", err)
+	}
+}
+
+func TestIdeaName(t *testing.T) {
+	for in, want := range map[string]string{
+		"": "Untitled idea", " \n x": "x", "One two\nthree": "One two",
+		strings.Repeat("word ", 20): strings.TrimSpace(strings.Repeat("word ", 12)) + "…",
+		strings.Repeat("é", 70):     strings.Repeat("é", 60) + "…",
+	} {
+		if got := ideaName(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
 	}
 }

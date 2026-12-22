@@ -89,6 +89,8 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /import", w.private(w.readFolder))
 	mux.HandleFunc("POST /ideas", w.private(w.addIdea))
 	mux.HandleFunc("DELETE /posts/{id}", w.private(w.deletePost))
+	mux.HandleFunc("POST /posts/{id}/split", w.private(w.splitPost))
+	mux.HandleFunc("POST /ideas/{id}/move", w.private(w.moveIdea))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
 	mux.HandleFunc("POST /media", w.private(w.upload))
@@ -205,7 +207,7 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 		http.Error(rw, u.msg, http.StatusBadRequest)
 		return
 	}
-	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound, errSettled, errPosted, errNoComment} {
+	for _, known := range []error{errBusy, errCheck, errNoTarget, errNotFound, errSettled, errPosted, errNoComment, errOnly, errPast, errStale} {
 		if errors.Is(err, known) {
 			msg := known.Error()
 			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)
@@ -328,7 +330,7 @@ func (w *Web) check(p *Post, asDraft bool) error {
 	switch {
 	case size > maxTextBytes:
 		return userError{"This text is too long."}
-	case p.Date.Year() < 2000 || p.Date.Year() > 2200:
+	case !realDate(p.Date):
 		return userError{"Pick a date and time."}
 	case !asDraft && p.Date.Before(now):
 		return userError{"That time has already passed. Pick a later one."}
@@ -462,6 +464,48 @@ func pathID(r *http.Request) (int64, error) {
 	}
 	return id, nil
 }
+
+func (w *Web) splitPost(rw http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	var in struct {
+		Account string `json:"account"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	if id, err = w.store.SplitPost(id, in.Account); err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+func (w *Web) moveIdea(rw http.ResponseWriter, r *http.Request) error {
+	id, err := pathID(r)
+	if err != nil {
+		return err
+	}
+	// The browser works out the times, because it knows the user's time zone.
+	var in struct {
+		Dates map[int64]time.Time `json:"dates"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	for _, d := range in.Dates {
+		if !realDate(d) {
+			return userError{"Pick a date and time."}
+		}
+	}
+	if err := w.store.MoveIdea(id, in.Dates, time.Now()); err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+func realDate(d time.Time) bool { return d.Year() >= 2000 && d.Year() <= 2200 }
 
 func (w *Web) deletePost(rw http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r)

@@ -364,13 +364,13 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea.
 
 Left, one at a time:
 
-1. **Separate versions**, replacing "Write different text". Move or duplicate a whole idea.
-2. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
-3. **File order.**
+1. **Settings:** time zone and usual times. Until then an imported post without a time gets 9:00, and the import says so.
+2. **File order.**
+3. **Rename an idea and edit its notes.** Until then an idea made by a separate version is named after the first line of its text.
 
 ### Phase 0 checklist
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	_ "modernc.org/sqlite"
 )
@@ -32,6 +34,9 @@ var (
 	errPosted    = errors.New("this post has already gone out, so it cannot be stopped")
 	errNoComment = errors.New("Tapal cannot send this comment: add it on the platform yourself")
 	errNotFound  = errors.New("this post no longer exists")
+	errOnly      = errors.New("this post goes to only one place, so it already is a separate version")
+	errStale     = errors.New("these posts have changed meanwhile: close this window and try again")
+	errPast      = errors.New("on that day, the time of at least one post has already passed: pick a later day")
 	errSettled   = errors.New("this is already settled: close this window to see the result")
 )
 
@@ -461,8 +466,124 @@ func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
 	return nil
 }
 
-func (s *Store) Posts() ([]*Post, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
+// SplitPost gives one account its own copy of the post, in the same idea, and takes it off the
+// original. Nothing else about the original changes. It returns the copy's id.
+func (s *Store) SplitPost(id int64, account string) (int64, error) {
+	var made int64
+	err := s.tx(func(tx *sql.Tx) error {
+		statuses, err := editable(tx, id)
+		if err != nil {
+			return err
+		}
+		switch st, ok := statuses[account]; {
+		case !ok:
+			return errNotFound
+		case st == published:
+			return errPosted
+		case len(statuses) < 2:
+			return errOnly
+		}
+		p, err := findPost(tx, id)
+		if err != nil {
+			return err
+		}
+		if p.Idea == 0 {
+			if err := tx.QueryRow(`INSERT INTO ideas (name, notes, source) VALUES (?, '', '') RETURNING id`, ideaName(p.Text)).Scan(&p.Idea); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE posts SET idea_id = ? WHERE id = ?`, p.Idea, id); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND account_id = ?`, id, account); err != nil {
+			return err
+		}
+		if own, ok := p.Per[account]; ok {
+			p.Text = own
+		}
+		var isDraft bool
+		if err := tx.QueryRow(`SELECT draft FROM posts WHERE id = ?`, id).Scan(&isDraft); err != nil {
+			return err
+		}
+		p.ID, p.Acc, p.Per = 0, []string{account}, nil
+		// One that failed or was missed waits as a draft, so splitting never sends anything.
+		if err := savePost(tx, p, isDraft || statuses[account] != scheduled); err != nil {
+			return err
+		}
+		made = p.ID
+		return nil
+	})
+	return made, err
+}
+
+// ideaName is the first line of the text, cut at a word.
+func ideaName(text string) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
+	name := ""
+	for _, word := range strings.Fields(line) {
+		if name != "" && utf8.RuneCountInString(name+word) >= 60 {
+			return name + "…"
+		}
+		name = strings.TrimSpace(name + " " + word)
+	}
+	if r := []rune(name); len(r) > 60 {
+		name = string(r[:60]) + "…"
+	}
+	return cmp.Or(name, "Untitled idea")
+}
+
+// MoveIdea gives posts of one idea new times, all of them or none. Drafts stay drafts, and a
+// missed post is scheduled again. Posts that went out or went wrong are not moved.
+func (s *Store) MoveIdea(idea int64, to map[int64]time.Time, now time.Time) error {
+	return s.tx(func(tx *sql.Tx) error {
+		posts, err := readPosts(tx)
+		if err != nil {
+			return err
+		}
+		moved := 0
+		for _, p := range posts {
+			at, ok := to[p.ID]
+			if !ok {
+				continue
+			}
+			if p.Idea != idea || !slices.Contains([]string{draft, scheduled, missed}, p.Status) {
+				return errStale
+			}
+			if p.Status != draft && at.Before(now) {
+				return errPast
+			}
+			p.Date = at
+			if err := savePost(tx, p, p.Status == draft); err != nil {
+				return err
+			}
+			moved++
+		}
+		if moved == 0 || moved != len(to) {
+			return errStale
+		}
+		return nil
+	})
+}
+
+func findPost(tx *sql.Tx, id int64) (*Post, error) {
+	posts, err := readPosts(tx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range posts {
+		if p.ID == id {
+			return p, nil
+		}
+	}
+	return nil, errNotFound
+}
+
+func (s *Store) Posts() ([]*Post, error) { return readPosts(s.db) }
+
+func readPosts(db interface {
+	Query(string, ...any) (*sql.Rows, error)
+}) ([]*Post, error) {
+	rows, err := db.Query(`SELECT p.id, p.text, ` + attached + `, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err

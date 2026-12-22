@@ -101,7 +101,6 @@ dialog::backdrop { background: #2d1b1680; }
 #c-text { display: block; width: 100%; min-height: 10rem; field-sizing: content; padding: 1.4rem; border: 0; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); font-size: 1.3rem; resize: none; }
 #c-text:focus-visible { outline: 2px solid var(--muted); outline-offset: 0; }
 #c-text::placeholder { color: var(--muted); opacity: 1; }
-#c-only { margin-bottom: .75rem; font-weight: 700; }
 .link { min-height: 2.75rem; padding: 0 .25rem; color: var(--red); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; margin-top: .9rem; }
 #c-count { color: var(--muted); font-size: .95rem; text-align: right; }
