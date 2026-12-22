@@ -227,16 +227,16 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
   x/              caption.md  cover.png
 ```
 
-The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test.
+The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test. `folder.go` reads folders this way; saving the result as drafts and the import screen are next.
 
 - **Folders:** `facebook`, `instagram`, `threads`, `linkedin`, `linkedin-page`, `x`. Others are listed as ignored.
 - **Caption:** the first block of quoted lines (`>`), including empty lines inside it. Without quotes, everything before the first heading.
 - **Company page:** a heading that starts with "Company page" starts a separate LinkedIn Page post with the same files. With no caption before that heading, there is no profile post. The two are never joined.
 - **First comment or reply:** any bold label containing "comment" or "reply".
-- **Alt text:** a list with one entry per file, or a paragraph. The first full version is used, not a short one. A Threads video without its own uses Instagram's.
+- **Alt text:** a list with one entry per file, or a paragraph. The first full version is used, not a short one. A Threads video without its own uses the one written for the same film elsewhere.
 - **Files:** in name order, with `cover` first. Beside a video, `cover` is the video's cover instead.
 - **Stories:** made only when the folder holds nothing but `story` files. A `story` file beside others is listed as left out.
-- **Reels:** a lone upright video on Facebook or Instagram. Elsewhere it is a normal video.
+- **Reels:** a lone video on Facebook or Instagram. Elsewhere it is a normal video.
 - **Time:** a `When:` line in the caption, else the platform's row in a `Time | Platform` table in `post.md`, else the usual time on the folder's date.
 - **PDF title and Threads topic:** `Title:` and `Topic tag:`.
 - **Notes:** a "Before posting" section in `post.md`.
@@ -324,6 +324,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 ```
 docs/api/       what each platform's API allows, with sources
 main.go         start-up, config, commands
+folder.go       reading an idea from a folder
 backup.go       backup, restore, cleaning up unused media
 store.go        SQLite
 scheduler.go    due posts, status changes, queue, repeats
