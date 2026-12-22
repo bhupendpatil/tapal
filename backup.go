@@ -165,6 +165,10 @@ func extract(f *zip.File, to string) error {
 
 // CleanMedia deletes uploads that are over a day old and not used by any post.
 func CleanMedia(s *Store, mediaDir string, now time.Time) error {
+	// Kept until now so that undoing a delete still finds its idea.
+	if _, err := s.db.Exec(`DELETE FROM ideas WHERE id NOT IN (SELECT idea_id FROM posts WHERE idea_id IS NOT NULL)`); err != nil {
+		return err
+	}
 	files, err := os.ReadDir(mediaDir)
 	if err != nil {
 		return err
@@ -175,6 +179,8 @@ func CleanMedia(s *Store, mediaDir string, now time.Time) error {
 			continue
 		}
 		if _, err := s.db.Exec(`DELETE FROM media WHERE file = ? AND id NOT IN (SELECT j.value FROM posts, json_each(posts.media) j
+			UNION SELECT json_extract(options, '$.cover') FROM posts WHERE json_extract(options, '$.cover') IS NOT NULL
+			UNION SELECT json_extract(sent, '$.options.cover') FROM targets WHERE sent <> '' AND json_extract(sent, '$.options.cover') IS NOT NULL
 			UNION SELECT j.value FROM targets, json_each(targets.sent, '$.media') j WHERE targets.sent <> '')`, f.Name()); err != nil {
 			return err
 		}

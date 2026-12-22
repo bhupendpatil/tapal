@@ -120,6 +120,32 @@ dialog::backdrop { background: #2d1b1680; }
 #c-count { margin-left: auto; }
 .left { color: var(--muted); font-size: .9rem; }
 #c-comment { min-height: 4.5rem; background: var(--card); }
+#c-options { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-top: 1rem; }
+#c-options label { display: flex; align-items: center; gap: .6rem; font-weight: 700; }
+#c-options label[hidden] { display: none; }
+#c-title-box { flex: 1 1 100%; }
+#c-title-box input { flex: 1; min-width: 0; }
+#c-options input:not([hidden]), #c-options select { min-height: 2.75rem; padding: 0 1rem; border: 2px solid var(--soft); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
+#c-topic { width: 10rem; }
+#c-cover { display: flex; align-items: center; gap: .6rem; }
+#c-cover .pic { width: 2.75rem; height: 2.75rem; border-radius: .6rem; }
+.rows, .picks { display: grid; gap: .4rem; }
+.picks { max-height: 50vh; overflow: auto; }
+.rows { list-style: none; padding: 0; }
+.rows button, .pick { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .65rem .85rem; border-radius: var(--r-s); background: var(--card); text-align: left; cursor: pointer; }
+.rows button:hover, .pick:hover { background: var(--soft); }
+.rows button > span:nth-child(2), .pick > span:nth-child(2) { flex: 1; min-width: 0; }
+.rows b, .pick b { display: block; }
+.rows small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.pick small { display: block; color: var(--muted); }
+.pick input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--red); }
+.pick .badges { flex-wrap: wrap; max-width: 5.4rem; justify-content: flex-end; }
+.notes { white-space: pre-wrap; margin-top: .5rem; }
+summary { font-weight: 700; cursor: pointer; }
+.doc { padding: .7rem 1rem; background: var(--soft); font-weight: 700; }
+.pv-story { max-width: 19rem; margin: 0 auto; }
+.pv-story .shots { aspect-ratio: 9/16; }
+.pv-story .shots > div { aspect-ratio: auto; height: 100%; }
 #c-media .round { position: absolute; top: .3rem; right: .3rem; width: 2rem; height: 2rem; font-size: .8rem; box-shadow: var(--shadow); }
 #c-when { margin-top: 1.5rem; }
 legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem; }
@@ -214,6 +240,7 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
   .look { position: static; }
 }
 @media (max-width: 47rem) {
+  #import { display: none; } /* phones cannot pick folders */
   .top, main { padding-left: 1rem; padding-right: 1rem; }
   .top { gap: .5rem; } .top .pill { padding: 0 .9rem; }
   #strip { margin: .75rem -1rem 0; padding: .25rem 0; }

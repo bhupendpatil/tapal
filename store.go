@@ -67,6 +67,25 @@ var migrations = []string{
 	ALTER TABLE targets ADD COLUMN comment_error TEXT NOT NULL DEFAULT ''`,
 	`ALTER TABLE targets ADD COLUMN sent TEXT NOT NULL DEFAULT '';
 	CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`,
+	`CREATE TABLE ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, notes TEXT NOT NULL, source TEXT NOT NULL) STRICT;
+	ALTER TABLE posts ADD COLUMN idea_id INTEGER REFERENCES ideas ON DELETE SET NULL;
+	ALTER TABLE posts ADD COLUMN options TEXT NOT NULL DEFAULT '{}'`,
+}
+
+// Options only matter on the platforms that have them.
+type Options struct {
+	Kind  string `json:"kind,omitempty"`  // reel or story, on Facebook and Instagram
+	Cover int64  `json:"cover,omitempty"` // media id of a video's cover
+	Title string `json:"title,omitempty"` // of a PDF, on LinkedIn
+	Topic string `json:"topic,omitempty"` // on Threads
+}
+
+// IdeaRow is a name that holds the posts made from one idea.
+type IdeaRow struct {
+	ID     int64  `json:"id"`
+	Name   string `json:"name"`
+	Notes  string `json:"notes"`
+	Source string `json:"source"` // the folder it was imported from
 }
 
 // Sent is exactly what went out. The post itself can still be edited for its other accounts.
@@ -76,6 +95,7 @@ type Sent struct {
 	Media   []int64          `json:"media"`
 	Alt     map[int64]string `json:"alt"`
 	Comment string           `json:"comment"`
+	Options Options          `json:"options"`
 }
 
 type Target struct {
@@ -98,6 +118,8 @@ type Post struct {
 	Media   []int64           `json:"media"`
 	Alt     map[int64]string  `json:"alt"` // image descriptions, by media id
 	Comment string            `json:"comment"`
+	Idea    int64             `json:"idea,omitempty"`
+	Options Options           `json:"options"`
 	Targets map[string]Target `json:"targets"`
 }
 
@@ -186,6 +208,45 @@ func (s *Store) tx(f func(*sql.Tx) error) error {
 // SavePost creates the post, or replaces everything on it that has not gone out yet.
 // Accounts that already have the post keep it and are never sent it again.
 func (s *Store) SavePost(p *Post, asDraft bool) error {
+	return s.tx(func(tx *sql.Tx) error { return savePost(tx, p, asDraft) })
+}
+
+// AddIdea saves an idea with all its posts as drafts, or nothing at all.
+func (s *Store) AddIdea(i IdeaRow, posts []*Post) (id int64, err error) {
+	err = s.tx(func(tx *sql.Tx) error {
+		if err := tx.QueryRow(`INSERT INTO ideas (name, notes, source) VALUES (?, ?, ?) RETURNING id`, i.Name, i.Notes, i.Source).Scan(&id); err != nil {
+			return err
+		}
+		for _, p := range posts {
+			p.ID, p.Idea = 0, id
+			if err := savePost(tx, p, true); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return id, err
+}
+
+// Ideas returns the ideas that still have posts.
+func (s *Store) Ideas() ([]IdeaRow, error) {
+	rows, err := s.db.Query(`SELECT id, name, notes, source FROM ideas WHERE id IN (SELECT idea_id FROM posts) ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []IdeaRow{}
+	for rows.Next() {
+		var i IdeaRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Notes, &i.Source); err != nil {
+			return nil, err
+		}
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+func savePost(tx *sql.Tx, p *Post, asDraft bool) error {
 	media, err := json.Marshal(append([]int64{}, p.Media...))
 	if err != nil {
 		return err
@@ -200,54 +261,56 @@ func (s *Store) SavePost(p *Post, asDraft bool) error {
 	if err != nil {
 		return err
 	}
-	return s.tx(func(tx *sql.Tx) error {
-		id, done := p.ID, map[string]bool{}
-		if id == 0 {
-			r, err := tx.Exec(`INSERT INTO posts (text, media, alt, comment, run_at, draft) VALUES (?, ?, ?, ?, ?, ?)`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), p.Date.UnixMilli(), asDraft)
-			if err != nil {
-				return err
-			}
-			if id, err = r.LastInsertId(); err != nil {
-				return err
-			}
-		} else {
-			statuses, err := editable(tx, id)
-			if err != nil {
-				return err
-			}
-			for acc, st := range statuses {
-				done[acc] = st == published
-				if done[acc] && asDraft {
-					return errPosted
-				}
-			}
-			if _, err := tx.Exec(`UPDATE posts SET text = ?, media = ?, alt = ?, comment = ?, run_at = ?, draft = ? WHERE id = ?`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), p.Date.UnixMilli(), asDraft, id); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND status <> ?`, id, published); err != nil {
-				return err
+	options, err := json.Marshal(p.Options)
+	if err != nil {
+		return err
+	}
+	id, done := p.ID, map[string]bool{}
+	if id == 0 {
+		r, err := tx.Exec(`INSERT INTO posts (text, media, alt, comment, options, idea_id, run_at, draft) VALUES (?, ?, ?, ?, ?, (SELECT id FROM ideas WHERE id = ?), ?, ?)`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft)
+		if err != nil {
+			return err
+		}
+		if id, err = r.LastInsertId(); err != nil {
+			return err
+		}
+	} else {
+		statuses, err := editable(tx, id)
+		if err != nil {
+			return err
+		}
+		for acc, st := range statuses {
+			done[acc] = st == published
+			if done[acc] && asDraft {
+				return errPosted
 			}
 		}
-		added := 0
-		for _, acc := range p.Acc {
-			if done[acc] {
-				continue
-			}
-			var own any
-			if t, ok := p.Per[acc]; ok {
-				own = t
-			}
-			if _, err := tx.Exec(`INSERT INTO targets (post_id, account_id, text, status) VALUES (?, ?, ?, ?)`, id, acc, own, scheduled); err != nil {
-				return err
-			}
-			added++
+		if _, err := tx.Exec(`UPDATE posts SET text = ?, media = ?, alt = ?, comment = ?, options = ?, idea_id = (SELECT id FROM ideas WHERE id = ?), run_at = ?, draft = ? WHERE id = ?`, p.Text, string(media), string(alt), strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft, id); err != nil {
+			return err
 		}
-		if added == 0 && !asDraft {
-			return errNoTarget
+		if _, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND status <> ?`, id, published); err != nil {
+			return err
 		}
-		p.ID = id
-		return nil
-	})
+	}
+	added := 0
+	for _, acc := range p.Acc {
+		if done[acc] {
+			continue
+		}
+		var own any
+		if t, ok := p.Per[acc]; ok {
+			own = t
+		}
+		if _, err := tx.Exec(`INSERT INTO targets (post_id, account_id, text, status) VALUES (?, ?, ?, ?)`, id, acc, own, scheduled); err != nil {
+			return err
+		}
+		added++
+	}
+	if added == 0 && !asDraft {
+		return errNoTarget
+	}
+	p.ID = id
+	return nil
 }
 
 // editable returns each account's status, or an error if the post must not be touched now.
@@ -313,7 +376,7 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 			return nil
 		}
 		_, err = tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE post_id = ? AND account_id = ? AND remote_id = '' AND comment_status = ''
-			AND account_id IN (SELECT id FROM accounts WHERE platform IN (`+commentPlatforms+`)) AND (SELECT comment FROM posts WHERE id = post_id) <> ''`,
+			AND (SELECT comment FROM posts WHERE id = post_id) <> ''`,
 			failed, "Tapal got no link to this post, so it cannot add the comment.", id, account)
 		return err
 	})
@@ -338,7 +401,7 @@ func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
 }
 
 func (s *Store) Posts() ([]*Post, error) {
-	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.alt, p.comment, p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent
+	rows, err := s.db.Query(`SELECT p.id, p.text, p.media, p.alt, p.comment, p.options, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -346,19 +409,22 @@ func (s *Store) Posts() ([]*Post, error) {
 	defer rows.Close()
 	out, drafts := []*Post{}, map[int64]bool{}
 	for rows.Next() {
-		var id, runAt int64
-		var text, media, alt, comment string
+		var id, runAt, idea int64
+		var text, media, alt, comment, options string
 		var isDraft bool
 		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
-		if err := rows.Scan(&id, &text, &media, &alt, &comment, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent); err != nil {
+		if err := rows.Scan(&id, &text, &media, &alt, &comment, &options, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
-			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
+			p := &Post{ID: id, Date: time.UnixMilli(runAt).UTC(), Text: text, Comment: comment, Idea: idea, Acc: []string{}, Per: map[string]string{}, Targets: map[string]Target{}}
 			if err := json.Unmarshal([]byte(media), &p.Media); err != nil {
 				return nil, err
 			}
 			if err := json.Unmarshal([]byte(alt), &p.Alt); err != nil {
+				return nil, err
+			}
+			if err := json.Unmarshal([]byte(options), &p.Options); err != nil {
 				return nil, err
 			}
 			out = append(out, p)

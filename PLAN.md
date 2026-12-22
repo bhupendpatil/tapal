@@ -228,7 +228,7 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
   x/              caption.md  cover.png
 ```
 
-The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test. `folder.go` reads folders this way; saving the result as drafts and the import screen are next.
+The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test. `folder.go` reads folders this way, and Import adds the chosen ideas as drafts.
 
 - **Folders:** `facebook`, `instagram`, `threads`, `linkedin`, `linkedin-page`, `x`. Others are listed as ignored.
 - **Caption:** the first block of quoted lines (`>`), including empty lines inside it. Without quotes, everything before the first heading.
@@ -345,7 +345,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 |---|---|---|
 | 0. Access (user) | Create the developer apps; run the tests in the checklist below | Each post is visible to people with no role on the app |
 | 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment. **Left:** automatic memory and start-up tests, a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
-| 1b. Marketing core | `post_media` and targets changed in place, then ideas, separate versions, a small Settings page (time zone, usual times), kinds of post, covers and options, file order, folder import, schedule all, first reply on every platform, the three publishing steps with checking, limits checked on the server. All in mock mode | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
+| 1b. Marketing core | *Built so far: ideas, folder import, schedule all, kinds, covers, PDF title, Threads topic, first reply everywhere.* `post_media` and targets changed in place, then ideas, separate versions, a small Settings page (time zone, usual times), kinds of post, covers and options, file order, folder import, schedule all, first reply on every platform, the three publishing steps with checking, limits checked on the server. All in mock mode | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
 | 2. Facebook and LinkedIn | Token encryption, account connection, all their media types, alt text, first comment, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both; an ended login shows "Reconnect"; an alert arrives; a restore works |
 | 3. Instagram and Threads | Public media port and Funnel guide, carousels, Reels, Stories, topics, first comment and reply, chains, token refresh | Every media type is posted for real |
 | 4. X | Media, alt text, cost ledger and monthly cap; reply and chains only if the test passes | Real posts appear, and the cost shown matches the bill |

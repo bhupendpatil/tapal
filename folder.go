@@ -14,23 +14,25 @@ import (
 
 // Idea is one idea read from a folder with a subfolder for each platform. See PLAN.md, section 6.
 type Idea struct {
-	Name, Notes string
-	Posts       []IdeaPost
-	Left        []string // what was not used, so nothing is lost silently
+	Folder string     `json:"folder"`
+	Name   string     `json:"name"`
+	Notes  string     `json:"notes"`
+	Posts  []IdeaPost `json:"posts"`
+	Left   []string   `json:"left"` // what was not used, so nothing is lost silently
 }
 
 type IdeaPost struct {
-	Platform string // fb, ig, th, li, lp or x
-	Kind     string // post, reel or story
-	At       time.Time
-	HasTime  bool // false: only the day is known
-	Text     string
-	Comment  string
-	Files    []string // paths inside the folder, in order
-	Cover    string
-	Alt      map[string]string // by file
-	Title    string
-	Topic    string
+	Platform string            `json:"platform"` // fb, ig, th, li, lp or x
+	Kind     string            `json:"kind"`     // post, reel or story
+	At       time.Time         `json:"at"`
+	HasTime  bool              `json:"hasTime"` // false: only the day is known
+	Text     string            `json:"text"`
+	Comment  string            `json:"comment"`
+	Files    []string          `json:"files"` // paths inside the folder, in order
+	Cover    string            `json:"cover"`
+	Alt      map[string]string `json:"alt"` // by file
+	Title    string            `json:"title"`
+	Topic    string            `json:"topic"`
 }
 
 var (
@@ -64,7 +66,7 @@ func ReadIdea(fsys fs.FS, dir string, loc *time.Location) (*Idea, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s does not start with a real date", path.Base(dir))
 	}
-	idea := &Idea{Name: strings.ReplaceAll(m[2], "-", " ")}
+	idea := &Idea{Folder: path.Base(dir), Posts: []IdeaPost{}, Left: []string{}, Name: strings.ReplaceAll(m[2], "-", " ")}
 	folders := map[string]bool{}
 	for _, e := range entries {
 		known := slices.ContainsFunc(platformFolders, func(f [2]string) bool { return f[0] == e.Name() })

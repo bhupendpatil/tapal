@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -157,4 +158,29 @@ func TestLoadEnv(t *testing.T) {
 	if a, b, c := os.Getenv("TAPAL_T1"), os.Getenv("TAPAL_T2"), os.Getenv("TAPAL_T3"); a != "a=b#c" || b != "x y" || c != "already set" {
 		t.Fatal(a, b, c)
 	}
+}
+
+func TestImportAndIdeas(t *testing.T) {
+	c, w := newClient(t)
+	c.login("correct horse")
+	if err := addMockAccounts(w.store); err != nil {
+		t.Fatal(err)
+	}
+	c.want(c.do("POST", "/import", `{"zone":"Asia/Kolkata","files":{"2027-01-15-soup/x/caption.md":"When: 10:30\n\n> Soup","2027-01-15-soup/x/a.png":"","notes/x/caption.md":"> no date"}}`), 200, `"at":"2027-01-15T10:30:00+05:30"`)
+	c.want(c.do("POST", "/import", `{"zone":"Asia/Kolkata","files":{"../x":"y"}}`), 400, "could not read")
+	c.want(c.do("POST", "/import", `{"zone":"Nowhere","files":{}}`), 400, "time zone")
+
+	past := `{"date":"2026-01-01T10:00:00Z","text":"old","acc":["x"],"options":{"topic":"Food"}}`
+	c.want(c.do("POST", "/ideas", `{"name":"Soup","notes":"n","source":"2027-01-15-soup","posts":[`+past+`,{"date":"2027-01-15T10:00:00Z","text":"b","acc":["fb"],"media":[99]}]}`), 400, "missing")
+	c.want(c.do("POST", "/ideas", `{"name":"Soup","posts":[`+past+`,{"date":"2027-01-15T10:00:00Z","text":"b","acc":["nobody"]}]}`), 500, "")
+	if posts, _ := w.store.Posts(); len(posts) != 0 {
+		t.Fatal("half an idea was saved", posts)
+	}
+	c.want(c.do("POST", "/ideas", `{"name":"Soup","posts":[]}`), 400, "no posts")
+	c.want(c.do("POST", "/ideas", `{"name":"Soup","notes":"n","source":"2027-01-15-soup","posts":[`+past+`]}`), 200, `"source":"2027-01-15-soup"`)
+	posts, err := w.store.Posts()
+	if err != nil || len(posts) != 1 || posts[0].Status != draft || posts[0].Idea == 0 || posts[0].Options.Topic != "Food" {
+		t.Fatalf("%+v %v", posts, err)
+	}
+	c.want(c.do("DELETE", "/posts/"+strconv.FormatInt(posts[0].ID, 10), ""), 200, `"ideas":[]`)
 }

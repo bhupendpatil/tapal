@@ -111,18 +111,18 @@ func TestRestoreRefusesOtherZips(t *testing.T) {
 func TestCleanMedia(t *testing.T) {
 	r, dir := dataDir(t)
 	media := filepath.Join(dir, "media")
-	used := r.file(dir, "used.png")
+	used, cover := r.file(dir, "used.png"), r.file(dir, "cover.png")
 	r.file(dir, "unused.png")
 	r.file(dir, "new.png")
 	r.must(os.WriteFile(filepath.Join(media, "halfupload.png"), nil, 0o600))
-	r.must(r.store.SavePost(&Post{Date: r.clock, Text: "x", Acc: []string{"fb"}, Media: []int64{used}}, true))
+	r.must(r.store.SavePost(&Post{Date: r.clock, Text: "x", Acc: []string{"fb"}, Media: []int64{used}, Options: Options{Cover: cover}}, true))
 	old := time.Now().Add(-25 * time.Hour)
-	for _, n := range []string{"used.png", "unused.png", "halfupload.png"} {
+	for _, n := range []string{"used.png", "cover.png", "unused.png", "halfupload.png"} {
 		r.must(os.Chtimes(filepath.Join(media, n), old, old))
 	}
 	r.must(CleanMedia(r.store, media, time.Now()))
 	left, _ := os.ReadDir(media)
-	if len(left) != 2 || left[0].Name() != "new.png" || left[1].Name() != "used.png" {
+	if len(left) != 3 || left[0].Name() != "cover.png" || left[1].Name() != "new.png" || left[2].Name() != "used.png" {
 		t.Fatal(left)
 	}
 }

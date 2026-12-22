@@ -11,7 +11,6 @@ const ACC = {
   li: { mark: 'in', name: 'LinkedIn me', who: 'Maya Rao', limit: 3000 },
   lp: { mark: 'co', name: 'LinkedIn Page', who: 'Fern & Kiln Studio', limit: 3000 },
 };
-const commentable = id => id === 'fb' || linked(id);
 const linked = id => id === 'li' || id === 'lp';
 const $ = id => document.getElementById(id);
 
@@ -44,13 +43,14 @@ const soon = () => { const d = new Date(Date.now() + 36e5); d.setMinutes(d.getMi
 const slot = day => { const nine = setDay(at(0, 9), day); return nine > now() ? nine : same(day, now()) ? soon() : nine; };
 
 /* Server */
-let posts = [], seen = '';
-function apply({ accounts, media, posts: list }) {
-  const text = JSON.stringify([accounts, media, list]);
+let posts = [], ideas = new Map(), files = new Map(), seen = '';
+function apply({ accounts, media, ideas: names, posts: list }) {
+  const text = JSON.stringify([accounts, media, names, list]);
   if (text === seen) return;
   seen = text;
   for (const a of accounts) if (ACC[a.id]) ACC[a.id].who = a.name;
-  const files = new Map(media.map(m => [m.id, m]));
+  files = new Map(media.map(m => [m.id, m]));
+  ideas = new Map(names.map(i => [i.id, i]));
   const real = ids => ids.map(id => files.get(id)).filter(Boolean);
   posts = list.map(p => ({ ...p, date: new Date(p.date), media: real(p.media) }));
   for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: real(t.sent.media) };
@@ -66,7 +66,7 @@ async function api(method, path, body) {
 const sent = (p, id) => p.targets?.[id]?.status === 'published';
 async function save(p, { draft = false, now = false } = {}) {
   const acc = p.acc.filter(id => !sent(p, id));
-  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', draft, now });
+  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', idea: p.idea || 0, options: p.options || {}, draft, now });
   apply(r.state);
   return posts.find(q => q.id === r.id);
 }
@@ -131,25 +131,30 @@ function icon(name) {
   return svg;
 }
 const row = (...items) => h('div', { class: 'acts', 'aria-hidden': 'true' }, items.map(([i, label]) => h('span', {}, icon(i), label)));
+const KIND = { reel: 'Reel', story: 'Story' };
+const kindOf = (id, o) => (id === 'fb' || id === 'ig') && KIND[o?.kind] || '';
 function shots(id, list, alt) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1, shown = slide ? list : list.slice(0, 4);
   return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
     shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
 }
-function postView(id, text, list, date, alt, comment) {
+function postView(id, text, list, date, alt, comment, options) {
+  const kind = kindOf(id, options);
   const a = ACC[id], over = size(id, text) > a.limit, fits = over ? (id === 'x' && /https?:/.test(text) ? text.length : [...text].slice(0, a.limit).join('').length) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
   const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
   const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt);
-  const reply = commentable(id) && h('div', { class: 'reply', hidden: !comment }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
-  const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), sub && h('small', {}, sub)));
+  if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, 'Story')), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
+  const topic = id === 'th' && options?.topic ? ` › ${options.topic}` : '', title = linked(id) && list[0]?.kind === 'pdf' && options?.title;
+  const reply = h('div', { class: 'reply', hidden: !comment }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
+  const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
   const body = {
     fb: () => [head(`${time} · Public`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
     ig: () => [head(), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
-    th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ' ' + time)), words, media, row(['heart'], ['talk'], ['again'], ['send']))],
+    th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, topic + ' ' + time)), words, media, row(['heart'], ['talk'], ['again'], ['send']))],
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
-    li: () => [head(`${time} · Anyone`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['again', 'Repost'], ['send', 'Send'])],
+    li: () => [head(`${time} · Anyone`), words, media, title && h('p', { class: 'doc' }, title), row(['thumb', 'Like'], ['talk', 'Comment'], ['again', 'Repost'], ['send', 'Send'])],
   }[id === 'lp' ? 'li' : id]();
   return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body, reply);
 }
@@ -158,7 +163,7 @@ const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', {
 // A preview that is only for looking at, for posts that can no longer be changed.
 function shown(p) {
   const box = h('div', { class: 'shown' });
-  const view = id => { const s = p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment); };
+  const view = id => { const s = p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment, s.options) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment, p.options); };
   const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), view(id)].filter(Boolean)); };
   draw(p.acc[0]);
   return box;
@@ -177,7 +182,54 @@ function card(p) {
     h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
   return el;
 }
-const group = d => dropOn(h('section', { class: 'group', id: 'd' + key(d) }, h('h2', {}, dayName(d)), on(d).map(card)), d);
+// Posts from one idea share one card on each day.
+function cards(d) {
+  const list = on(d), mine = i => list.filter(p => p.idea === i), done = new Set();
+  return list.map(p => {
+    if (!p.idea || mine(p.idea).length < 2) return card(p);
+    if (done.has(p.idea)) return null;
+    done.add(p.idea);
+    return ideaCard(ideas.get(p.idea), mine(p.idea));
+  });
+}
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status]);
+const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
+function ideaCard(idea, list) {
+  const cover = list.find(p => p.media[0]?.kind === 'image')?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
+  const worst = list.find(p => BAD.includes(p.status)) || (list.every(p => p.status === list[0].status) && list[0]);
+  return h('article', { class: 'card' }, cover && pic(cover),
+    h('a', { href: '#idea-' + idea.id, class: 'open', 'data-idea': idea.id, onclick: e => { e.preventDefault(); ideaSheet(idea.id); } },
+      h('span', { class: 'words' }, h('strong', {}, idea.name)),
+      h('span', { class: 'meta' }, h('time', {}, `${clock(list[0].date)} to ${clock(list.at(-1).date)}`), h('span', { class: 'badges' }, [...new Set(list.flatMap(p => p.acc))].map(badge)), worst && tagOf(worst))));
+}
+const ofIdea = id => posts.filter(p => p.idea === id).sort((a, b) => a.date - b.date);
+function ideaSheet(id) {
+  const idea = ideas.get(id), list = ofIdea(id), drafts = list.filter(p => p.status === 'draft');
+  sheet(idea.name,
+    h('ul', { class: 'rows' }, list.map(p => h('li', {}, h('button', { type: 'button', 'aria-label': `${p.acc.map(a => ACC[a].name).join(', ')}, ${when(p.date)}, ${TAG[p.status] || 'Scheduled'}`, onclick: closing(() => open(p)) },
+      h('span', { class: 'badges' }, p.acc.map(badge)), h('span', {}, h('b', {}, when(p.date)), h('small', {}, [kindFor(p), p.text || p.media[0]?.name].filter(Boolean).join(' · '))),
+      p.status === 'draft' && p.date < now() ? h('span', { class: 'tag bad' }, 'Past') : tagOf(p))))),
+    idea.notes && h('details', { open: drafts.length > 0 }, h('summary', {}, 'Before posting'), h('p', { class: 'notes' }, idea.notes)),
+    drafts.length > 0 && pill(`Schedule all ${drafts.length} drafts`, () => scheduleAll(id), 'primary'), cancel());
+}
+// Checks each draft as the composer would. Whatever is not ready stays a draft, with the reason.
+async function scheduleAll(id) {
+  if (busy) return;
+  busy = true;
+  const left = [];
+  let n = 0;
+  try {
+    for (const p of ofIdea(id).filter(p => p.status === 'draft')) {
+      const bad = p.acc.length ? p.acc.map(a => issue(a, p, true)).find(Boolean)?.[0] : 'No place to post is picked.';
+      const why = p.date < now() ? 'Its time has already passed.' : bad;
+      try { if (why) throw new Error(why); await save(p); n++; } catch (e) { left.push([p, e.message]); }
+    }
+  } finally { busy = false; }
+  if (!left.length) { $('sheet').close(); return toast(`Scheduled ${n} posts.`); }
+  sheet(n ? `Scheduled ${n}. ${left.length} still to fix` : 'Nothing was scheduled',
+    left.map(([p, why]) => h('div', { class: 'todo' }, h('strong', {}, `${p.acc.map(a => ACC[a].name).join(', ') || 'No place'}, ${when(p.date)}`), h('p', {}, why), pill('Fix it', closing(() => compose(p, p))))), cancel());
+}
+const group = d => dropOn(h('section', { class: 'group', id: 'd' + key(d) }, h('h2', {}, dayName(d)), cards(d)), d);
 const badComments = p => p.acc.filter(id => ['failed', 'unknown'].includes(p.targets[id].comment));
 function todo() {
   return [...posts.filter(p => BAD.includes(p.status)).map(p => {
@@ -209,7 +261,7 @@ function drawMonth() {
     h('button', { type: 'button', class: 'round', 'aria-label': 'Previous month', onclick: () => go(-1) }, '‹'), h('button', { type: 'button', class: 'round', 'aria-label': 'Next month', onclick: () => go(1) }, '›')),
     h('div', { class: 'grid' }, Array.from({ length: 42 }, (_, i) => plus(start, i)).filter((d, i) => i < 35 || plus(start, 35).getMonth() === first.getMonth()).map(d => { const b = dropOn(dayButton(d, () => goDay(d)), d); if (d.getMonth() !== first.getMonth()) b.classList.add('out'); return b; })));
 }
-const focusPost = p => (document.querySelector(`[data-id="${p.id}"]`) || $('write')).focus();
+const focusPost = p => (document.querySelector(`[data-id="${p.id}"]`) || document.querySelector(`#d${key(p.date)} [data-idea="${p.idea}"]`) || $('write')).focus();
 async function move(p, date) {
   if (date < now()) return toast('That time has already passed. Pick a later one.', 'Pick a time', () => mover(p));
   const draft = p.status === 'draft', old = p.date, undo = draft || p.status === 'scheduled';
@@ -244,7 +296,7 @@ async function remove(p, sure) {
     toast('Deleted.', !live && 'Undo', () => save({ ...p, id: 0 }, { draft: p.status !== 'scheduled' || p.date < now() }).then(focusPost, tell));
   } catch (e) { tell(e); }
 }
-const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, per: { ...p.per }, date: slot(at(1, 9)) });
+const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, options: { ...p.options }, per: { ...p.per }, date: slot(at(1, 9)) });
 function picker(get, set, days = 14) {
   const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
   const date = h('input', { type: 'date', 'aria-label': 'Another date', onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (!isNaN(d)) { set(d); draw(); } } });
@@ -295,16 +347,20 @@ $('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div',
 
 /* Composer */
 let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, only = null, tried = false, finished = false, dirty = false, commenting = false;
-const textOf = id => w.per[id] ?? w.text;
+const textOf = (id, v = w) => v.per[id] ?? v.text;
 const hasLink = t => /https?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+\.(com|org|net|in|io|co|shop|app|dev)\b/i.test(t);
 const size = (id, t) => id === 'x' ? [...t.replace(/https?:\/\/\S+/g, 'x'.repeat(23))].length : [...t].length;
-function issue(id) {
-  const t = textOf(id), over = size(id, t) - ACC[id].limit, pdf = w.media.some(m => m.kind === 'pdf');
+function issue(id, v = w, strict = tried) {
+  const kind = kindOf(id, v.options), t = kind === 'Story' ? '' : textOf(id, v), over = size(id, t) - ACC[id].limit, pdf = v.media.some(m => m.kind === 'pdf');
+  const long = (id === 'x' || id === 'th') && size(id, v.comment || '') - ACC[id].limit;
   if (over > 0) return [`${over} characters too long for ${ACC[id].name}.`, only === id ? null : `Write a shorter one for ${ACC[id].name}`, () => { only = id; draw(); $('c-text').focus(); }];
+  if (long > 0) return [`The first reply is ${long} characters too long for ${ACC[id].name}.`, 'Shorten it', () => { commenting = true; draw(); $('c-comment').focus(); }];
+  if (kind && (v.media.length !== 1 || kind === 'Reel' && v.media[0].kind !== 'video' || pdf)) return [kind === 'Reel' ? 'A Reel needs one video, and nothing else.' : 'A Story needs one photo or one video.', 'Make it a normal post', () => { delete w.options.kind; changed(); }];
   if (pdf && !linked(id)) return ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)];
-  if (pdf && w.media.length > 1) return ['LinkedIn takes a PDF on its own.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
-  if (id === 'ig' && !w.media.length && (t || tried)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-file').click()];
-  if (tried && !t.trim() && !w.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
+  if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];
+  if (pdf && v.media.length > 1) return ['LinkedIn takes a PDF on its own.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
+  if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-file').click()];
+  if (strict && !t.trim() && !v.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
 }
 // Narrow windows show writing or preview, one at a time. Wide ones show both.
 function mode(m) {
@@ -314,7 +370,7 @@ function mode(m) {
 $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
 function compose(from = {}, post = null) {
   orig = post;
-  w = { id: post?.id, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', date: from.date > now() ? from.date : soon() };
+  w = { id: post?.id, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : soon() };
   view = w.acc[0]; only = null; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-saved').textContent = '';
   $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7));
@@ -364,14 +420,36 @@ function draw() {
   const left = tight && ACC[tight].limit - size(tight, t);
   $('c-count').textContent = !tight || left > 300 ? '' : left < 0 ? `${-left} too many for ${ACC[tight].name}` : `${left} left for ${ACC[tight].name}`;
   $('c-media').replaceChildren(...w.media.map((m, i) => h('li', {}, pic(m), m.kind === 'image' && h('button', { type: 'button', class: 'alt', 'data-alt': m.id, 'aria-label': `${altOf(w, m) ? 'Edit' : 'Add'} alt text for ${m.name}`, onclick: () => describe(m) }, altOf(w, m) ? '✓ Alt text' : '+ Alt text'), h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { w.media.splice(i, 1); changed(); $('c-add').focus(); } }, '✕'))));
-  const can = w.acc.some(commentable);
+  const can = w.acc.length > 0, replies = w.acc.every(id => id === 'th' || id === 'x');
+  $('c-first').textContent = replies ? '+ First reply' : '+ First comment';
+  $('c-comment-label').textContent = replies ? 'First reply' : 'First comment';
   $('c-first').hidden = !can || commenting;
   $('c-comment-box').hidden = !can || !commenting;
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
-  $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.filter(commentable).map(id => ACC[id].name));
+  $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name));
+  drawOptions();
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
   look();
 }
+function drawOptions() {
+  const o = w.options, meta = w.acc.some(id => id === 'fb' || id === 'ig'), video = w.media.some(m => m.kind === 'video'), cover = files.get(o.cover);
+  $('c-kind-box').hidden = !meta;
+  $('c-kind').value = o.kind || '';
+  $('c-title-box').hidden = !(w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
+  $('c-topic-box').hidden = !w.acc.includes('th');
+  for (const k of ['title', 'topic']) if ($('c-' + k).value !== (o[k] || '')) $('c-' + k).value = o[k] || '';
+  $('c-cover-box').hidden = !(video && w.acc.some(id => id !== 'th' && id !== 'x'));
+  $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
+}
+$('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
+for (const k of ['title', 'topic']) $('c-' + k).oninput = e => { w.options[k] = e.target.value; changed(); };
+$('c-cover-file').onchange = async e => {
+  const mine = w, [f] = e.target.files;
+  e.target.value = '';
+  if (!f) return;
+  uploads++;
+  try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); if (m.kind !== 'image') throw new Error('A cover has to be a picture.'); files.set(m.id, m); mine.options.cover = m.id; if (w === mine) changed(); } catch (err) { tell(err); } finally { uploads--; }
+};
 const ALT_MAX = 1000;
 function describe(m) {
   const mine = w, left = h('p', { class: 'left' }), box = h('textarea', { id: 'alt', maxlength: ALT_MAX, 'aria-describedby': 'alt-help', placeholder: 'A red kettle on a wooden table' });
@@ -387,13 +465,13 @@ function look() {
   const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.'];
   $('c-issue').hidden = !bad;
   $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], bad[2])].filter(Boolean) : []));
-  const x = w.acc.includes('x');
-  $('c-cost').hidden = !x;
-  $('c-cost').textContent = x && hasLink(textOf('x')) ? 'X charges about $0.20 for this post because it has a link.' : 'X charges about $0.015 for this post.';
+  $('c-cost').hidden = !w.acc.includes('x');
+  const price = t => t.trim() ? hasLink(t) ? .2 : .015 : 0, cost = (price(textOf('x')) || .015) + price(w.comment) + .005 * w.media.filter(m => altOf(w, m).trim()).length;
+  $('c-cost').textContent = `X charges about $${+cost.toFixed(3)} for this${hasLink(textOf('x') + ' ' + w.comment) ? ', mostly for the link' : ''}.`;
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
-  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), only, view in w.per, w.media.map(m => [m.url, altOf(w, m)]), w.date.toDateString()]);
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), only, view in w.per, w.media.map(m => [m.url, altOf(w, m)]), w.options, w.date.toDateString()]);
   if (w.acc.length && box.dataset.key === key) {
-    const fresh = postView(view, textOf(view), [], w.date, {}, w.comment);
+    const fresh = postView(view, textOf(view), [], w.date, {}, w.comment, w.options);
     for (const part of ['.say', '.reply']) box.querySelector(part)?.replaceWith(fresh.querySelector(part));
     return;
   }
@@ -401,7 +479,7 @@ function look() {
   if (!w.acc.length) return box.replaceChildren(h('p', { class: 'quote' }, 'Pick a place to post, and its preview shows here.'));
   const pick = id => { view = id; only = null; draw(); box.querySelector(`[data-tab=${id}]`)?.focus(); }, i = w.acc.indexOf(view), many = w.acc.length > 1;
   const keep = box.querySelector('.slide')?.scrollLeft;
-  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date, w.alt, w.comment),
+  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date, w.alt, w.comment, w.options),
     many && only !== view && link(view in w.per ? `Edit the text for ${ACC[view].name}` : `Write different text for ${ACC[view].name}`, () => { only = view; mode('write'); draw(); $('c-text').focus(); })].filter(Boolean));
   if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
   let from;
@@ -411,7 +489,7 @@ function look() {
 }
 function ready(checkTime) {
   tried = true;
-  const bad = w.acc.find(issue);
+  const bad = w.acc.find(id => issue(id));
   if (bad) view = bad;
   draw();
   if (bad || !w.acc.length) { const el = $('c-issue'); mode('write'); el.focus(); el.scrollIntoView({ block: 'center' }); return false; }
@@ -461,14 +539,79 @@ async function add(list) {
   for (const f of [...list]) {
     uploads++;
     $('c-add').textContent = 'Adding…';
-    try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); mine.media.push(m); if (w === mine && $('composer').open) changed(); } catch (e) { tell(e); }
+    try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); mine.media.push(m); files.set(m.id, m); if (m.kind === 'pdf') mine.options.title ||= f.name.replace(/\.pdf$/i, ''); if (w === mine && $('composer').open) changed(); } catch (e) { tell(e); }
     if (!--uploads) $('c-add').textContent = '+ Photo, video or PDF';
   }
 }
 $('composer').addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
-const files = e => e.dataTransfer?.types.includes('Files');
-document.addEventListener('dragover', e => { if (files(e)) e.preventDefault(); });
-document.addEventListener('drop', e => { if (files(e)) { e.preventDefault(); if (!$('composer').open) compose(); add(e.dataTransfer.files); } });
+const hasFiles = e => e.dataTransfer?.types.includes('Files');
+document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+document.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (!$('composer').open) compose(); add(e.dataTransfer.files); } });
+
+/* Folder import */
+const FOLDERS = { facebook: 1, instagram: 1, threads: 1, linkedin: 1, 'linkedin-page': 1, x: 1 };
+$('import').onclick = () => $('import-dir').click();
+$('import-dir').onchange = async e => {
+  const picked = new Map();
+  for (const f of e.target.files) {
+    const parts = f.webkitRelativePath.split('/'), i = parts.findIndex(p => /^\d{4}-\d{2}-\d{2}/.test(p)), rest = parts.slice(i + 1);
+    if (i >= 0 && (rest.length === 1 && rest[0] === 'post.md' || rest.length === 2 && FOLDERS[rest[0]])) picked.set(parts.slice(i).join('/'), f);
+  }
+  e.target.value = '';
+  if (!picked.size) return toast('No ideas found. Pick a folder whose name starts with a date, such as 2027-01-15-spring-menu, or a folder that holds such folders.', '', null, 10);
+  try {
+    const words = await Promise.all([...picked].map(async ([name, f]) => [name, name.endsWith('.md') ? await f.text() : '']));
+    chooseIdeas(await api('POST', '/import', { zone: Intl.DateTimeFormat().resolvedOptions().timeZone, files: Object.fromEntries(words) }), picked);
+  } catch (err) { tell(err); }
+};
+function chooseIdeas({ ideas: found, problems }, picked) {
+  const have = new Set([...ideas.values()].map(i => i.source));
+  for (const i of found) for (const p of i.posts) { p.date = new Date(p.at); if (!p.hasTime) p.date.setHours(9, 0, 0, 0); }
+  const rows = found.filter(i => i.posts.length).map(i => {
+    const late = i.posts.filter(p => p.date < now()).length, days = [...new Set(i.posts.map(p => dayName(p.date)))], untimed = i.posts.filter(p => !p.hasTime).length;
+    const box = h('input', { type: 'checkbox', checked: !have.has(i.folder) && late < i.posts.length, onchange: () => count() });
+    const say = [have.has(i.folder) && 'Already imported.', late === i.posts.length ? 'All in the past.' : late && `${late} in the past.`, untimed && `${untimed} without a time, set to 9:00.`, i.left.length && `Left out: ${i.left.join(', ')}.`].filter(Boolean);
+    return { idea: i, box, el: h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, i.name), h('small', {}, `${days.slice(0, 2).join(' and ')} · ${i.posts.length} ${i.posts.length === 1 ? 'post' : 'posts'}`), say.length > 0 && h('small', {}, say.join(' '))), h('span', { class: 'badges' }, [...new Set(i.posts.map(p => p.platform))].map(badge))) };
+  });
+  rows.sort((a, b) => b.box.checked - a.box.checked); // new and upcoming ones first
+  const go = pill('', () => bringIn(rows.filter(r => r.box.checked).map(r => r.idea), picked), 'primary');
+  const count = () => { const n = rows.filter(r => r.box.checked).length; go.textContent = n ? `Add ${n} as drafts` : 'Pick at least one'; go.disabled = !n; };
+  count();
+  sheet(`Found ${rows.length} ${rows.length === 1 ? 'idea' : 'ideas'}`, h('p', {}, 'They are added as drafts. Nothing goes out until you schedule it.'), problems.map(p => h('p', { class: 'issue' }, p)), h('div', { class: 'picks' }, rows.map(r => r.el)), go, cancel());
+}
+// One idea at a time, each saved whole or not at all, so a problem never leaves half an idea behind.
+async function bringIn(list, picked) {
+  const note = h('p', { role: 'status' }), failed = [];
+  let stop = false, added = 0, first;
+  sheet('Adding your ideas', note, pill('Stop', () => { stop = true; }));
+  const halt = () => { stop = true; };
+  $('sheet').addEventListener('close', halt);
+  for (const [n, i] of list.entries()) {
+    if (stop) break;
+    const done = new Map();
+    const put = async name => {
+      if (!done.has(name)) { note.textContent = `${n + 1} of ${list.length}: ${i.name}, ${name.split('/').slice(1).join(', ')}`; done.set(name, (await api('POST', '/media?name=' + encodeURIComponent(name.split('/').pop()), picked.get(name))).id); }
+      return done.get(name);
+    };
+    try {
+      const out = [];
+      for (const p of i.posts) {
+        const media = [];
+        for (const f of p.files || []) media.push(await put(f));
+        const alt = Object.fromEntries(Object.entries(p.alt || {}).map(([f, t]) => [done.get(f), t]));
+        out.push({ date: p.date, text: p.text, acc: [p.platform], per: {}, media, alt, comment: p.comment, options: { kind: p.kind === 'post' ? '' : p.kind, cover: p.cover ? await put(p.cover) : 0, title: p.title, topic: p.topic } });
+      }
+      apply((await api('POST', '/ideas', { name: i.name, notes: i.notes, source: i.folder, posts: out })).state);
+      added++;
+      first ||= i.posts.map(p => p.date).sort((a, b) => a - b)[0];
+    } catch (err) { failed.push([i.name, err.message]); }
+  }
+  $('sheet').removeEventListener('close', halt);
+  const said = `Added ${added} ${added === 1 ? 'idea' : 'ideas'} as drafts.`;
+  if (failed.length) return sheet(said, failed.map(([name, why]) => h('div', { class: 'todo' }, h('strong', {}, `${name} was not added`), h('p', {}, why))), cancel());
+  $('sheet').close();
+  toast(stop ? `Stopped. ${said}` : said, first && 'Show', () => { if (key(first) < key(now())) showEarlier = true; render(); $('d' + key(first))?.scrollIntoView(); });
+}
 
 $('write').onclick = () => compose();
 $('month-btn').onclick = () => { const show = $('month').hidden; $('month').hidden = !show; $('strip').hidden = show; $('month-btn').setAttribute('aria-expanded', String(show)); };

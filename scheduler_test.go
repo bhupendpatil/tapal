@@ -43,14 +43,14 @@ func (f *fakePub) Comment(_ context.Context, j Job) error {
 func TestFirstComment(t *testing.T) {
 	r := newRig(t)
 	post := func() *Post {
-		p := &Post{Date: r.clock, Text: "x", Acc: []string{"fb", "x"}, Comment: "https://example.com"}
+		p := &Post{Date: r.clock, Text: "x", Acc: []string{"fb"}, Comment: "https://example.com"}
 		r.must(r.store.SavePost(p, false))
 		return p
 	}
 	want := func(id int64, status string, comments int) {
 		t.Helper()
 		got := r.want(id, published, -1).Targets // the post itself always stays posted
-		if got["fb"].Comment != status || got["x"].Comment != "" || len(r.pub.comments) != comments {
+		if got["fb"].Comment != status || len(r.pub.comments) != comments {
 			t.Fatalf("%+v, %d comments sent, want %s, %d", got, len(r.pub.comments), status, comments)
 		}
 	}
@@ -62,6 +62,12 @@ func TestFirstComment(t *testing.T) {
 	if c := r.pub.comments[0]; c.RemoteID != "id-fb" || c.Comment != "https://example.com" {
 		t.Fatalf("%+v", c)
 	}
+
+	story := &Post{Date: r.clock, Acc: []string{"fb"}, Comment: "hi", Options: Options{Kind: "story"}}
+	r.must(r.store.SavePost(story, false))
+	r.tick()
+	r.tick()
+	want(story.ID, "", 1)
 
 	r.pub.commentReply = func(Job) error { return Rejected{"no"} }
 	p = post()

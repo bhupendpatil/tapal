@@ -25,15 +25,13 @@ type Job struct {
 	Text              string
 	Media             []int64
 	Alt               map[int64]string // image descriptions, by media id
-	Comment           string           // first comment, empty if none or not supported
-	RemoteID          string           // the platform's id of the post, once it is out
+	Comment           string           // first comment or reply, empty if none
+	Options           Options
+	RemoteID          string // the platform's id of the post, once it is out
 }
 
 // Receipt is what a platform gives back for a post that went out.
 type Receipt struct{ ID, URL string }
-
-// Platforms that get a first comment, as an SQL list.
-const commentPlatforms = `'fb', 'li', 'lp'`
 
 // Publisher sends one post to one account. Comment adds job.Comment under the post job.RemoteID.
 // Any error that is not a Rejected or RetryLater means the post may have gone out.
@@ -166,7 +164,7 @@ func (s *Scheduler) send(id int64) {
 	case job.Comment != "":
 		comment = scheduled
 	}
-	sent, err := json.Marshal(Sent{s.now().UTC(), job.Text, append([]int64{}, job.Media...), job.Alt, job.Comment})
+	sent, err := json.Marshal(Sent{s.now().UTC(), job.Text, append([]int64{}, job.Media...), job.Alt, job.Comment, job.Options})
 	if err != nil {
 		log.Printf("keeping a copy of what was sent: %v", err)
 	}
@@ -217,19 +215,23 @@ func guard(f func(context.Context) error) (err error) {
 
 func (s *Scheduler) load(id int64) (Job, int, error) {
 	job, tries := Job{target: id}, 0
-	var media, alt string
+	var media, alt, options string
 	var own sql.NullString
 	err := s.store.db.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, p.media, p.alt, t.tries, t.remote_id,
-		CASE WHEN a.platform IN (`+commentPlatforms+`) THEN coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment) ELSE '' END FROM targets t
+		coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment), p.options FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
-		Scan(&job.Account, &job.Platform, &job.Text, &own, &media, &alt, &tries, &job.RemoteID, &job.Comment)
+		Scan(&job.Account, &job.Platform, &job.Text, &own, &media, &alt, &tries, &job.RemoteID, &job.Comment, &options)
 	if err != nil {
 		return job, tries, err
 	}
 	if own.Valid {
 		job.Text = own.String
 	}
-	return job, tries, errors.Join(json.Unmarshal([]byte(media), &job.Media), json.Unmarshal([]byte(alt), &job.Alt))
+	err = errors.Join(json.Unmarshal([]byte(media), &job.Media), json.Unmarshal([]byte(alt), &job.Alt), json.Unmarshal([]byte(options), &job.Options))
+	if job.Options.Kind == "story" && (job.Platform == "fb" || job.Platform == "ig") {
+		job.Comment = "" // a Story has no comments
+	}
+	return job, tries, err
 }
 
 // If saving fails here, the target stays as publishing and Recover marks it unknown at the next start.

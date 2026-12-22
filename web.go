@@ -12,12 +12,15 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"testing/fstest"
 	"time"
 	"unicode/utf8"
 )
@@ -62,6 +65,7 @@ type Media struct {
 type State struct {
 	Accounts []Account `json:"accounts"`
 	Media    []Media   `json:"media"`
+	Ideas    []IdeaRow `json:"ideas"`
 	Posts    []*Post   `json:"posts"`
 }
 
@@ -82,6 +86,8 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("GET /{$}", w.private(w.home))
 	mux.HandleFunc("GET /state", w.private(func(rw http.ResponseWriter, r *http.Request) error { return w.reply(rw, 0) }))
 	mux.HandleFunc("POST /posts", w.private(w.savePost))
+	mux.HandleFunc("POST /import", w.private(w.readFolder))
+	mux.HandleFunc("POST /ideas", w.private(w.addIdea))
 	mux.HandleFunc("DELETE /posts/{id}", w.private(w.deletePost))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
@@ -245,6 +251,9 @@ func (w *Web) state() (*State, error) {
 	if err := media.Err(); err != nil {
 		return nil, err
 	}
+	if st.Ideas, err = w.store.Ideas(); err != nil {
+		return nil, err
+	}
 	st.Posts, err = w.store.Posts()
 	return st, err
 }
@@ -295,22 +304,14 @@ func ignoreClosed(err error) error {
 }
 
 func readJSON(rw http.ResponseWriter, r *http.Request, v any) error {
-	if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 2<<20)).Decode(v); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 16<<20)).Decode(v); err != nil {
 		return userError{"Tapal could not read that request."}
 	}
 	return nil
 }
 
-func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
-	var in struct {
-		Post
-		Draft bool `json:"draft"`
-		Now   bool `json:"now"`
-	}
-	if err := readJSON(rw, r, &in); err != nil {
-		return err
-	}
-	p := &in.Post
+// check refuses anything that must not be saved, whichever way it arrived.
+func (w *Web) check(p *Post, asDraft bool) error {
 	size := len(p.Text)
 	for _, t := range p.Per {
 		size += len(t)
@@ -327,14 +328,12 @@ func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
 	switch {
 	case size > maxTextBytes:
 		return userError{"This text is too long."}
-	case in.Now:
-		p.Date = now.Add(undoTime) // the server's clock, as the browser's may be wrong
 	case p.Date.Year() < 2000 || p.Date.Year() > 2200:
 		return userError{"Pick a date and time."}
-	case !in.Draft && p.Date.Before(now):
+	case !asDraft && p.Date.Before(now):
 		return userError{"That time has already passed. Pick a later one."}
 	}
-	if !in.Draft {
+	if !asDraft {
 		for _, acc := range p.Acc {
 			text, own := p.Per[acc]
 			if !own {
@@ -345,7 +344,19 @@ func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}
-	for _, id := range p.Media {
+	switch {
+	case !slices.Contains([]string{"", "reel", "story"}, p.Options.Kind):
+		return userError{"Pick a post, a Reel or a Story."}
+	case utf8.RuneCountInString(p.Options.Title) > 400:
+		return userError{"A PDF title can have at most 400 characters."}
+	case utf8.RuneCountInString(p.Options.Topic) > 50:
+		return userError{"A Threads topic can have at most 50 characters."}
+	}
+	files := p.Media
+	if p.Options.Cover != 0 {
+		files = append(slices.Clone(files), p.Options.Cover)
+	}
+	for _, id := range files {
 		var n int
 		if err := w.store.db.QueryRow(`SELECT count(*) FROM media WHERE id = ?`, id).Scan(&n); err != nil {
 			return err
@@ -353,6 +364,87 @@ func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
 		if n == 0 {
 			return userError{"One of the files is missing. Remove it and add it again."}
 		}
+	}
+	return nil
+}
+
+// readFolder says what an idea's folder holds. The browser sends the names of all files,
+// and the words of the .md files. Nothing is saved.
+func (w *Web) readFolder(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Zone  string            `json:"zone"`
+		Files map[string]string `json:"files"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	loc, err := time.LoadLocation(in.Zone)
+	if err != nil {
+		return userError{"Tapal does not know this computer's time zone."}
+	}
+	fsys, folders := fstest.MapFS{}, map[string]bool{}
+	for name, words := range in.Files {
+		folder, _, ok := strings.Cut(name, "/")
+		if !ok || !fs.ValidPath(name) {
+			return userError{"Tapal could not read that folder."}
+		}
+		fsys[name], folders[folder] = &fstest.MapFile{Data: []byte(words)}, true
+	}
+	out := struct {
+		Ideas    []*Idea  `json:"ideas"`
+		Problems []string `json:"problems"`
+	}{[]*Idea{}, []string{}}
+	for _, f := range slices.Sorted(maps.Keys(folders)) {
+		if idea, err := ReadIdea(fsys, f, loc); err != nil {
+			out.Problems = append(out.Problems, err.Error())
+		} else {
+			out.Ideas = append(out.Ideas, idea)
+		}
+	}
+	return writeJSON(rw, out)
+}
+
+func (w *Web) addIdea(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		IdeaRow
+		Posts []*Post `json:"posts"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	if strings.TrimSpace(in.Name) == "" || len(in.Name)+len(in.Notes) > maxTextBytes || len(in.Posts) == 0 {
+		return userError{"This idea has no name or no posts, or its notes are too long."}
+	}
+	for _, p := range in.Posts {
+		if p == nil {
+			return userError{"Tapal could not read that request."}
+		}
+		if err := w.check(p, true); err != nil {
+			return err
+		}
+	}
+	id, err := w.store.AddIdea(in.IdeaRow, in.Posts)
+	if err != nil {
+		return err
+	}
+	return w.reply(rw, id)
+}
+
+func (w *Web) savePost(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Post
+		Draft bool `json:"draft"`
+		Now   bool `json:"now"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	p := &in.Post
+	if in.Now {
+		p.Date = time.Now().Add(undoTime) // the server's clock, as the browser's may be wrong
+	}
+	if err := w.check(p, in.Draft); err != nil {
+		return err
 	}
 	if err := w.store.SavePost(p, in.Draft); err != nil {
 		return err
