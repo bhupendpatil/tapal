@@ -93,7 +93,7 @@ func TestLimits(t *testing.T) {
 		f.Close()
 		return mediaFile{kind: "video", ext: ext, size: size, path: f.Name()}
 	}
-	pic, gif, pdf := mediaFile{kind: "image", ext: ".png"}, mediaFile{kind: "image", ext: ".gif"}, mediaFile{kind: "pdf", ext: ".pdf"}
+	pic, gif, pdf := mediaFile{kind: "image", ext: ".png", path: writeFiles(t, pngFile(40, 40))[0]}, mediaFile{kind: "image", ext: ".gif"}, mediaFile{kind: "pdf", ext: ".pdf"}
 	many := func(f mediaFile, n int) (out []mediaFile) {
 		for range n {
 			out = append(out, f)
@@ -124,6 +124,7 @@ func TestLimits(t *testing.T) {
 		{"ig", "x", o{}, nil, "needs a photo or video"},
 		{"ig", "x", o{}, []mediaFile{pic, ok}, ""},
 		{"ig", "x", o{}, many(pic, 21), "at most 20"},
+		{"ig", "x", o{}, []mediaFile{pic, {kind: "image", ext: ".png", path: "gone"}}, "Picture 2 cannot be used"},
 		{"fb", "x", o{}, many(pic, 11), "at most 10"},
 		{"li", "x", o{}, []mediaFile{pic, ok}, "one video on its own"},
 		{"x", "x", o{}, []mediaFile{gif, pic}, "GIF on its own"},

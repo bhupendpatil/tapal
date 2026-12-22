@@ -57,7 +57,7 @@ The server checks these, not only the browser, because folder import and the API
 | LinkedIn | 3,000 UTF-16 units | JPG, PNG, GIF, 36 megapixels | MP4, 500 MB, 3 s to 30 min | PDF 100 MB, 300 pages, title required |
 | X | 280 weighted; link 23, emoji 2; 25,000 with Premium | JPG, PNG, WebP, 5 MB; GIF 15 MB | MP4 or MOV, 512 MB, 20 min | 1 cashtag |
 
-Pictures of the wrong type or size are not refused, because Tapal will convert them (section 6). GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
+Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
 
 Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters come with the X connection.
 
@@ -366,7 +366,7 @@ Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot r
 
 ### Phase 1b, in order
 
-Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels, editing an idea's name and notes.
+Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels, editing an idea's name and notes, converting pictures only where a platform needs it.
 
 Left: nothing. Phase 2 is next, and it waits for phase 0.
 

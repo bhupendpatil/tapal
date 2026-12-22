@@ -25,6 +25,9 @@ type limits struct {
 	files     int // photos, or photos and videos where mix is set
 	mix       bool
 	gif       bool     // plays GIFs; elsewhere they would lose their motion
+	image     []string // file types it takes; others are sent as JPEG
+	imageSize int64
+	pixels    int      // 0 is no known limit
 	video     []string // file types
 	videoSize int64
 	min, max  time.Duration // of a video; 0 is no known limit
@@ -33,15 +36,16 @@ type limits struct {
 
 const mb = 1 << 20
 
-var linkedIn = limits{name: "LinkedIn", text: 3000, files: 20, gif: true, video: []string{".mp4"}, videoSize: 500 * mb, min: 3 * time.Second, max: 30 * time.Minute}
+// LinkedIn does not document a size for pictures: 8 MB is what others report.
+var linkedIn = limits{name: "LinkedIn", text: 3000, files: 20, gif: true, image: []string{".jpg", ".png", ".gif"}, imageSize: 8e6, pixels: 36152320, video: []string{".mp4"}, videoSize: 500 * mb, min: 3 * time.Second, max: 30 * time.Minute}
 
 var platforms = map[string]limits{
-	"fb": {name: "Facebook", text: 63206, files: 10, video: []string{".mp4", ".mov"}}, // 10 photos: not documented, to be tested
-	"ig": {name: "Instagram", text: 2200, files: 20, mix: true, video: []string{".mp4", ".mov"}, videoSize: 300 * mb, min: 3 * time.Second, max: 15 * time.Minute, maxWidth: 1920},
-	"th": {name: "Threads", text: 500, files: 20, mix: true, video: []string{".mp4", ".mov"}, videoSize: 1 << 30, max: 5 * time.Minute, maxWidth: 1920},
+	"fb": {name: "Facebook", text: 63206, files: 10, image: []string{".jpg", ".png"}, imageSize: 10e6, video: []string{".mp4", ".mov"}}, // 10 photos: not documented, to be tested
+	"ig": {name: "Instagram", text: 2200, files: 20, mix: true, image: []string{".jpg"}, imageSize: 8e6, video: []string{".mp4", ".mov"}, videoSize: 300 * mb, min: 3 * time.Second, max: 15 * time.Minute, maxWidth: 1920},
+	"th": {name: "Threads", text: 500, files: 20, mix: true, image: []string{".jpg", ".png"}, imageSize: 8e6, video: []string{".mp4", ".mov"}, videoSize: 1 << 30, max: 5 * time.Minute, maxWidth: 1920},
 	"li": linkedIn,
 	"lp": linkedIn,
-	"x":  {name: "X", text: 280, files: 20, gif: true, video: []string{".mp4", ".mov"}, videoSize: 512 * mb, min: time.Second / 2, max: 20 * time.Minute},
+	"x":  {name: "X", text: 280, files: 20, gif: true, image: []string{".jpg", ".png", ".webp", ".gif"}, imageSize: 5e6, video: []string{".mp4", ".mov"}, videoSize: 512 * mb, min: time.Second / 2, max: 20 * time.Minute},
 }
 
 const (
@@ -156,9 +160,6 @@ func problem(platform string, p *Post, text string, files []mediaFile) string {
 		return fmt.Sprintf("%s takes at most %d files in one post.", l.name, l.files)
 	}
 
-	if isCarousel(platform, p.Options, files) {
-		return carouselProblem(files)
-	}
 	switch { // Reels and Stories have limits of their own
 	case kind == "story":
 		l.min, l.max = 3*time.Second, time.Minute
@@ -168,7 +169,8 @@ func problem(platform string, p *Post, text string, files []mediaFile) string {
 	case kind == "reel" && platform == "fb":
 		l.min, l.max = 3*time.Second, 90*time.Second
 	}
-	for _, f := range files {
+	carousel := isCarousel(platform, p.Options, files)
+	for i, f := range files {
 		switch f.kind {
 		case "pdf":
 			if f.size > maxPDF {
@@ -177,6 +179,13 @@ func problem(platform string, p *Post, text string, files []mediaFile) string {
 		case "image":
 			if f.ext == ".gif" && platform == "x" && f.size > maxGIF {
 				return "X takes GIFs of at most 15 MB."
+			}
+			ok, err := l.fits(f)
+			if err == nil && (!ok || carousel) {
+				_, _, err = readPicture(f.path) // it has to be converted
+			}
+			if err != nil {
+				return fmt.Sprintf("Picture %d cannot be used: %v.", i+1, err)
 			}
 		case "video":
 			if why := videoProblem(l, f); why != "" {

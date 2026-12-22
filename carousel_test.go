@@ -124,7 +124,7 @@ func TestCarouselOnlyOnLinkedIn(t *testing.T) {
 		t.Error(why)
 	}
 	on.Title = "Soup"
-	if why := problem("li", &Post{Options: on}, "x", files); !strings.Contains(why, "Photo 2") {
+	if why := problem("li", &Post{Options: on}, "x", files); !strings.Contains(why, "Picture 2") {
 		t.Error(why)
 	}
 }
@@ -136,10 +136,14 @@ type carouselPub struct {
 }
 
 func (p *carouselPub) Prepare(_ context.Context, j Job) error {
-	b, _ := os.ReadFile(j.Carousel)
-	p.seen[j.Platform] = string(b)
-	if j.Carousel != "" {
-		p.path = j.Carousel
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, f := range j.Files {
+		b, _ := os.ReadFile(f)
+		p.seen[j.Platform] += string(b)
+	}
+	if j.Platform == "li" {
+		p.path = j.Files[0]
 	}
 	return nil
 }
@@ -163,7 +167,7 @@ func TestCarouselReachesThePublisher(t *testing.T) {
 		}
 		ids = append(ids, id)
 	}
-	if err := r.store.SavePost(&Post{Date: r.clock.Add(time.Minute), Text: "x", Acc: []string{"li", "ig"}, Media: ids, Options: Options{Carousel: true, Title: "Soup"}}, false); err != nil {
+	if err := r.store.SavePost(&Post{Date: r.clock.Add(time.Minute), Text: "x", Acc: []string{"li"}, Media: ids, Options: Options{Carousel: true, Title: "Soup"}}, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.s.Tick(); err != nil {
@@ -172,9 +176,6 @@ func TestCarouselReachesThePublisher(t *testing.T) {
 	r.s.wg.Wait()
 	if !strings.HasPrefix(pub.seen["li"], "%PDF-") || strings.Count(pub.seen["li"], "/Type /Page ") != 2 {
 		t.Errorf("LinkedIn got %.20q", pub.seen["li"])
-	}
-	if got, ok := pub.seen["ig"]; !ok || got != "" {
-		t.Errorf("Instagram got %.20q", got)
 	}
 	if _, err := os.Stat(pub.path); !os.IsNotExist(err) {
 		t.Error("the PDF is still there:", err)
