@@ -129,7 +129,7 @@ dialog::backdrop { background: #2d1b1680; }
 #c-topic { width: 10rem; }
 #c-cover { display: flex; align-items: center; gap: .6rem; }
 #c-cover .pic { width: 2.75rem; height: 2.75rem; border-radius: .6rem; }
-.rows, .picks { display: grid; gap: .4rem; }
+.rows, .picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; }
 .picks { max-height: 50vh; overflow: auto; }
 .rows { list-style: none; padding: 0; }
 .rows button, .pick { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .65rem .85rem; border-radius: var(--r-s); background: var(--card); text-align: left; cursor: pointer; }
