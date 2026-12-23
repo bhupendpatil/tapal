@@ -71,6 +71,14 @@ The post now shows under its day. When it has gone out, it says **Posted**.
 
 **LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.
 
+**More Instagram options**
+
+- **Reel shows in:** the feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it.
+- **AI label:** tells people that this was made with AI. Facebook takes it too, but only for Reels and video Stories.
+- **Paid partnership label:** tells people that a brand paid for this. Your account must have branded content turned on in Instagram.
+
+Tapal cannot put these two labels on an Instagram Story, so it stops you there instead of leaving a label out.
+
 **More LinkedIn options.** Choose who can see a post on your profile: anyone, or only your connections. A LinkedIn Page is always public. You can also turn off reposts.
 
 **Video cover, PDF title, Threads topic.** These show up when they apply. Threads and X do not take a video cover.
@@ -248,11 +256,11 @@ Instagram uses the same Meta app and token as Facebook, so follow [Preparing Fac
 3. Make a new token for the system user, with the old permissions and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
 4. Restart Tapal, open **Settings**, choose **Connect Facebook** again so it uses the new token, then **Connect Instagram**. With more than one account, Tapal asks which one.
 
-For pictures, you also need [a public address](#a-public-address-for-pictures). Videos without a cover of their own work without it.
+For pictures, you also need [a public address](#a-public-address-for-pictures). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
 
 ## A public address for pictures
 
-Instagram does not take pictures directly. It fetches them from an internet address. So Tapal has a second, separate door that shows nothing but the pictures Instagram is fetching right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
+Instagram does not take pictures directly. It fetches them from an internet address. So Tapal has a second, separate door that shows nothing but the files Instagram is fetching right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
 
 Any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one for free, without a domain.
 

@@ -208,6 +208,9 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 			q.Set("video_state", "PUBLISHED")
 			q.Set("description", j.Text)
 		}
+		if j.Options.AI {
+			q.Set("is_ai_generated", "true") // Facebook has this for Reels and video Stories only
+		}
 		err = p.call(ctx, login, "POST", page+edge(j), q, &got)
 	case have.Handle != "":
 		q := map[string]string{"description": j.Text, "fbuploader_video_file_chunk": have.Handle}

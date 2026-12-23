@@ -23,6 +23,7 @@ const kindOf = (id, o) => (id === 'fb' || id === 'ig') && KIND[o?.kind] || '';
 const slides = list => list.length > 1 && list.every(m => m.kind === 'image' && !/\.gif$/.test(m.url));
 const swipes = (id, o, list) => linked(id) && !!o?.carousel && slides(list);
 const covers = id => id !== 'th' && id !== 'x'; // the platforms that take a cover for a video
+const takesAI = (id, o, list) => id === 'ig' ? o?.kind !== 'story' : id === 'fb' && (o?.kind === 'reel' || o?.kind === 'story' && list[0]?.kind === 'video');
 function shots(id, list, alt, options) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
@@ -41,14 +42,15 @@ function postView(id, text, list, date, alt, comment, options) {
   const a = ACC[id], over = size(id, text) > a.limit, fits = over ? fitting(id, text) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
   const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
+  const ai = options?.ai && takesAI(id, options, list) && 'AI label';
   const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt, options);
-  if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, 'Story')), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
+  if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, ['Story', ai].filter(Boolean).join(' · '))), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
   const topic = id === 'th' && options?.topic ? ` › ${options.topic}` : '', title = (linked(id) && list[0]?.kind === 'pdf' || swipes(id, options, list)) && options?.title;
   const reply = h('div', { class: 'reply', hidden: !comment }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
   const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
   const body = {
-    fb: () => [head(`${time} · Public`), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
-    ig: () => [head(), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
+    fb: () => [head([time, 'Public', ai].filter(Boolean).join(' · ')), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
+    ig: () => [head([options?.paid && 'Paid partnership', ai].filter(Boolean).join(' · ')), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
     th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, topic + ' ' + time)), words, media, row(['heart'], ['talk'], ['again'], ['send']))],
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
     li: () => [head(`${time} · ${id === 'li' && options?.connections ? 'Connections only' : 'Anyone'}`), words, media, title && h('p', { class: 'doc' }, title), row(...[['thumb', 'Like'], ['talk', 'Comment'], !options?.noReposts && ['again', 'Repost'], ['send', 'Send']].filter(Boolean))],

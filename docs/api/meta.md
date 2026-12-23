@@ -290,6 +290,7 @@ Business or Creator accounts only. Always two steps: container, then publish. `{
 | Show Reel in feed | none | `share_to_feed` `C` [IG-MEDIA] |
 | Audio | none found for a direct parameter | `audio_name` renames original audio once `C` [IG-MEDIA]; `audio_configuration={"audio_id","audio_volume","video_volume"}` adds a track found through `GET /ig_audio` `C` [IG-AUD] |
 | AI label | `is_ai_generated` when creating Reels and video Stories; on existing posts through `POST /{post-id}` from v27.0. Not listed when creating feed or photo posts `C` [REELS] [STORIES] [V27] | `is_ai_generated=true`; on the carousel container only, an error on items `C` [IG-PUB] |
+| Labels, read again 2026-12-24 | `is_ai_generated` belongs to the finish call of Reels and video Stories `C` [REELS] [STORIES] | `is_paid_partnership=true` works alone, without sponsors. Not in the list for direct uploads. Stories: neither label is mentioned `U`. `share_to_feed` has no documented default `C` [IG-PUB] [IG-RES] [IG-MEDIA] |
 | Paid partnership | `sponsor_id`, `sponsor_relationship` on photos and videos `C` [PAGE-PHOTOS] | `is_paid_partnership`; `branded_content_sponsor_ids`, 2 at most; not with Instagram Login `C` [IG-PUB] |
 | Audience | `targeting` (limits who can see), `feed_targeting` (hint); needs location keys `C` [PAGE-FEED] | none |
 | Link button | `call_to_action` on link posts `C` [PAGE-FEED] | none |

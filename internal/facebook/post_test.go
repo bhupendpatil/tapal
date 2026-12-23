@@ -221,6 +221,17 @@ func TestFacebookPosts(t *testing.T) {
 	is("POST /5/video_stories", map[string]string{"upload_phase": "finish", "video_id": "300"})
 	goes(&post.Post{Media: []int64{a}, Options: post.Options{Kind: "story"}}, "https://www.facebook.com/1235")
 
+	ai := post.Options{Kind: "story", AI: true}
+	goes(&post.Post{Media: []int64{film}, Options: ai}, "https://www.facebook.com/1234")
+	is("POST /5/video_stories", map[string]string{"upload_phase": "finish", "video_id": "300", "is_ai_generated": "true"})
+	goes(&post.Post{Media: []int64{a}, Options: ai}, "https://www.facebook.com/1235")
+	if f.last("POST /5/photo_stories").form["is_ai_generated"] != "" {
+		t.Fatal("sent something that Facebook does not know")
+	}
+	ai.Kind = "reel"
+	goes(&post.Post{Text: "AI", Media: []int64{film}, Options: ai}, "https://www.facebook.com/reel/300")
+	is("POST /5/video_reels", map[string]string{"upload_phase": "finish", "video_id": "300", "video_state": "PUBLISHED", "description": "AI", "is_ai_generated": "true"})
+
 	f.on("/300/thumbnails", 400, `{"error":{"code":100,"message":"no"}}`)
 	if got := r.Goes("fb", &post.Post{Text: "Out without its cover", Media: []int64{film}, Options: post.Options{Kind: "reel", Cover: cover}}); got.Status != store.Published || got.URL != "https://www.facebook.com/reel/300" || !strings.Contains(got.Error, "did not take your cover") {
 		t.Fatalf("%+v", got)

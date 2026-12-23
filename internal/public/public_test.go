@@ -56,6 +56,15 @@ func TestLinks(t *testing.T) {
 			t.Errorf("%s: %d %s", p, status, body)
 		}
 	}
+	film := filepath.Join(dir, "a.mov")
+	if err := os.WriteFile(film, []byte("film"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	address, hide := l.Share(film)
+	if status, _, kind := get("GET", strings.TrimPrefix(address, l.base)); status != 200 || kind != "video/quicktime" {
+		t.Fatal(status, kind)
+	}
+	hide()
 	remove()
 	if status, _, _ := get("GET", path); status != 404 {
 		t.Fatal("still public:", status)

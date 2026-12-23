@@ -192,3 +192,19 @@ func TestLimits(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestNoLabelGoesMissing(t *testing.T) {
+	f := []post.File{{Kind: "image", Ext: ".jpg", Path: pictures.WriteFiles(t, pictures.JpegFile(1080, 1080, 1))[0]}}
+	for _, o := range []post.Options{{AI: true}, {Paid: true}} {
+		if got := Problem("ig", &post.Post{Options: o}, "x", f); got != "" {
+			t.Error(got)
+		}
+		o.Kind = "story"
+		if got := Problem("ig", &post.Post{Options: o}, "x", f); !strings.Contains(got, "label") {
+			t.Errorf("%+v: %q", o, got)
+		}
+		if got := Problem("fb", &post.Post{Options: o}, "x", f); got != "" {
+			t.Error(got)
+		}
+	}
+}

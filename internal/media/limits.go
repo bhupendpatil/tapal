@@ -143,6 +143,9 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "LinkedIn needs a title for the carousel."
 	case count["pdf"] > 0 && len(files) > 1:
 		return "LinkedIn takes a PDF on its own."
+	case platform == "ig" && kind == "story" && (p.Options.AI || p.Options.Paid):
+		// Meta does not say that a Story can have them, and a label that goes missing is worse than no post.
+		return "Tapal cannot put an AI or paid partnership label on an Instagram Story. Turn it off, or add the Story in the Instagram app."
 	case platform == "ig" && len(files) == 0:
 		return "Instagram needs a photo or video."
 	case count["gif"] > 0 && !l.gif:

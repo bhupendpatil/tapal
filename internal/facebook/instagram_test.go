@@ -80,6 +80,13 @@ func (f *fakeInstagram) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			}
 			q[k] = "JPEG"
 		}
+		if q["video_url"] != "" {
+			f.shared = append(f.shared, q["video_url"])
+			if status, body := f.fetch(q["video_url"]); status != 200 || body != "0123456789" {
+				f.t.Errorf("the video is not public: %d %q", status, body)
+			}
+			q["video_url"] = "FILM"
+		}
 		f.made = append(f.made, q)
 		to := f.upload
 		if to == "" {
@@ -170,7 +177,17 @@ func TestInstagramPosts(t *testing.T) {
 	goes(&post.Post{Text: "Film", Media: []int64{film}, Options: post.Options{Cover: cover}}, q{"media_type": "REELS", "upload_type": "resumable", "caption": "Film", "cover_url": "JPEG"})
 	goes(&post.Post{Text: "not shown", Media: []int64{a}, Alt: map[int64]string{a: "x"}, Options: post.Options{Kind: "story"}}, q{"media_type": "STORIES", "image_url": "JPEG"})
 	goes(&post.Post{Media: []int64{film}, Options: post.Options{Kind: "story", Cover: cover}}, q{"media_type": "STORIES", "upload_type": "resumable"})
-	if len(f.shared) != 5 {
+	labels := post.Options{AI: true, Paid: true, ReelsOnly: true}
+	goes(&post.Post{Text: "Ad", Media: []int64{a}, Options: labels}, q{"image_url": "JPEG", "caption": "Ad", "is_ai_generated": "true", "is_paid_partnership": "true"})
+	goes(&post.Post{Text: "Ads", Media: []int64{a, film}, Options: labels},
+		q{"is_carousel_item": "true", "image_url": "JPEG"},
+		q{"is_carousel_item": "true", "media_type": "VIDEO", "upload_type": "resumable"},
+		q{"media_type": "CAROUSEL", "children": "101,102", "caption": "Ads", "is_ai_generated": "true", "is_paid_partnership": "true"})
+	goes(&post.Post{Text: "AI", Media: []int64{film}, Options: post.Options{AI: true}}, q{"media_type": "REELS", "upload_type": "resumable", "caption": "AI", "is_ai_generated": "true"})
+	// These two do not work with a direct upload.
+	goes(&post.Post{Text: "Quiet", Media: []int64{film}, Options: post.Options{Kind: "reel", ReelsOnly: true}}, q{"media_type": "REELS", "video_url": "FILM", "share_to_feed": "false", "caption": "Quiet"})
+	goes(&post.Post{Text: "Paid", Media: []int64{film}, Options: post.Options{Paid: true}}, q{"media_type": "REELS", "video_url": "FILM", "share_to_feed": "true", "caption": "Paid", "is_paid_partnership": "true"})
+	if len(f.shared) != 9 {
 		t.Fatal(len(f.shared), "files were public")
 	}
 	for _, address := range f.shared {

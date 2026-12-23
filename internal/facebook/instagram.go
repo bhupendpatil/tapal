@@ -107,11 +107,20 @@ func (p InstagramPublisher) Prepare(ctx context.Context, j post.Job) error {
 	}()
 	share := func(path string) (string, error) {
 		if p.links == nil {
-			return "", post.Rejected{Reason: "Instagram fetches pictures from a public address, and TAPAL_MEDIA_URL in .env is empty. The guide shows how to set it up."}
+			return "", post.Rejected{Reason: "Instagram has to fetch this from a public address, and TAPAL_MEDIA_URL in .env is empty. The guide shows how to set it up."}
 		}
 		address, remove := p.links.Share(path)
 		hide = append(hide, remove)
 		return address, nil
+	}
+	// The post as a whole has the labels. On a file of a carousel they are an error.
+	label := func(q url.Values) {
+		if j.Options.AI {
+			q.Set("is_ai_generated", "true")
+		}
+		if j.Options.Paid {
+			q.Set("is_paid_partnership", "true")
+		}
 	}
 	single := len(j.Files) == 1
 	var items []string
@@ -122,15 +131,27 @@ func (p InstagramPublisher) Prepare(ctx context.Context, j post.Job) error {
 			q.Set("media_type", "STORIES")
 		case single:
 			q.Set("caption", j.Text)
+			label(q)
 		default:
 			q.Set("is_carousel_item", "true")
 		}
 		if isVideo(path) {
-			q.Set("upload_type", "resumable")
+			reel := single && j.Options.Kind != "story" // Instagram makes every lone video a Reel
+			if reel && (j.Options.ReelsOnly || j.Options.Paid) {
+				// A direct upload does not take these two, so Instagram fetches the video like a picture.
+				address, err := share(path)
+				if err != nil {
+					return err
+				}
+				q.Set("video_url", address)
+				q.Set("share_to_feed", strconv.FormatBool(!j.Options.ReelsOnly))
+			} else {
+				q.Set("upload_type", "resumable")
+			}
 			switch {
 			case !single:
 				q.Set("media_type", "VIDEO")
-			case j.Options.Kind != "story": // Instagram makes every lone video a Reel
+			case reel:
 				q.Set("media_type", "REELS")
 				if j.CoverFile != "" {
 					address, err := share(j.CoverFile)
@@ -163,7 +184,9 @@ func (p InstagramPublisher) Prepare(ctx context.Context, j post.Job) error {
 	}
 	id := items[0]
 	if !single {
-		if id, err = p.make(ctx, login, url.Values{"media_type": {"CAROUSEL"}, "children": {strings.Join(items, ",")}, "caption": {j.Text}}, ""); err != nil {
+		q := url.Values{"media_type": {"CAROUSEL"}, "children": {strings.Join(items, ",")}, "caption": {j.Text}}
+		label(q)
+		if id, err = p.make(ctx, login, q, ""); err != nil {
 			return err
 		}
 		if err := p.finished(ctx, login, id); err != nil {

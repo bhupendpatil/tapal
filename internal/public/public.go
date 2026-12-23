@@ -25,6 +25,9 @@ type Links struct {
 	files map[string]string // path by name; an empty path is a test that answers with its own name
 }
 
+// Not every computer knows these.
+var videos = map[string]string{".mp4": "video/mp4", ".mov": "video/quicktime"}
+
 // New takes the address under which the internet reaches this server.
 func New(base string) (*Links, error) {
 	u, err := url.Parse(base)
@@ -63,6 +66,9 @@ func (l *Links) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	case path == "":
 		fmt.Fprint(rw, name)
 	default:
+		if kind := videos[filepath.Ext(name)]; kind != "" {
+			rw.Header().Set("Content-Type", kind)
+		}
 		http.ServeFile(rw, r, path)
 	}
 }

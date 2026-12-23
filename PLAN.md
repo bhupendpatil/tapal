@@ -109,7 +109,7 @@ Shown only when that platform is picked, behind "More options".
 | Platform | Options |
 |---|---|
 | Instagram | Reel cover, show Reel in feed, AI label, paid label |
-| Facebook | Reel title and cover |
+| Facebook | Reel title and cover, AI label on Reels and video Stories |
 | Threads | Topic, who can reply, AI label |
 | LinkedIn | Photos as a swipe carousel, PDF or carousel title (required), who can see it, no reshares, video cover |
 | X | Who can reply, AI label, paid label |
@@ -376,7 +376,7 @@ Left: nothing.
 
 1. **Public address for files, built** (`internal/public`): a server of its own on `TAPAL_MEDIA_ADDR`, which knows only the files being fetched at that moment, under random names. Tested by the setup check, which also warns if the address opens the whole of Tapal.
 2. **Instagram, built:** connecting with the token used for Facebook, pictures with alt text, carousels with pictures and videos, Reels with covers, Stories, first comment, the documented refusals. The container is finished before the post is due, and its status says for certain whether it was published, so nothing goes out twice. **Left, all needing a real account:** whether a system user token may post and upload videos directly, and whether it needs the Instagram account assigned to it; `instagram_business_account` asked for in one request with the list of Pages; pictures fetched through Funnel.
-3. **Instagram options, next:** show a Reel in the feed, AI label, paid partnership label. The page on direct uploads does not list `share_to_feed`, so turning it off may need the public address for the video as well.
+3. **Instagram options, built:** Reels tab only, AI label, paid partnership label. A direct upload takes neither the first nor the last, so those Reels go through the public address. Meta does not say whether a Story can have the labels, so Tapal refuses them there. **Left for the real tests:** the labels on a carousel, where the paid label is only documented for posts in general, and whether both show. Naming the sponsor (`branded_content_sponsor_ids`) comes if someone asks.
 4. **Threads:** login, text, pictures, video, carousels, topics, first reply, chains, renewing the login.
 
 ### Phase 0 checklist

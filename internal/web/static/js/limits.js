@@ -38,6 +38,7 @@ function issue(id, v = w, strict = tried) {
     : id === 'th' && new Set(links(t)).size > 5 ? 'Threads takes at most 5 links.'
     : id === 'th' && /[.&]/.test(v.options?.topic || '') ? 'A Threads topic cannot contain a full stop or &.' : '';
   if (no) return [no, `Leave out ${ACC[id].name}`, () => toggle(id)];
+  if (id === 'ig' && kind === 'Story' && (v.options.ai || v.options.paid)) return ['Tapal cannot put an AI or paid partnership label on an Instagram Story.', 'Turn it off', () => { delete w.options.ai; delete w.options.paid; changed(); }];
   if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-file').click()];
   if (strict && !t.trim() && !v.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
 }
