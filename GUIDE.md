@@ -11,6 +11,7 @@ Not installed yet? Start with the [README](README.md).
 - [Importing from folders](#importing-from-folders)
 - [When something needs you](#when-something-needs-you)
 - [What each platform takes](#what-each-platform-takes)
+- [Preparing LinkedIn](#preparing-linkedin)
 - [Common questions](#common-questions)
 
 ## Your first post, in two minutes
@@ -174,6 +175,44 @@ Tapal checks these before it schedules, and says what is wrong.
 **Videos:** use MP4. Tapal checks videos but does not convert them. One file can be up to 1 GB.
 
 Platforms change their rules, so these can become out of date.
+
+## Preparing LinkedIn
+
+Tapal cannot post for real yet. You can already make your own LinkedIn app, so it is ready when Tapal is. These steps are for your **personal profile**. LinkedIn may move or rename a button.
+
+**You need** a LinkedIn account, a LinkedIn Page, a square logo and the web address of your privacy policy. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free: **For Business**, then **Create a Company Page**.
+
+**Make the app**
+
+1. Open [linkedin.com/developers/apps/new](https://www.linkedin.com/developers/apps/new) and log in.
+2. **App name:** any name of your own, such as `My post planner`. Do not put "LinkedIn" in it.
+3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page.
+4. **Privacy policy URL:** the address of your privacy policy.
+5. Upload the logo, accept the terms and choose **Create app**.
+
+**Confirm the Page**
+
+1. In the app, open **Settings** and choose **Verify**.
+2. Choose **Generate URL**, then **Copy URL**.
+3. Open that address and approve it. Only a super admin of the Page can do this, within 30 days. If that is someone else, send them the address.
+
+**Turn on posting**
+
+1. Open **Products**.
+2. Add **Share on LinkedIn**. It lets the app post for you.
+3. Add **Sign In with LinkedIn using OpenID Connect**. It tells Tapal which profile is yours.
+4. Do not add anything else. Posting to a company Page needs a second, separate app.
+
+**Add the return address and copy the keys**
+
+1. Open **Auth** and find the redirect URLs.
+2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. LinkedIn sends you back there after you log in. This works when Tapal runs on the computer you are using. For Tapal on a server, leave this step for later.
+3. Copy the **Client ID** into `.env` after `LINKEDIN_CLIENT_ID=`.
+4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`. Treat it like a password: never put it in a chat, a screenshot or Git.
+
+**Check** that both products are listed as added, and that `.env` has both keys. LinkedIn logins last 60 days, so you will log in again about every two months.
+
+**Company Page:** LinkedIn gives this only to registered organisations, after a review. It needs a business email, a privacy policy and a new app with no other products. Start with your profile.
 
 ## Common questions
 

@@ -90,7 +90,7 @@ URNs in URL paths and queries must be URL-encoded. [C POSTS]
 | Who am I | `GET https://api.linkedin.com/v2/userinfo`; `sub` [C OIDC] gives `urn:li:person:{sub}` [C SHARE points to it for the person URN; OTMENTION states the form] | `GET /v2/me` (`r_basicprofile`) gives `id` [C PROFILE] |
 | Read own posts | **No.** Needs `r_member_social` | Yes, `r_organization_social` |
 
-- [C] An app must be tied to a LinkedIn Page. Individual developers using self-service products select a default page offered by LinkedIn. HELPAPP
+- [C] An app must be tied to a LinkedIn Page. The association is permanent. HELPAPP (read again 2026-12-23) names a "default page" for individuals only for the Member Data Portability API, so assume a Page of your own is needed for posting.
 - [C] The person ID is unique to one app; it fails with 404 in another. Store it per app. PROFILE
 - [U] Self-service `w_member_social` on the versioned `/rest/posts`: the POSTS page lists the scope, but the self-service guide (SHARE, last updated 2023) still documents only legacy `/v2/ugcPosts`. OT403 reports a text post accepted at `/rest/posts` with version 202608 on 2026-09-15 [3P]. **Use `/rest/posts`; confirm in phase 0.**
 

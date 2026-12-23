@@ -117,6 +117,7 @@ systemctl enable --now tapal
 | `TAPAL_MOCK` | Practice mode. Has to be `true` in this version |
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. Not used yet; the [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 
 Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.
 

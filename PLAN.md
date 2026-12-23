@@ -315,7 +315,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 
   | Platform | On the same computer | On a CT |
   |---|---|---|
-  | LinkedIn | `http://localhost:8080` (not `127.0.0.1`) | HTTPS through Tailscale Serve |
+  | LinkedIn | `http://localhost:8080/connect/linkedin` (not `127.0.0.1`) | HTTPS through Tailscale Serve |
   | X | `http://127.0.0.1:8080` (not `localhost`) | HTTPS through Tailscale Serve |
   | Threads | HTTPS only | HTTPS through Tailscale Serve **(test)** |
   | Facebook, Instagram | None with a system user token; otherwise HTTPS | HTTPS through Tailscale Serve **(test)** |
