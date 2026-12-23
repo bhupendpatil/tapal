@@ -208,3 +208,11 @@ func TestNoLabelGoesMissing(t *testing.T) {
 		}
 	}
 }
+
+func TestWhoCanReply(t *testing.T) {
+	for who, ok := range map[string]bool{"": true, "following": true, "followers": true, "mentioned": true, "nobody": false} {
+		if got := Problem("th", &post.Post{Options: post.Options{Replies: who}}, "x", nil); (got == "") != ok {
+			t.Errorf("%q: %q", who, got)
+		}
+	}
+}

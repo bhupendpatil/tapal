@@ -116,6 +116,8 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "Threads takes at most 5 links."
 	case platform == "th" && strings.ContainsAny(p.Options.Topic, ".&"):
 		return "A Threads topic cannot contain a full stop or &."
+	case platform == "th" && !slices.Contains([]string{"", "following", "followers", "mentioned"}, p.Options.Replies):
+		return "Choose again who can reply on Threads."
 	case platform == "x" && distinct(cashtag.FindAllString(text, -1)) > 1:
 		return "X takes at most one cashtag, such as $ABC."
 	}

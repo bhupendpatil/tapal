@@ -146,6 +146,9 @@ dialog::backdrop { background: #2d1b1680; }
 #c-usual { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-top: .75rem; }
 #c-usual:empty { display: none; }
 #sheet h3 { font-size: 1rem; }
+#sheet ol { margin: 0; padding-left: 1.4rem; }
+#sheet ol li { margin: .5rem 0; }
+#sheet ol a { color: var(--red); font-weight: 700; }
 .field { display: grid; gap: .4rem; font-weight: 700; }
 .field select, .field input, .usual input { min-height: 2.75rem; padding: 0 1rem; border: 2px solid var(--soft); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
 .field select, .field input { width: 100%; }

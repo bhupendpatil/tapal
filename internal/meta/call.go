@@ -2,6 +2,7 @@ package meta
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,12 +37,14 @@ func (e refused) ended() bool { return e.code == 190 || e.code == 102 }
 
 // Unwrap sorts the answers where nothing was posted from the ones that leave it open.
 func (e refused) Unwrap() error {
-	if err := instagramSays(e.sub, e.reason); err != nil {
+	if err := containerSays(e.from, e.sub, e.reason); err != nil {
 		return err
 	}
 	switch c := e.code; {
 	case e.ended():
 		return store.LoginEnded(e.from)
+	case e.from == "Threads" && (c == 10 || c >= 200 && c <= 299):
+		return post.Rejected{Reason: "Threads did not allow this. Connect it again in Settings, and allow everything it asks for. (" + e.reason + ")"}
 	case c == 3, c == 10, c >= 200 && c <= 299:
 		return post.Rejected{Reason: e.from + " did not allow this. Check the permissions of your token and what your system user may do on the Page. (" + e.reason + ")"}
 	case c == 4, c == 17, c == 32, c == 341, c == 613, c == 80001, c == 80002:
@@ -58,7 +61,10 @@ func (e refused) Unwrap() error {
 
 // call sends one request to the Graph API and reads the answer into got, if there is one to read.
 func (a *App) call(ctx context.Context, token, method, path string, q url.Values, got any) error {
-	form := url.Values{"access_token": {token}}
+	form := url.Values{}
+	if token != "" {
+		form.Set("access_token", token)
+	}
 	for k, v := range q {
 		form[k] = v
 	}
@@ -146,6 +152,7 @@ func (a *App) send(ctx context.Context, method, to string, head http.Header, bod
 			Sub     int    `json:"error_subcode"`
 			User    string `json:"error_user_msg"`
 		}
+		Text string `json:"error_message"` // while logging in to Threads
 	}
 	json.Unmarshal(answer, &why) // without a reason, the status has to do
 	switch {
@@ -159,7 +166,7 @@ func (a *App) send(ctx context.Context, method, to string, head http.Header, bod
 		}
 		return refused{a.name, res.StatusCode, why.Error.Code, why.Error.Sub, text}
 	case res.StatusCode/100 != 2:
-		return refused{from: a.name, status: res.StatusCode, reason: "no reason given"}
+		return refused{from: a.name, status: res.StatusCode, reason: cmp.Or(why.Text, "no reason given")}
 	case method == "GET" && readErr != nil:
 		return readErr
 	}

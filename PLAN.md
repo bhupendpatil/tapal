@@ -318,7 +318,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
   |---|---|---|
   | LinkedIn | `http://localhost:8080/connect/linkedin` (not `127.0.0.1`) | HTTPS through Tailscale Serve |
   | X | `http://127.0.0.1:8080` (not `localhost`) | HTTPS through Tailscale Serve |
-  | Threads | HTTPS only | HTTPS through Tailscale Serve **(test)** |
+  | Threads | HTTPS only, so the user copies the address over | HTTPS through Tailscale Serve **(test)** |
   | Facebook, Instagram | None with a system user token; otherwise HTTPS | HTTPS through Tailscale Serve **(test)** |
 
   If none works, the user pastes the final address into Tapal, which reads it but never opens it. This is no use for X, whose codes last 30 seconds.
@@ -335,7 +335,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/meta
+internal/x    a Publisher, as in internal/post/publisher.go; see internal/meta
 ```
 
 Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
@@ -356,7 +356,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages and Instagram are built and wait for their first real post. Every other platform exists only in mock mode.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages, Instagram and Threads are built and wait for their first real post. Every other platform exists only in mock mode.
 
 ### Phase 1b, in order
 
@@ -377,7 +377,8 @@ Left: nothing.
 1. **Public address for files, built** (`internal/public`): a server of its own on `TAPAL_MEDIA_ADDR`, which knows only the files being fetched at that moment, under random names. Tested by the setup check, which also warns if the address opens the whole of Tapal.
 2. **Instagram, built:** connecting with the token used for Facebook, pictures with alt text, carousels with pictures and videos, Reels with covers, Stories, first comment, the documented refusals. The container is finished before the post is due, and its status says for certain whether it was published, so nothing goes out twice. **Left, all needing a real account:** whether a system user token may post and upload videos directly, and whether it needs the Instagram account assigned to it; `instagram_business_account` asked for in one request with the list of Pages; pictures fetched through Funnel.
 3. **Instagram options, built:** Reels tab only, AI label, paid partnership label. A direct upload takes neither the first nor the last, so those Reels go through the public address. Meta does not say whether a Story can have the labels, so Tapal refuses them there. **Left for the real tests:** the labels on a carousel, where the paid label is only documented for posts in general, and whether both show. Naming the sponsor (`branded_content_sponsor_ids`) comes if someone asks.
-4. **Threads:** login, text, pictures, video, carousels, topics, first reply, chains, renewing the login.
+4. **Threads, built:** login through Threads' own page, renewed every week; text, pictures, videos and carousels with alt text, topics, who can reply, AI label, first reply, the documented refusals. The container says whether a post is out, and publishing it again returns the same post, so an unclear answer always gets settled. Threads sends nobody back to `localhost`, so without an https address the user copies the final address into Tapal. **Left, all needing a real account:** whether the app settings take `https://tapal.example/connect/threads`, whether a `*.ts.net` address works, how Hindi letters count, and which app the use case can be added to.
+5. **Chains, next:** a post in several parts, each with its own text and files, which locks the parts that are out and goes on from the next one after a problem.
 
 ### Phase 0 checklist
 

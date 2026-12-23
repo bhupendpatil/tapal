@@ -4,28 +4,43 @@
 // Browsers still use some old city names.
 const CITY = { Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Saigon: 'Ho Chi Minh City', Rangoon: 'Yangon', Kiev: 'Kyiv' };
 const place = z => z.replace(/[^/]+$/, c => CITY[c] || c).replace(/_/g, ' ').replaceAll('/', ', ');
-// What LinkedIn sent the user back with, for the profile and for the Page.
+// How logging in on a platform's own page went, as it sent the user back.
+const DOOR = {
+  li: { at: '/connect/linkedin', on: 'LinkedIn', title: 'LinkedIn profile', button: 'Connect LinkedIn', it: 'LinkedIn', what: 'account' },
+  lp: { at: '/connect/linkedin-page', on: 'LinkedIn', title: 'LinkedIn Page', button: 'Connect LinkedIn Page', it: 'Your LinkedIn Page', what: 'Page' },
+  th: { at: '/connect/threads', on: 'Threads', title: 'Threads', button: 'Connect Threads', it: 'Threads', what: 'account' },
+};
 const LOGIN = {
   connected: id => `${ACC[id].name} is connected as ${ACC[id].who}.`,
   choose: null, // asks instead
-  cancelled: () => 'LinkedIn was not connected, because you cancelled.',
-  expired: () => 'That login took too long or was already used. Connect LinkedIn again.',
-  other: id => `That is a different LinkedIn ${id === 'lp' ? 'Page' : 'account'}. Disconnect ${ACC[id].who} first.`,
-  none: () => 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.',
-  failed: () => 'LinkedIn could not be connected. Try again. Tapal\'s log has the details.',
+  cancelled: id => `${DOOR[id].on} was not connected, because you cancelled.`,
+  expired: id => `That login took too long or was already used. Connect ${DOOR[id].on} again.`,
+  other: id => `That is a different ${DOOR[id].on} ${DOOR[id].what}. Disconnect ${ACC[id].who} first.`,
+  none: id => id === 'th' ? 'Threads did not give every permission. Connect again, and allow everything it asks for.' : 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.',
+  failed: id => `${DOOR[id].on} could not be connected. Try again. Tapal's log has the details.`,
 };
-const LINKEDIN = { li: '/connect/linkedin', lp: '/connect/linkedin-page' };
-function linkedin(id) {
-  const { who, expires } = ACC[id], ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' }), page = id === 'lp';
-  const connect = async () => { try { location = (await api('POST', LINKEDIN[id])).url; } catch (e) { tell(e); } };
-  const forget = async () => { try { apply((await api('DELETE', LINKEDIN[id])).state); settings(); toast(`${page ? 'Your LinkedIn Page' : 'LinkedIn'} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
-  return [h('h3', {}, page ? 'LinkedIn Page' : 'LinkedIn profile'),
-    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. Log in again by ${day}.`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
-    pill(expires ? 'Connect again' : page ? 'Connect LinkedIn Page' : 'Connect LinkedIn', connect), expires > 0 && pill('Disconnect', forget)];
+function login(id) {
+  const { who, expires } = ACC[id], d = DOOR[id], ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' });
+  const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { tell(e); } };
+  const forget = async () => { try { apply((await api('DELETE', d.at)).state); settings(); toast(`${d.it} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
+  return [h('h3', {}, d.title),
+    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${id === 'th' ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
+    pill(expires ? 'Connect again' : d.button, connect), expires > 0 && pill('Disconnect', forget)];
+}
+// For a Tapal without an https address of its own, which is all that Threads sends people back to.
+function paste(id, url) {
+  const box = h('input', { id: 's-paste', type: 'url', autocomplete: 'off', placeholder: 'https://tapal.example/…' });
+  sheet(`Connect ${DOOR[id].on}`,
+    h('ol', {}, h('li', {}, h('a', { href: url, target: '_blank', rel: 'noopener' }, `Open ${DOOR[id].on}`), ' and allow what it asks for.'),
+      h('li', {}, 'You land on a page that does not open. That is meant to happen.'), h('li', {}, 'Copy the whole address of that page, and paste it here.')),
+    h('label', { class: 'field' }, 'Address', box),
+    pill('Connect', async () => {
+      try { const r = await api('POST', DOOR[id].at + '/paste', { address: box.value }); apply(r.state); settings(); toast(LOGIN[r.result](id), null, null, 12); } catch (e) { tell(e); }
+    }, 'primary'), cancel());
 }
 async function choosePage(page = '') {
   try {
-    const r = await api('POST', LINKEDIN.lp + '/choose', { page });
+    const r = await api('POST', DOOR.lp.at + '/choose', { page });
     if (r.pages) return whichPage('LinkedIn', r.pages, choosePage);
     apply(r.state); settings(); toast(LOGIN.connected('lp'));
   } catch (e) { tell(e); }
@@ -65,7 +80,7 @@ function settings() {
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
     times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
-    meta('fb'), meta('ig'), linkedin('li'), linkedin('lp'),
+    meta('fb'), meta('ig'), login('th'), login('li'), login('lp'),
     h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');

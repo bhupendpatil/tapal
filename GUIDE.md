@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only Facebook, Instagram and LinkedIn can [post for real](#posting-for-real).
+**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, Facebook, Instagram, Threads and LinkedIn can [post for real](#posting-for-real).
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
@@ -14,7 +14,8 @@ Not installed yet? Start with the [README](README.md).
 - [What each platform takes](#what-each-platform-takes)
 - [Preparing Facebook](#preparing-facebook)
 - [Preparing Instagram](#preparing-instagram)
-- [A public address for pictures](#a-public-address-for-pictures)
+- [Preparing Threads](#preparing-threads)
+- [A public address for files](#a-public-address-for-files)
 - [Preparing LinkedIn](#preparing-linkedin)
 - [Posting for real](#posting-for-real)
 - [Common questions](#common-questions)
@@ -71,13 +72,14 @@ The post now shows under its day. When it has gone out, it says **Posted**.
 
 **LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.
 
-**More Instagram options**
+**More Instagram, Threads and Facebook options**
 
-- **Reel shows in:** the feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it.
-- **AI label:** tells people that this was made with AI. Facebook takes it too, but only for Reels and video Stories.
-- **Paid partnership label:** tells people that a brand paid for this. Your account must have branded content turned on in Instagram.
+- **Who can reply on Threads:** anyone, people you follow, your followers, or people you mention.
+- **Reel shows in,** for Instagram: the feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it.
+- **AI label:** tells people that this was made with AI. Facebook takes it only for Reels and video Stories.
+- **Paid partnership label,** for Instagram: tells people that a brand paid for this. Your account must have branded content turned on in Instagram.
 
-Tapal cannot put these two labels on an Instagram Story, so it stops you there instead of leaving a label out.
+Tapal cannot put the two labels on an Instagram Story, so it stops you there instead of leaving a label out.
 
 **More LinkedIn options.** Choose who can see a post on your profile: anyone, or only your connections. A LinkedIn Page is always public. You can also turn off reposts.
 
@@ -256,11 +258,38 @@ Instagram uses the same Meta app and token as Facebook, so follow [Preparing Fac
 3. Make a new token for the system user, with the old permissions and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
 4. Restart Tapal, open **Settings**, choose **Connect Facebook** again so it uses the new token, then **Connect Instagram**. With more than one account, Tapal asks which one.
 
-For pictures, you also need [a public address](#a-public-address-for-pictures). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
+For pictures, you also need [a public address](#a-public-address-for-files). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
 
-## A public address for pictures
+## Preparing Threads
 
-Instagram does not take pictures directly. It fetches them from an internet address. So Tapal has a second, separate door that shows nothing but the files Instagram is fetching right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
+Threads has its own keys and login, inside a Meta app. These steps come from Meta's documentation and have not been tried with a real account yet.
+
+**Make the app ready**
+
+1. Open [developers.facebook.com/apps](https://developers.facebook.com/apps/). Open the app you made for Facebook if it lets you add the use case **Access the Threads API**. Otherwise make a new app with that use case.
+2. Open **Use cases**, then the Threads one, and add these permissions: `threads_basic`, `threads_content_publish`, `threads_manage_replies` and `threads_read_replies`.
+3. Open **Settings** there. Copy the **Threads app ID** and **Threads app secret** into `.env`, after `THREADS_APP_ID=` and `THREADS_APP_SECRET=`. They differ from the keys of the app itself.
+4. Under **Client OAuth Settings**, add the redirect URL `https://tapal.example/connect/threads`, exactly like this. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/threads` instead. If Meta also asks for a deauthorize and a data deletion URL, use the same address.
+5. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**.
+6. In Threads, open your account settings, then **Website permissions**, and accept the invitation.
+
+As with Facebook, publish the app before you post for real, or others may not see your posts.
+
+**Connect your account**
+
+1. Restart Tapal, open **Settings** and choose **Connect Threads**.
+2. Open the link, log in and allow everything it asks for.
+3. You land on a page that does not open. That is meant to happen: Threads does not send people back to `localhost`, so you carry the answer over yourself. Copy the whole address of that page into Tapal and choose **Connect**. The address `tapal.example` belongs to nobody, so no one else gets it.
+
+With an `https://` address of its own, Tapal skips the last step.
+
+Your login lasts 60 days, and Tapal renews it every week by itself while it is running. If your Threads profile is private, you have to connect again every 90 days.
+
+Text works right away. For photos and videos you also need [a public address](#a-public-address-for-files).
+
+## A public address for files
+
+Instagram does not take pictures directly, and Threads takes no files directly. They fetch them from an internet address. So Tapal has a second, separate door that shows nothing but the files being fetched right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
 
 Any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one for free, without a domain.
 
@@ -352,7 +381,7 @@ Check everything before you send it. After a refusal you need a new app to apply
 
 ## Posting for real
 
-This works for your Facebook Page, Instagram, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook), [Preparing Instagram](#preparing-instagram) or [Preparing LinkedIn](#preparing-linkedin).
+This works for your Facebook Page, Instagram, Threads, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook), [Preparing Instagram](#preparing-instagram), [Preparing Threads](#preparing-threads) or [Preparing LinkedIn](#preparing-linkedin).
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
@@ -381,6 +410,11 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 - Videos, Reels and Stories have no alt text, because Instagram does not take it.
 - Instagram limits how many posts apps may send in a day. After that, Tapal waits and tries again.
 
+**On Threads**
+
+- After an unclear answer, Tapal finds out by itself whether the post went out.
+- Without a topic of your own, Threads takes the first `#word` in your text as the topic.
+
 **On LinkedIn**
 
 - Everyone can see the posts, unless you choose **Only my connections** under **More LinkedIn options**.
@@ -393,7 +427,7 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 ## Common questions
 
-**Can I post for real?** To your Facebook Page, Instagram, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
+**Can I post for real?** To your Facebook Page, Instagram, Threads, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 

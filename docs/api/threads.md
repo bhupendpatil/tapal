@@ -89,7 +89,7 @@ Go warning: [C] `user_id` in step 3 is a JSON number too big for float64. Decode
 - [I] Fallback without any HTTPS: register an HTTPS URI that need not load, and let the user paste the final address into Tapal, which reads `code` and `state`.
 - [3P] The dashboard also requires Deauthorize and Data Deletion callback URLs before it saves; Postiz docs say to reuse the redirect address. APP lists both fields but does not say they are mandatory.
 
-**Skipping the login**
+**Skipping the login** (read again 2026-12-24: Meta's Threads pages name no way to get a token without the login page. Tapal uses the login, with a pasted address where there is no https.)
 - [C] Docs mention generating tokens for testers in the Graph API Explorer. LOC. [3P] Postiz: choose `threads.net`, "Generate Threads Access Token". [U] whether that token is short- or long-lived. If short-lived, step 4 above converts it. A "paste a token" field would be the simplest first version. [I]
 
 **Testers versus App Review**

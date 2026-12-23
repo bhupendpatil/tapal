@@ -1,14 +1,15 @@
 package web
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"log"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
-	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
@@ -31,21 +32,55 @@ func (w *Web) session(r *http.Request) string {
 	return w.sessionHash(c.Value)
 }
 
-// door is one way to log in on LinkedIn: for the profile, or for a Page through the second app.
+// door is one way to log in on a platform's own page: on LinkedIn for the profile, or for a Page through the second app, or on Threads.
 type door struct {
-	account, path, result, keys string // result is how the page is told how it went
-	app                         *linkedin.App
+	account, name, path string
+	result              string // how the page is told how it went
+	keys                string
+	app                 loginApp // nil without its keys
+}
+
+type loginApp interface {
+	LoginURL(back, state string) string
+	Finish(ctx context.Context, back, code string) ([]post.Login, error)
+	Check(context.Context, post.Login) error
 }
 
 func (w *Web) profile() door {
-	return door{"li", connectPath, "linkedin", "LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET", w.LinkedIn}
+	d := door{account: "li", name: "LinkedIn", path: connectPath, result: "linkedin", keys: "LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET"}
+	if w.LinkedIn != nil {
+		d.app = w.LinkedIn
+	}
+	return d
 }
 
 func (w *Web) page() door {
-	return door{"lp", connectPath + "-page", "linkedinPage", "LINKEDIN_PAGE_CLIENT_ID and LINKEDIN_PAGE_CLIENT_SECRET", w.LinkedInPage}
+	d := door{account: "lp", name: "LinkedIn", path: connectPath + "-page", result: "linkedinPage", keys: "LINKEDIN_PAGE_CLIENT_ID and LINKEDIN_PAGE_CLIENT_SECRET"}
+	if w.LinkedInPage != nil {
+		d.app = w.LinkedInPage
+	}
+	return d
 }
 
-// connect answers with the address on LinkedIn where the user gives permission.
+func (w *Web) threads() door {
+	d := door{account: "th", name: "Threads", path: "/connect/threads", result: "threads", keys: "THREADS_APP_ID and THREADS_APP_SECRET"}
+	if w.Threads != nil {
+		d.app = w.Threads
+	}
+	return d
+}
+
+// back is the address that the platform sends the user back to. Threads takes only https, and never localhost.
+// Without such an address it gets one that leads nowhere, and the user copies it from the browser into Tapal.
+// Names under .example belong to nobody, so the code in that address reaches no one.
+func (w *Web) back(d door) (address string, paste bool) {
+	if d.account == "th" && !strings.HasPrefix(w.Base, "https://") {
+		return "https://tapal.example" + d.path, true
+	}
+	return w.Base + d.path, false
+}
+
+// connect answers with the platform's address where the user gives permission.
 func (w *Web) connect(to func() door) func(http.ResponseWriter, *http.Request) error {
 	return func(rw http.ResponseWriter, r *http.Request) error {
 		d := to()
@@ -55,56 +90,86 @@ func (w *Web) connect(to func() door) func(http.ResponseWriter, *http.Request) e
 		if w.Vault == nil {
 			return noKey
 		}
-		// LinkedIn sends the user back to this address, and the browser is logged in to Tapal only where it started.
-		if base, err := url.Parse(w.Base); err != nil || r.Host != base.Host {
-			return userError{"Open Tapal at " + w.Base + " to connect LinkedIn. LinkedIn sends you back there."}
+		back, paste := w.back(d)
+		// The platform sends the user back to this address, and the browser is logged in to Tapal only where it started.
+		if base, err := url.Parse(w.Base); !paste && (err != nil || r.Host != base.Host) {
+			return userError{"Open Tapal at " + w.Base + " to connect " + d.name + ". " + d.name + " sends you back there."}
 		}
 		try := loginTry{account: d.account, state: rand.Text(), session: w.session(r), until: time.Now().Add(10 * time.Minute)}
 		w.mu.Lock()
 		w.try = try
 		w.mu.Unlock()
-		return writeJSON(rw, map[string]string{"url": d.app.LoginURL(w.Base+d.path, try.state)})
+		return writeJSON(rw, map[string]any{"url": d.app.LoginURL(back, try.state), "paste": paste})
 	}
 }
 
-// connected is where LinkedIn sends the user back to.
+// connected is where the platform sends the user back to.
 func (w *Web) connected(to func() door) func(http.ResponseWriter, *http.Request) error {
 	return func(rw http.ResponseWriter, r *http.Request) error {
-		d, q := to(), r.URL.Query()
-		w.mu.Lock()
-		try := w.try
-		ok := try.state != "" && try.account == d.account && q.Get("state") == try.state && w.session(r) == try.session && time.Now().Before(try.until)
-		if ok {
-			w.try = loginTry{} // works once
-		}
-		w.mu.Unlock()
-		result := "connected"
-		switch why := q.Get("error"); {
-		case !ok:
-			result = "expired"
-		case why == "user_cancelled_login" || why == "user_cancelled_authorize":
-			result = "cancelled"
-		case why != "":
-			log.Printf("connecting LinkedIn: %q %q", why, q.Get("error_description"))
-			result = "failed"
-		default:
-			logins, err := d.app.Finish(r.Context(), w.Base+d.path, q.Get("code"))
-			if err == nil {
-				result, err = w.keepLogin(d.account, try.session, logins)
-			}
-			var none post.Rejected
-			if errors.Is(err, store.ErrOtherLogin) {
-				result = "other"
-			} else if errors.As(err, &none) {
-				result = "none"
-			} else if err != nil {
-				log.Printf("connecting LinkedIn: %v", err)
-				result = "failed"
-			}
-		}
-		http.Redirect(rw, r, "/?"+d.result+"="+result, http.StatusSeeOther)
+		d := to()
+		http.Redirect(rw, r, "/?"+d.result+"="+w.finish(r, d, r.URL.Query()), http.StatusSeeOther)
 		return nil
 	}
+}
+
+// pasted takes the address that the user copied from the browser. It is read, never opened.
+func (w *Web) pasted(to func() door) func(http.ResponseWriter, *http.Request) error {
+	return func(rw http.ResponseWriter, r *http.Request) error {
+		var in struct{ Address string }
+		if err := readJSON(rw, r, &in); err != nil {
+			return err
+		}
+		d := to()
+		back, _ := w.back(d)
+		u, err := url.Parse(strings.TrimSpace(in.Address))
+		if err != nil || strings.TrimRight(u.Scheme+"://"+u.Host+u.Path, "/") != back || u.RawQuery == "" {
+			return userError{"That is not the right address. It starts with " + back + "?"}
+		}
+		result := w.finish(r, d, u.Query())
+		st, err := w.state()
+		if err != nil {
+			return err
+		}
+		return writeJSON(rw, map[string]any{"result": result, "state": st})
+	}
+}
+
+// finish ends a login that was started here, and says how it went.
+func (w *Web) finish(r *http.Request, d door, q url.Values) string {
+	w.mu.Lock()
+	try := w.try
+	ok := d.app != nil && try.state != "" && try.account == d.account && q.Get("state") == try.state && w.session(r) == try.session && time.Now().Before(try.until)
+	if ok {
+		w.try = loginTry{} // works once
+	}
+	w.mu.Unlock()
+	switch why := q.Get("error"); {
+	case !ok:
+		return "expired"
+	case why == "user_cancelled_login" || why == "user_cancelled_authorize" || why == "access_denied":
+		return "cancelled"
+	case why != "":
+		log.Printf("connecting %s: %q %q", d.name, why, q.Get("error_description"))
+		return "failed"
+	}
+	back, _ := w.back(d)
+	result := "failed"
+	logins, err := d.app.Finish(r.Context(), back, q.Get("code"))
+	if err == nil {
+		result, err = w.keepLogin(d.account, try.session, logins)
+	}
+	var none post.Rejected
+	switch {
+	case errors.Is(err, store.ErrOtherLogin):
+		return "other"
+	case err != nil:
+		log.Printf("connecting %s: %v", d.name, err)
+		if errors.As(err, &none) && (d.account == "lp" || d.account == "th") {
+			return "none"
+		}
+		return "failed"
+	}
+	return result
 }
 
 // keepLogin saves the only login there is, or the one that is connected already. Otherwise the user chooses.

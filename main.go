@@ -95,6 +95,10 @@ func serve(dir string) error {
 	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
 		fb = meta.New(id, token)
 	}
+	var th *meta.Threads
+	if id, secret := os.Getenv("THREADS_APP_ID"), os.Getenv("THREADS_APP_SECRET"); id != "" && secret != "" {
+		th = meta.NewThreads(id, secret)
+	}
 	var links *public.Links
 	if to := os.Getenv("TAPAL_MEDIA_URL"); to != "" {
 		var err error
@@ -120,7 +124,7 @@ func serve(dir string) error {
 			return err
 		}
 	}
-	if mode == "live" && (li == nil && page == nil && fb == nil || vault == nil) {
+	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil || vault == nil) {
 		return errors.New("to post for real, fill in TAPAL_SECRET_KEY and the keys of a platform in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
@@ -162,6 +166,9 @@ func serve(dir string) error {
 			live["fb"] = meta.NewPublisher(fb, db, vault)
 			live["ig"] = meta.NewInstagram(fb, db, vault, links)
 		}
+		if th != nil {
+			live["th"] = meta.NewThreadsPublisher(th, db, vault, links)
+		}
 		pub = live
 	}
 	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media"), Alert: tell}
@@ -174,7 +181,7 @@ func serve(dir string) error {
 	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
 		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
 		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
-		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Links: links, Vault: vault, Alert: tell}
+		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Threads: th, Links: links, Vault: vault, Alert: tell}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {

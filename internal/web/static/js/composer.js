@@ -16,7 +16,7 @@ function compose(from = {}, post = null) {
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-more').open = !!(w.options.connections || w.options.noReposts);
-  $('c-meta').open = !!(w.options.reelsOnly || w.options.ai || w.options.paid);
+  $('c-meta').open = !!(w.options.reelsOnly || w.options.ai || w.options.paid || w.options.replies);
   $('c-saved').textContent = '';
   drawWhen();
   mode('write');
@@ -147,15 +147,18 @@ function drawOptions() {
   $('c-sees-box').hidden = !w.acc.includes('li');
   $('c-sees').value = o.connections ? '1' : '';
   $('c-reposts').value = o.noReposts ? '1' : '';
-  const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media);
-  $('c-meta').hidden = !(ig || fbAI);
-  $('c-meta').querySelector('summary').textContent = `More ${[ig && 'Instagram', fbAI && 'Facebook'].filter(Boolean).join(' and ')} options`;
+  const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media), th = w.acc.includes('th');
+  $('c-meta').hidden = !(ig || th || fbAI);
+  $('c-meta').querySelector('summary').textContent = `More ${new Intl.ListFormat('en').format([ig && 'Instagram', th && 'Threads', fbAI && 'Facebook'].filter(Boolean))} options`;
   $('c-feed-box').hidden = !(ig && video && w.media.length === 1 && o.kind !== 'story');
   $('c-paid-box').hidden = !ig;
+  $('c-replies-box').hidden = !th;
+  $('c-replies').value = o.replies || '';
   $('c-ai-note').hidden = !(o.ai && fb && !fbAI);
   for (const [id, k] of META) $(id).value = o[k] ? '1' : '';
   $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
 }
+$('c-replies').onchange = e => { w.options.replies = e.target.value; changed(); };
 $('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
 $('c-photos').onchange = e => { w.options.carousel = !!e.target.value; if (w.options.carousel) w.options.title ||= w.text.trim().split('\n')[0].slice(0, 100); changed(); };
 for (const [id, k] of [['c-sees', 'connections'], ['c-reposts', 'noReposts'], ...META]) $(id).onchange = e => { w.options[k] = !!e.target.value; changed(); };

@@ -57,6 +57,13 @@ func (s *Store) Login(account string, vault cipher.AEAD) (post.Login, error) {
 	return l, nil
 }
 
+// RenewLogin replaces a login with a newer one for the same account, unless the user has connected again or disconnected meanwhile.
+func (s *Store) RenewLogin(account string, old, l post.Login, vault cipher.AEAD) error {
+	token := vault.Seal(nil, nil, []byte(l.Token), []byte(account))
+	_, err := s.DB.Exec(`UPDATE accounts SET token = ?, expires_at = ? WHERE id = ? AND remote_id = ? AND expires_at = ?`, token, l.Expires.UnixMilli(), account, old.ID, old.Expires.UnixMilli())
+	return err
+}
+
 // EndLogin is for a login that the platform no longer accepts. A newer one is left alone.
 func (s *Store) EndLogin(l post.Login) error {
 	_, err := s.DB.Exec(`UPDATE accounts SET expires_at = ? WHERE remote_id = ? AND expires_at = ?`, time.Now().UnixMilli(), l.ID, l.Expires.UnixMilli())

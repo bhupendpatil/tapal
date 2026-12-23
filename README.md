@@ -6,7 +6,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, Instagram, LinkedIn profiles and LinkedIn Pages so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). Threads comes next.
+> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, Instagram, Threads, LinkedIn profiles and LinkedIn Pages so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). X comes later.
 
 [What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
@@ -19,7 +19,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - One post for several platforms, with a preview for each
 - A separate version for one platform, with its own text, files and time
 - Photos, videos, GIFs and PDFs, plus Reels, Stories and LinkedIn swipe carousels
-- Alt text, first comments and replies, video covers, Threads topics, AI and paid partnership labels, and who can see a LinkedIn post
+- Alt text, first comments and replies, video covers, Threads topics, who can reply on Threads, AI and paid partnership labels, and who can see a LinkedIn post
 - Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 
 **Planning**
@@ -119,10 +119,11 @@ systemctl enable --now tapal
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
-| `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram fetches your pictures, and where Tapal waits for it. The [guide](GUIDE.md#a-public-address-for-pictures) shows how to make one |
+| `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram and Threads fetch your files, and where Tapal waits for it. The [guide](GUIDE.md#a-public-address-for-files) shows how to make one |
 | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-linkedin) |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
+| `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
 
 Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.

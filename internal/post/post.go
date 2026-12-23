@@ -28,11 +28,12 @@ type Options struct {
 	Carousel bool   `json:"carousel,omitempty"` // photos become a PDF to swipe through, on LinkedIn
 	Topic    string `json:"topic,omitempty"`    // on Threads
 	// On LinkedIn. Connections is for profiles only: a Page has none.
-	Connections bool `json:"connections,omitempty"` // only they can see the post
-	NoReposts   bool `json:"noReposts,omitempty"`
-	ReelsOnly   bool `json:"reelsOnly,omitempty"` // on Instagram: a Reel stays out of the feed
-	AI          bool `json:"ai,omitempty"`        // the AI label, on Instagram and Facebook
-	Paid        bool `json:"paid,omitempty"`      // the paid partnership label, on Instagram
+	Connections bool   `json:"connections,omitempty"` // only they can see the post
+	NoReposts   bool   `json:"noReposts,omitempty"`
+	ReelsOnly   bool   `json:"reelsOnly,omitempty"` // on Instagram: a Reel stays out of the feed
+	AI          bool   `json:"ai,omitempty"`        // the AI label, on Instagram, Threads and Facebook
+	Replies     string `json:"replies,omitempty"`   // who can reply on Threads: following, followers or mentioned; empty is anyone
+	Paid        bool   `json:"paid,omitempty"`      // the paid partnership label, on Instagram
 }
 
 // Sent is exactly what went out. The post itself can still be edited for its other accounts.

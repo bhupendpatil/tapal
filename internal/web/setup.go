@@ -24,6 +24,7 @@ type platform struct {
 	account, name, title, keys string
 	check                      func(context.Context, post.Login) error // nil without its keys
 	connect                    string
+	renew                      func(context.Context, post.Login) (post.Login, error) // nil if the user has to log in again
 }
 
 func (w *Web) platforms() []platform {
@@ -33,12 +34,16 @@ func (w *Web) platforms() []platform {
 		fb.check, ig.check = w.Facebook.Check, w.Facebook.Instagram().Check
 	}
 	all := []platform{fb, ig}
-	for i, d := range []door{w.profile(), w.page()} {
-		title := []string{"LinkedIn profile", "LinkedIn Page"}[i]
-		p := platform{account: d.account, name: "LinkedIn", title: title, keys: d.keys,
-			connect: "Your keys are there. Go back to connect it. This LinkedIn app needs this redirect URL: " + w.Base + d.path}
+	for i, d := range []door{w.threads(), w.profile(), w.page()} {
+		title := []string{"Threads", "LinkedIn profile", "LinkedIn Page"}[i]
+		back, _ := w.back(d)
+		p := platform{account: d.account, name: d.name, title: title, keys: d.keys,
+			connect: "Your keys are there. Go back to connect it. Its app needs this redirect URL: " + back}
 		if d.app != nil {
 			p.check = d.app.Check
+		}
+		if d.account == "th" && w.Threads != nil {
+			p.renew = w.Threads.Renew
 		}
 		all = append(all, p)
 	}
@@ -75,7 +80,14 @@ func (w *Web) CheckLogins(ctx context.Context) {
 			continue
 		}
 		if err == nil {
-			_, err = w.tryLogin(ctx, p)
+			var login post.Login
+			// Once a week is enough: a new login lasts 60 days.
+			if login, err = w.tryLogin(ctx, p); err == nil && p.renew != nil && time.Until(login.Expires) < 53*24*time.Hour {
+				var newer post.Login
+				if newer, err = p.renew(ctx, login); err == nil {
+					err = w.Store.RenewLogin(p.account, login, newer, w.Vault)
+				}
+			}
 		}
 		if err != nil {
 			log.Printf("checking the login of the %s: %v", p.title, err)
@@ -92,7 +104,7 @@ func (w *Web) checkSetup(rw http.ResponseWriter, r *http.Request) error {
 		}
 		found = append(found, finding{p.title, state, say})
 	}
-	public := finding{"Public address", "off", "Instagram fetches pictures from the internet, so it needs an address for them. Put it in .env after TAPAL_MEDIA_URL. The guide shows how."}
+	public := finding{"Public address", "off", "Instagram and Threads fetch files from the internet, so they need an address for them. Put it in .env after TAPAL_MEDIA_URL. The guide shows how."}
 	if w.Links != nil {
 		public.State, public.Say = "ok", "It leads to Tapal's files and to nothing else. To be sure that it is open to everyone, open it on your phone with Wi-Fi and any VPN off: it should say that it works."
 		if err := w.Links.Check(r.Context()); err != nil {
