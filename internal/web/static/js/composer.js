@@ -1,7 +1,7 @@
 'use strict';
 // The window for writing a post.
 
-let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, tried = false, finished = false, dirty = false, commenting = false;
+let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, tried = false, finished = false, dirty = false, commenting = false, edits = 0;
 
 // Narrow windows show writing or preview, one at a time. Wide ones show both.
 function mode(m) {
@@ -28,6 +28,7 @@ const blank = v => !v.text.trim() && !v.comment.trim() && !v.media.length && !Ob
 const drafting = () => !orig || orig.status === 'draft';
 function changed() {
   dirty = true;
+  edits++;
   draw();
   $('c-saved').textContent = drafting() ? 'Saving…' : 'Changes not saved yet';
   clearTimeout(saveTimer);
@@ -49,10 +50,11 @@ function autosave(mine = w) {
   clearTimeout(saveTimer);
   return queue = queue.then(async () => {
     let note = '', saved = !mine.done;
+    const n = edits;
     if (!mine.done && (mine.id || !blank(mine))) {
       try { const p = await save(mine, { draft: true }); mine.id = p.id; mine.revision = p.revision; if (w === mine) orig = p; note = 'Draft saved'; } catch (e) { saved = false; note = 'Not saved. ' + e.message; }
     }
-    if (w === mine) $('c-saved').textContent = note;
+    if (w === mine && n === edits) $('c-saved').textContent = note; // a newer change has its own save coming
     return saved;
   });
 }
@@ -237,7 +239,8 @@ $('composer').addEventListener('close', async () => {
   if (finished || !dirty) return;
   if (!drafting()) return toast('Your changes were not saved.', 'Keep editing', () => { compose(kept, was); changed(); });
   if (!blank(kept) || kept.adding) {
-    const ok = await autosave(kept);
+    // Saving again for nothing would make the post look changed to someone who opens it right away.
+    const ok = $('c-saved').textContent === 'Draft saved' || await autosave(kept);
     return toast(ok ? `Kept as a draft for ${when(kept.date)}.` : 'Your last changes could not be saved.', !ok && 'Open it again', () => { compose(kept, was); changed(); }, ok ? 6 : 30);
   }
   clearTimeout(saveTimer);
