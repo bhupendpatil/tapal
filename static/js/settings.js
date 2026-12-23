@@ -22,7 +22,7 @@ function linkedin() {
 function settings() {
   const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
   const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
-  const times = Object.entries(ACC).map(([id, a]) => [id, h('input', { type: 'time', value: a.usual || '', 'aria-label': `Usual time for ${a.name}` })]);
+  const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}` })]);
   sheet('Settings',
     h('label', { class: 'field' }, 'Time zone', pick),
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),

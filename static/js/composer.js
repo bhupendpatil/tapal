@@ -11,7 +11,7 @@ function mode(m) {
 $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
 function compose(from = {}, post = null) {
   orig = post;
-  w = { id: post?.id, revision: post?.revision, acc: (from.acc || lastAcc).filter(id => !post || !sent(post, id)), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
+  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-saved').textContent = '';
@@ -104,7 +104,7 @@ function toggle(id) {
 }
 function draw() {
   const keep = document.activeElement?.dataset?.acc;
-  $('c-acc').replaceChildren(...Object.entries(ACC).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id); return h('button', { type: 'button', class: 'acc', disabled: had, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : a.mark), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
+  $('c-acc').replaceChildren(...Object.entries(ACC).filter(([id]) => offered().includes(id) || w.acc.includes(id) || orig?.acc.includes(id)).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id); return h('button', { type: 'button', class: 'acc', disabled: had, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : a.mark), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
   if (keep) $('c-acc').querySelector(`[data-acc=${keep}]`)?.focus();
   const t = w.text;
   if ($('c-text').value !== t) $('c-text').value = t;

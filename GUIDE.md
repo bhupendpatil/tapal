@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**This version only practises.** The accounts you see are samples, and nothing reaches a real platform.
+**This version only practises.** Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. Nothing reaches a real platform.
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
