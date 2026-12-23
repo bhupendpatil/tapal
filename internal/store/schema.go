@@ -69,6 +69,8 @@ var migrations = []string{
 	ALTER TABLE accounts ADD COLUMN alerted TEXT NOT NULL DEFAULT ''`, // what the last alert said, so nothing is told twice
 	`ALTER TABLE posts ADD COLUMN more TEXT NOT NULL DEFAULT '[]';
 	ALTER TABLE post_media ADD COLUMN part INTEGER NOT NULL DEFAULT 0`, // the texts of a chain after the first part, and where each file belongs
+	`CREATE TABLE costs (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, what TEXT NOT NULL, post_id INTEGER NOT NULL, amount INTEGER NOT NULL) STRICT;
+	CREATE INDEX costs_at ON costs (at)`, // what X charged; only ever added to, also when a post is deleted
 }
 
 func (s *Store) migrate() error {
