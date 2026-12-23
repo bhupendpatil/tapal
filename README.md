@@ -6,7 +6,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-> **Practice mode only, for now.** Tapal cannot connect to real accounts yet. You can write, plan and schedule, and Tapal pretends to post. Nothing reaches a real platform. LinkedIn and Facebook come next.
+> **Practice mode only, for now.** You can write, plan and schedule, and Tapal pretends to post. You can already connect a LinkedIn profile, but Tapal does not post to it yet. Nothing reaches a real platform. Posting to LinkedIn and Facebook comes next.
 
 [What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
@@ -117,7 +117,8 @@ systemctl enable --now tapal
 | `TAPAL_MOCK` | Practice mode. Has to be `true` in this version |
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
-| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. Not used yet; the [guide](GUIDE.md#preparing-linkedin) shows how to get them |
+| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
+| `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
 
 Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.
 
@@ -174,6 +175,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | Where | What is in it |
 |---|---|
 | `main.go` | Starting up, `.env`, commands |
+| `linkedin.go`, `web_connect.go`, `accounts.go`, `crypto.go` | Connecting LinkedIn and keeping its login encrypted |
 | `web.go`, `login.go` | The web server, pages, settings, login |
 | `web_posts.go`, `web_ideas.go` | Requests from the page about posts and ideas |
 | `store.go`, `schema.go` | Opening the database, its tables and upgrades |

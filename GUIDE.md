@@ -178,7 +178,7 @@ Platforms change their rules, so these can become out of date.
 
 ## Preparing LinkedIn
 
-Tapal cannot post for real yet. You can already make your own LinkedIn app, so it is ready when Tapal is. These steps are for your **personal profile**. LinkedIn may move or rename a button.
+Tapal cannot post for real yet. You can already make your own LinkedIn app and connect your profile, so both are ready when Tapal is. These steps are for your **personal profile**. LinkedIn may move or rename a button.
 
 **You need** a LinkedIn account, a LinkedIn Page and a square logo. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free: **For Business**, then **Create a Company Page**.
 
@@ -210,7 +210,14 @@ Tapal cannot post for real yet. You can already make your own LinkedIn app, so i
 3. Copy the **Client ID** into `.env` after `LINKEDIN_CLIENT_ID=`.
 4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`. Treat it like a password: never put it in a chat, a screenshot or Git.
 
-**Check** that both products are listed as added, and that `.env` has both keys. LinkedIn logins last 60 days, so you will log in again about every two months.
+**Connect your profile**
+
+1. In the Tapal folder, run `./tapal key` (on Windows `.\tapal.exe key`). It prints one line starting with `TAPAL_SECRET_KEY=`.
+2. Put that line in `.env`, in place of the empty one. Tapal locks your logins with this key. If you lose or change it, connect again.
+3. Restart Tapal and open `http://localhost:8080`.
+4. Open **Settings**, choose **Connect LinkedIn** and allow it on LinkedIn's page. You come back to Tapal, and it shows your name.
+
+LinkedIn logins last 60 days, so you will connect again about every two months. **Settings** shows the date.
 
 **Company Page:** LinkedIn gives this only to registered organisations, after a review. It needs a business email, a privacy policy and a new app with no other products. Start with your profile.
 

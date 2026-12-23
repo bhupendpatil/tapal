@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/cipher"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -32,17 +33,22 @@ type Web struct {
 	password string
 	mediaDir string
 	secure   bool
+	base     string      // the address that platforms send the user back to
+	linkedin *LinkedIn   // nil without its keys
+	vault    cipher.AEAD // nil without TAPAL_SECRET_KEY
 
 	mu     sync.Mutex
 	wrong  int
 	window time.Time
+	try    loginTry
 }
 
 type Account struct {
 	ID       string `json:"id"`
 	Platform string `json:"platform"`
 	Name     string `json:"name"`
-	Usual    string `json:"usual"` // usual time to post, in the user's time zone
+	Usual    string `json:"usual"`   // usual time to post, in the user's time zone
+	Expires  int64  `json:"expires"` // when its login ends, 0 if not connected
 }
 
 type Media struct {
@@ -94,6 +100,9 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
+	mux.HandleFunc("POST "+connectPath, w.private(w.connect))
+	mux.HandleFunc("GET "+connectPath, w.private(w.connected))
+	mux.HandleFunc("DELETE "+connectPath, w.private(w.disconnect))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 
@@ -132,14 +141,14 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 
 func (w *Web) state() (*State, error) {
 	st := &State{Accounts: []Account{}, Media: []Media{}}
-	rows, err := w.store.db.Query(`SELECT id, platform, name, usual FROM accounts ORDER BY rowid`)
+	rows, err := w.store.db.Query(`SELECT id, platform, name, usual, expires_at FROM accounts ORDER BY rowid`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Platform, &a.Name, &a.Usual); err != nil {
+		if err := rows.Scan(&a.ID, &a.Platform, &a.Name, &a.Usual, &a.Expires); err != nil {
 			return nil, err
 		}
 		st.Accounts = append(st.Accounts, a)

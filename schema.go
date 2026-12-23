@@ -63,7 +63,8 @@ var migrations = []string{
 	ALTER TABLE targets ADD COLUMN attempt_at INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE targets ADD COLUMN check_at INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE targets ADD COLUMN checks INTEGER NOT NULL DEFAULT 0`,
-	`ALTER TABLE accounts ADD COLUMN usual TEXT NOT NULL DEFAULT ''`, // the usual time to post, such as 19:30
+	`ALTER TABLE accounts ADD COLUMN usual TEXT NOT NULL DEFAULT ''`,     // the usual time to post, such as 19:30
+	`ALTER TABLE accounts ADD COLUMN remote_id TEXT NOT NULL DEFAULT ''`, // the platform's id of the connected person or Page
 }
 
 func (s *Store) migrate() error {

@@ -322,7 +322,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 
   If none works, the user pastes the final address into Tapal, which reads it but never opens it. This is no use for X, whose codes last 30 seconds.
 - Each login starts on the same address it returns to, because the browser keeps `localhost` and `127.0.0.1` apart.
-- The login's `state` is kept on the server, works once, lasts 10 minutes and belongs to one session and one platform. Tapal shows the account's name before saving it, so nobody can slip in their own account.
+- The login's `state` is kept on the server, works once, lasts 10 minutes and belongs to one session and one platform. Tapal shows the account's name after connecting, and a different account never replaces the connected one: it has to be disconnected first.
 - Tapal refuses to start without a password and key. Login attempts are rate limited.
 - Forms are protected against cross-site requests, and platform logins check `state`.
 - Tokens are encrypted with AES-GCM and never logged. Anyone with root on the CT can still read them.
@@ -334,8 +334,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-crypto.go       token encryption
-facebook.go  instagram.go  threads.go  linkedin.go  x.go    each a Publisher, as in publisher.go
+facebook.go  instagram.go  threads.go  x.go    each a Publisher, as in publisher.go; linkedin.go so far only connects
 ```
 
 All Go files stay in one package. Splitting them into packages would mean making most of the code public between them, for no gain at this size.
@@ -356,13 +355,13 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot reach any platform: only mock mode exists.
+Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot post to any platform: only mock mode exists.
 
 ### Phase 1b, in order
 
 Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels, editing an idea's name and notes, converting pictures only where a platform needs it.
 
-Left: nothing. Phase 2 is next, and it waits for phase 0.
+Left: nothing. Phase 2 has started: connecting a LinkedIn profile, with the login encrypted, is done. Next are its publisher and live mode.
 
 ### Phase 0 checklist
 

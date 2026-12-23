@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
@@ -31,6 +32,9 @@ func run() error {
 	}
 	dir := cmp.Or(os.Getenv("TAPAL_DATA_DIR"), "data")
 	switch args := os.Args[1:]; {
+	case len(args) == 1 && args[0] == "key":
+		fmt.Println("TAPAL_SECRET_KEY=" + newKey())
+		return nil
 	case len(args) == 0:
 		return serve(dir)
 	case len(args) == 2 && args[0] == "backup":
@@ -49,7 +53,7 @@ func run() error {
 		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", dir)
 		return nil
 	}
-	return errors.New("usage: tapal | tapal backup <new file.zip> | tapal restore <file.zip> [keep-schedule]")
+	return errors.New("usage: tapal | tapal key | tapal backup <new file.zip> | tapal restore <file.zip> [keep-schedule]")
 }
 
 func serve(dir string) error {
@@ -88,7 +92,16 @@ func serve(dir string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	web := &Web{store: store, password: password, mediaDir: filepath.Join(dir, "media"),
-		secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://")}
+		secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
+		base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port))}
+	if id, secret := os.Getenv("LINKEDIN_CLIENT_ID"), os.Getenv("LINKEDIN_CLIENT_SECRET"); id != "" && secret != "" {
+		web.linkedin = newLinkedIn(id, secret)
+	}
+	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
+		if web.vault, err = newVault(key); err != nil {
+			return err
+		}
+	}
 	srv := &http.Server{Handler: web.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
