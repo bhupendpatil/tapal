@@ -65,6 +65,8 @@ var migrations = []string{
 	ALTER TABLE targets ADD COLUMN checks INTEGER NOT NULL DEFAULT 0`,
 	`ALTER TABLE accounts ADD COLUMN usual TEXT NOT NULL DEFAULT ''`,     // the usual time to post, such as 19:30
 	`ALTER TABLE accounts ADD COLUMN remote_id TEXT NOT NULL DEFAULT ''`, // the platform's id of the connected person or Page
+	`ALTER TABLE targets ADD COLUMN alerted TEXT NOT NULL DEFAULT '';
+	ALTER TABLE accounts ADD COLUMN alerted TEXT NOT NULL DEFAULT ''`, // what the last alert said, so nothing is told twice
 }
 
 func (s *Store) migrate() error {

@@ -3,6 +3,7 @@ package web
 
 import (
 	"bytes"
+	"context"
 	"crypto/cipher"
 	"embed"
 	"encoding/json"
@@ -39,12 +40,13 @@ type Web struct {
 	Password string
 	MediaDir string
 	Secure   bool
-	Live     bool          // posts for real
-	Guide    string        // GUIDE.md
-	Base     string        // the address that platforms send the user back to
-	LinkedIn *linkedin.App // nil without its keys
-	Facebook *facebook.App // nil without its keys
-	Vault    cipher.AEAD   // nil without TAPAL_SECRET_KEY
+	Live     bool                                // posts for real
+	Guide    string                              // GUIDE.md
+	Base     string                              // the address that platforms send the user back to
+	LinkedIn *linkedin.App                       // nil without its keys
+	Facebook *facebook.App                       // nil without its keys
+	Vault    cipher.AEAD                         // nil without TAPAL_SECRET_KEY
+	Alert    func(context.Context, string) error // nil without an address
 
 	mu     sync.Mutex
 	wrong  int
@@ -110,6 +112,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
+	mux.HandleFunc("POST /check", w.private(w.checkSetup))
 	mux.HandleFunc("POST "+connectPath, w.private(w.connect))
 	mux.HandleFunc("GET "+connectPath, w.private(w.connected))
 	mux.HandleFunc("DELETE "+connectPath, w.private(w.disconnect("li")))

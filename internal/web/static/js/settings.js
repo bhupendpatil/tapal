@@ -33,6 +33,16 @@ function facebook() {
     h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} has ended. Put a new token in .env, restart Tapal and connect again.` : `Connected as ${who}.${forever ? '' : ` The token ends on ${fmt(new Date(expires), { day: 'numeric', month: 'long' })}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
     pill(expires ? 'Connect again' : 'Connect Facebook', () => connect('')), expires > 0 && pill('Disconnect', forget)];
 }
+const STATE = { ok: 'works', fix: 'needs a fix', off: 'not set up' };
+async function checkSetup() {
+  toast('Checking…', '', null, 60);
+  try {
+    const r = await api('POST', '/check');
+    bar.replaceChildren();
+    apply(r.state);
+    if ($('sheet').open) sheet('Setup check', r.found.map(f => h('div', { class: 'todo' }, h('strong', {}, `${f.name}: ${STATE[f.state]}`), h('p', {}, f.say))), pill('Back to Settings', settings), cancel());
+  } catch (e) { tell(e); }
+}
 function settings() {
   const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
   const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
@@ -43,6 +53,7 @@ function settings() {
     times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
     facebook(), linkedin(),
+    h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');
       try { apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }

@@ -28,7 +28,10 @@ type Job struct {
 }
 
 // Receipt is what a platform gives back for a post that went out.
-type Receipt struct{ ID, URL string }
+type Receipt struct {
+	ID, URL string
+	Warning string // what is not as the user wanted, although the post is out
+}
 
 // Publisher talks to the platforms, for one account at a time.
 type Publisher interface {

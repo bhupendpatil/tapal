@@ -59,6 +59,12 @@ func (a *App) Pages(ctx context.Context) ([]post.Login, error) {
 	return pages, nil
 }
 
+// Check asks for the Page itself, which works as long as the login does.
+func (a *App) Check(ctx context.Context, login post.Login) error {
+	var got struct{ ID string }
+	return a.call(ctx, login.Token, "GET", "/"+login.ID, url.Values{"fields": {"id"}}, &got)
+}
+
 // ends asks when the token ends and what it may do. Meta does not say whether a system user may ask this
 // about itself, so a refusal is not a problem: a token that has ended is noticed when it is used.
 func (a *App) ends(ctx context.Context) (time.Time, error) {

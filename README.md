@@ -34,6 +34,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - Never sends a post again when it is unsure whether it went out. It asks you to look first
 - Nothing can be scheduled in the past, and a post more than an hour late is held back
 - Drafts save themselves, and most actions can be undone
+- Alerts on your phone when a post fails or a login is about to end, and a setup check that says what is wrong
 - Backup and restore with one command
 
 **Yours**
@@ -184,6 +185,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
 | `internal/facebook/`, `internal/linkedin/` | Connecting to a platform, and posting there. Each platform gets a folder like this |
+| `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |
 | `internal/web/` | The web server: login, and every request from the page |
 | `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order |

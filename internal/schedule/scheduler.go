@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bhupendpatil/tapal/internal/post"
@@ -34,6 +35,10 @@ type Scheduler struct {
 	wg       sync.WaitGroup
 	Stop     context.Context // ends when Tapal stops; nil in tests
 	MediaDir string
+	Alert    func(context.Context, string) error // sends the user a message; nil without an address
+
+	alerting atomic.Bool
+	quiet    atomic.Int64 // no alert before this time
 }
 
 // Recover must run once at start-up, before the first Tick. Anything still marked as
@@ -81,6 +86,9 @@ func (s *Scheduler) Wait() { s.wg.Wait() }
 // Tick starts everything that is due: getting posts ready, sending them, checking on them, and comments.
 // The work itself happens in the background.
 func (s *Scheduler) Tick() error {
+	if err := s.alerts(); err != nil {
+		log.Printf("alerts: %v", err) // never a reason to hold back posts
+	}
 	now := s.Now()
 	if _, err := s.Store.DB.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ? AND next_try < ? AND prep <> 'preparing'
 		AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at < ?)`,
@@ -194,9 +202,9 @@ func (s *Scheduler) out(job post.Job, got post.Receipt, from string, at time.Tim
 		log.Printf("keeping a copy of what was sent: %v", err)
 	}
 	// Saved together, so a crash can never leave a live post without its comment waiting.
-	s.save(job.Target, `UPDATE targets SET status = ?, error = '', url = ?, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = 0, check_at = 0
+	s.save(job.Target, `UPDATE targets SET status = ?, error = ?, url = ?, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = 0, check_at = 0
 		WHERE id = ? AND post_id = ? AND status = ? AND attempt_at = ?`,
-		store.Published, got.URL, got.ID, comment, why, string(sent), job.Target, job.Post, from, job.Attempt.UnixMilli())
+		store.Published, got.Warning, got.URL, got.ID, comment, why, string(sent), job.Target, job.Post, from, job.Attempt.UnixMilli())
 }
 
 // check finds out what happened to a post that got no clear answer, where the platform allows it.

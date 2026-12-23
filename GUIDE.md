@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only LinkedIn profiles can [post for real](#posting-for-real).
+**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only Facebook Pages and LinkedIn profiles can [post for real](#posting-for-real).
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
@@ -10,7 +10,9 @@ Not installed yet? Start with the [README](README.md).
 - [Moving, copying and deleting](#moving-copying-and-deleting)
 - [Importing from folders](#importing-from-folders)
 - [When something needs you](#when-something-needs-you)
+- [Getting alerts on your phone](#getting-alerts-on-your-phone)
 - [What each platform takes](#what-each-platform-takes)
+- [Preparing Facebook](#preparing-facebook)
 - [Preparing LinkedIn](#preparing-linkedin)
 - [Posting for real](#posting-for-real)
 - [Common questions](#common-questions)
@@ -159,6 +161,23 @@ Tapal never guesses. When it is unsure whether a post went out, it asks you, so 
 
 **Try it safely.** In practice mode, a post with `[fail]` in its text fails on purpose, and one with `[unknown]` ends as **Check this**.
 
+## Getting alerts on your phone
+
+Tapal can send you a message when a post fails, is missed or needs a look, when a first comment is missing, and a week before a login ends. Each problem is told once. The message names the platform and the time, never what your post says.
+
+**With ntfy,** a free app that needs no account:
+
+1. Install **ntfy** on your phone from [ntfy.sh](https://ntfy.sh).
+2. In the app, subscribe to a topic with a long name that nobody can guess, such as `tapal-` and twenty random letters. Anyone who knows the name can read the messages.
+3. In `.env`, put `https://ntfy.sh/` and that name after `TAPAL_ALERT_URL=`.
+4. Restart Tapal, open **Settings** and choose **Check setup**. A test message arrives on your phone.
+
+**With Discord or Slack,** make a webhook there and put its address after `TAPAL_ALERT_URL=` instead. Treat it like a password. Any other service that takes plain text works too.
+
+Tapal can only send alerts while it is running. If the computer is off, you hear about missed posts once it is back.
+
+**Check setup** also tests your platform keys and logins, and says what to do about each problem. Tapal looks at your logins by itself once a day.
+
 ## What each platform takes
 
 Tapal checks these before it schedules, and says what is wrong.
@@ -300,7 +319,7 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 - After an unclear answer, Tapal looks on your Page by itself. If it cannot find the post, it says **Check this**, and you look yourself.
 - Reels and Stories have no alt text, because Facebook takes it only for photos in a normal post.
-- If Facebook does not take the cover of a Reel, the Reel still goes out, with a cover that Facebook picks.
+- If Facebook does not take the cover of a Reel, the Reel still goes out, with a cover that Facebook picks. Tap the post in Tapal to see this.
 - Facebook takes 30 Reels a day.
 
 **On LinkedIn**

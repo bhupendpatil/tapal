@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/store"
 )
 
 // App is the user's own developer app, for their profile. See docs/api/linkedin.md.
@@ -72,6 +73,30 @@ func (l *App) Finish(ctx context.Context, back, code string) (post.Login, error)
 	return post.Login{Token: token.Token, Expires: until, ID: "urn:li:person:" + who.Sub, Name: who.Name}, nil
 }
 
+// Check asks whose login this is, which works as long as the login does.
+func (l *App) Check(ctx context.Context, login post.Login) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", l.API+"/v2/userinfo", nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+login.Token)
+	var who struct{ Sub string }
+	err = l.do(req, &who)
+	var no answered
+	if errors.As(err, &no) && no.status == http.StatusUnauthorized {
+		return store.LoginEnded("LinkedIn")
+	}
+	return err
+}
+
+// answered is an answer other than success while logging in or checking a login.
+type answered struct {
+	status int
+	text   string
+}
+
+func (e answered) Error() string { return e.text }
+
 // do sends a request and reads the answer into v. Its errors never contain a secret.
 func (l *App) do(req *http.Request, v any) error {
 	res, err := l.http.Do(req)
@@ -89,7 +114,7 @@ func (l *App) do(req *http.Request, v any) error {
 			Message     string `json:"message"`
 		}
 		json.Unmarshal(body, &why) // without a reason, the status has to do
-		return fmt.Errorf("LinkedIn answered %s to %s: %q", res.Status, req.URL.Path, why.Description+why.Message)
+		return answered{res.StatusCode, fmt.Sprintf("LinkedIn answered %s to %s: %q", res.Status, req.URL.Path, why.Description+why.Message)}
 	}
 	if err := json.Unmarshal(body, v); err != nil {
 		return fmt.Errorf("reading LinkedIn's answer to %s: %w", req.URL.Path, err)

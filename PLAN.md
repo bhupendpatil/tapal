@@ -267,7 +267,7 @@ SQLite in the data folder, with media beside it. This is the target; `internal/s
 | `media` | random file name, original name, type, size, width, height, length |
 | `slots` | account, weekday, time |
 | `snippets` | saved hashtag groups and signatures |
-| `settings` | mock or live, time zone, X cap, alert address |
+| `settings` | mock or live, time zone, X cap |
 | `sessions` | hashed login session, expiry |
 
 Accounts have real IDs, so two accounts on one platform are possible later. Targets are changed in place, never deleted and made again. The `posts` table is never rebuilt, because that would delete its targets.
@@ -290,6 +290,7 @@ TAPAL_BASE_URL=              # HTTPS address of the dashboard, used for logins
 TAPAL_MEDIA_URL=             # public HTTPS address of the media port
 TAPAL_DATA_DIR=./data
 TAPAL_MOCK=true              # pretend to publish
+TAPAL_ALERT_URL=             # where alerts go; a secret, so not in the database
 
 META_SYSTEM_USER_TOKEN=      # Facebook and Instagram, tried first; needs no login address
 FACEBOOK_APP_ID=             # uploads videos; also for the fallback, Facebook Login for Business
@@ -366,9 +367,9 @@ Left: nothing.
 ### Phase 2, in order
 
 1. **LinkedIn profile, built:** connecting, live mode with its own data folder, text with hashtags, pictures with alt text, PDFs, carousels, video, first comment, every documented refusal, warnings before the login ends. **Left:** the real tests 3 and 4 below, and one image post without any text, which some report LinkedIn refuses.
-2. **Facebook Page, built:** connecting with a system user token, text, photos with alt text, video, Reels and Stories, covers, first comment, looking for a post after an unclear answer, the documented refusals. **Left, all needing a real Page:** whether a system user token may list Pages, upload a video and ask when it ends; one photo as `attached_media`; a cover on a Reel that is already out; a comment under a Reel. Not built: the weekly call that keeps an idle app's tokens alive, which belongs to the setup checker, and a warning in the page when a cover is refused.
+2. **Facebook Page, built:** connecting with a system user token, text, photos with alt text, video, Reels and Stories, covers, first comment, looking for a post after an unclear answer, the documented refusals. **Left, all needing a real Page:** whether a system user token may list Pages, upload a video and ask when it ends; one photo as `attached_media`; a cover on a Reel that is already out; a comment under a Reel.
 3. **LinkedIn options, built:** who can see a post (profiles only), no reposts, video cover. **Left for the real tests:** whether LinkedIn shows the cover, and a first comment on a post that only connections can see, on which its pages say nothing.
-4. Setup checker and alerts.
+4. **Setup check and alerts, built:** a button in Settings that tests keys, logins and the alert address and warns 60 days before the LinkedIn version ends; a daily look at every login, which also keeps an idle Meta app alive; one message for everything new that needs the user, without what the posts say; a warning on a Reel whose cover was refused. The media link joins the check with Instagram.
 5. **LinkedIn Page**, wanted next to the profile. The user applies with a second app; the steps are in `GUIDE.md`. LinkedIn gives no review time, and does not say whether its first tier (Development: 500 calls a day, 12 months) may make public posts. The code can be built against a stand-in server before the answer comes.
 
 ### Phase 0 checklist
@@ -397,7 +398,7 @@ Tests that decide what gets built, most important first:
 | LinkedIn does not allow a first comment on profiles without a restricted permission | Test in phase 0; otherwise Tapal shows the comment to paste, with a link to the post |
 | LinkedIn cuts a post off silently at an unescaped bracket | Escape all 15 reserved characters; test with a real post |
 | New Meta apps cannot use the separate Instagram login | Use a system user token, with Facebook Login for Business as the fallback |
-| Meta ends logins of apps that are idle for 90 days | Check every login once a week |
+| Meta ends logins of apps that are idle for 90 days | Tapal checks every login once a day |
 | LinkedIn rejects Page access | Personal profiles still work |
 | LinkedIn retires API versions after a year: 202611 ends on 2027-11-16, and then posting stops | Version in one constant; the setup checker warns 60 days before |
 | X changes its prices | Keep prices in one place and label them as estimates |

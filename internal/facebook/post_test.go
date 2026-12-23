@@ -222,7 +222,9 @@ func TestFacebookPosts(t *testing.T) {
 	goes(&post.Post{Media: []int64{a}, Options: post.Options{Kind: "story"}}, "https://www.facebook.com/1235")
 
 	f.on("/300/thumbnails", 400, `{"error":{"code":100,"message":"no"}}`)
-	goes(&post.Post{Text: "Out without its cover", Media: []int64{film}, Options: post.Options{Kind: "reel", Cover: cover}}, "https://www.facebook.com/reel/300")
+	if got := r.Goes("fb", &post.Post{Text: "Out without its cover", Media: []int64{film}, Options: post.Options{Kind: "reel", Cover: cover}}); got.Status != store.Published || got.URL != "https://www.facebook.com/reel/300" || !strings.Contains(got.Error, "did not take your cover") {
+		t.Fatalf("%+v", got)
+	}
 
 	f.status = []string{broken}
 	if got := r.Goes("fb", &post.Post{Text: "Bad film", Media: []int64{film}, Options: post.Options{Kind: "reel"}}); got.Status != store.Failed || !strings.Contains(got.Error, "could not process") {

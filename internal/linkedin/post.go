@@ -25,8 +25,11 @@ import (
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
-// LinkedIn retires a version after about a year: this one stops on 2027-11-16, and then posting fails until it is raised.
+// LinkedIn retires a version after about a year, and then posting fails until it is raised.
 const version = "202611"
+
+// Ends is when LinkedIn retires that version. Raise both together.
+var Ends = time.Date(2027, 11, 16, 0, 0, 0, 0, time.UTC)
 
 // Publisher posts to the user's own profile.
 type Publisher struct {

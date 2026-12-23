@@ -20,6 +20,7 @@ import (
 	"time"
 	_ "time/tzdata" // Windows and small containers have no time zones of their own
 
+	"github.com/bhupendpatil/tapal/internal/alert"
 	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
@@ -89,6 +90,17 @@ func serve(dir string) error {
 	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
 		fb = facebook.New(id, token)
 	}
+	var tell func(context.Context, string) error
+	if to := os.Getenv("TAPAL_ALERT_URL"); to != "" {
+		send, err := alert.To(to)
+		if err != nil {
+			return err
+		}
+		tell = send
+		if mode == "mock" {
+			tell = func(ctx context.Context, text string) error { return send(ctx, "Practice mode. "+text) }
+		}
+	}
 	var vault cipher.AEAD
 	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
 		var err error
@@ -130,7 +142,7 @@ func serve(dir string) error {
 		}
 		pub = live
 	}
-	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media")}
+	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media"), Alert: tell}
 	if err := sched.Recover(); err != nil {
 		return err
 	}
@@ -140,7 +152,7 @@ func serve(dir string) error {
 	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
 		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
 		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
-		Live:   mode == "live", Guide: guide, LinkedIn: li, Facebook: fb, Vault: vault}
+		Live:   mode == "live", Guide: guide, LinkedIn: li, Facebook: fb, Vault: vault, Alert: tell}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
@@ -153,6 +165,7 @@ func serve(dir string) error {
 			if err := store.CleanMedia(db, filepath.Join(dir, "media"), time.Now()); err != nil {
 				log.Printf("cleaning up: %v", err)
 			}
+			site.CheckLogins(ctx)
 			time.Sleep(24 * time.Hour)
 		}
 	}()

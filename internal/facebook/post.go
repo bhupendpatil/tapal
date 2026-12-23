@@ -243,14 +243,16 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 			return post.Receipt{}, err
 		}
 	}
+	out := receipt(j, id)
 	if have.Video != "" && j.CoverFile != "" {
 		// The Reel is out, so a cover that fails must not make it look unsent.
 		var done struct{}
 		if err := p.noticed(login, p.app.attach(ctx, login.Token, "/"+id+"/thumbnails", map[string]string{"is_preferred": "true"}, "source", j.CoverFile, &done)); err != nil {
 			log.Printf("the Reel is out, but without its cover: %v", err)
+			out.Warning = "Facebook did not take your cover, so it picked one. You can change it on Facebook."
 		}
 	}
-	return receipt(j, id), nil
+	return out, nil
 }
 
 // receipt links to what is out. Without a proper id there is nothing to link to or comment on.
