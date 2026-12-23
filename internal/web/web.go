@@ -1,0 +1,274 @@
+// Package web is the page and everything it can ask for.
+package web
+
+import (
+	"bytes"
+	"crypto/cipher"
+	"embed"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"log"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/bhupendpatil/tapal/internal/linkedin"
+	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/store"
+)
+
+//go:embed static
+var embedded embed.FS
+
+const (
+	sessionFor   = 30 * 24 * time.Hour
+	maxLogins    = 10 // wrong passwords allowed per minute
+	maxUpload    = 1 << 30
+	undoTime     = 6 * time.Second
+	maxTextBytes = 256 << 10
+	maxComment   = 1250 // LinkedIn's limit; Facebook allows more
+	maxAlt       = 1000
+)
+
+type Web struct {
+	Store    *store.Store
+	Password string
+	MediaDir string
+	Secure   bool
+	Live     bool          // posts for real
+	Guide    string        // GUIDE.md
+	Base     string        // the address that platforms send the user back to
+	Linkedin *linkedin.App // nil without its keys
+	Vault    cipher.AEAD   // nil without TAPAL_SECRET_KEY
+
+	mu     sync.Mutex
+	wrong  int
+	window time.Time
+	try    loginTry
+}
+
+type Account struct {
+	ID       string `json:"id"`
+	Platform string `json:"platform"`
+	Name     string `json:"name"`
+	Usual    string `json:"usual"`   // usual time to post, in the user's time zone
+	Expires  int64  `json:"expires"` // when its login ends, 0 if not connected
+}
+
+type Media struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	URL  string `json:"url"`
+}
+
+type State struct {
+	Live     bool            `json:"live"`
+	Zone     string          `json:"zone"`
+	Accounts []Account       `json:"accounts"`
+	Media    []Media         `json:"media"`
+	Ideas    []store.IdeaRow `json:"ideas"`
+	Posts    []*post.Post    `json:"posts"`
+}
+
+func (w *Web) Handler() http.Handler {
+	files, err := fs.Sub(embedded, "static")
+	if err != nil {
+		panic(err)
+	}
+	file := func(name string) http.HandlerFunc {
+		return func(rw http.ResponseWriter, r *http.Request) { http.ServeFileFS(rw, r, files, name) }
+	}
+	page, err := fs.ReadFile(files, "guide.html")
+	if err != nil {
+		panic(err)
+	}
+	guide := strings.Replace(string(page), "{{GUIDE}}", guideHTML(w.Guide), 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /style.css", file("style.css"))
+	mux.Handle("GET /js/", http.FileServerFS(files))
+	mux.HandleFunc("GET /login", file("login.html"))
+	mux.HandleFunc("GET /guide", func(rw http.ResponseWriter, r *http.Request) {
+		http.ServeContent(rw, r, "guide.html", time.Time{}, strings.NewReader(guide))
+	})
+	mux.HandleFunc("POST /login", w.login)
+	mux.HandleFunc("POST /logout", w.logout)
+	mux.HandleFunc("GET /{$}", w.private(w.home))
+	mux.HandleFunc("GET /state", w.private(func(rw http.ResponseWriter, r *http.Request) error { return w.reply(rw, 0) }))
+	mux.HandleFunc("POST /posts", w.private(w.savePost))
+	mux.HandleFunc("POST /import", w.private(w.readFolder))
+	mux.HandleFunc("POST /ideas", w.private(w.addIdea))
+	mux.HandleFunc("DELETE /posts/{id}", w.private(w.deletePost))
+	mux.HandleFunc("POST /posts/{id}/split", w.private(w.splitPost))
+	mux.HandleFunc("POST /ideas/{id}", w.private(w.editIdea))
+	mux.HandleFunc("POST /ideas/{id}/move", w.private(w.moveIdea))
+	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
+	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
+	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
+	mux.HandleFunc("POST "+connectPath, w.private(w.connect))
+	mux.HandleFunc("GET "+connectPath, w.private(w.connected))
+	mux.HandleFunc("DELETE "+connectPath, w.private(w.disconnect))
+	mux.HandleFunc("POST /media", w.private(w.upload))
+	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
+
+	// Refuses changes sent by other websites.
+	safe := http.NewCrossOriginProtection().Handler(mux)
+	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		h := rw.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "same-origin")
+		safe.ServeHTTP(rw, r)
+	})
+}
+
+// userError is safe to show in the browser. Anything else is logged and hidden.
+type userError struct{ msg string }
+
+func (e userError) Error() string { return e.msg }
+
+func (w *Web) fail(rw http.ResponseWriter, err error) {
+	var u userError
+	if errors.As(err, &u) {
+		http.Error(rw, u.msg, http.StatusBadRequest)
+		return
+	}
+	for _, known := range []error{store.ErrBusy, store.ErrCheck, store.ErrNoTarget, store.ErrNotFound, store.ErrSettled, store.ErrPosted, store.ErrNoComment, store.ErrOnly, store.ErrPast, store.ErrStale, store.ErrEdited} {
+		if errors.Is(err, known) {
+			msg := known.Error()
+			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)
+			return
+		}
+	}
+	log.Printf("web: %v", err)
+	http.Error(rw, "Something went wrong inside Tapal. Its log has the details.", http.StatusInternalServerError)
+}
+
+func (w *Web) state() (*State, error) {
+	st := &State{Live: w.Live, Accounts: []Account{}, Media: []Media{}}
+	rows, err := w.Store.DB.Query(`SELECT id, platform, name, usual, expires_at FROM accounts ORDER BY rowid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var a Account
+		if err := rows.Scan(&a.ID, &a.Platform, &a.Name, &a.Usual, &a.Expires); err != nil {
+			return nil, err
+		}
+		st.Accounts = append(st.Accounts, a)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	media, err := w.Store.DB.Query(`SELECT id, name, kind, file FROM media ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer media.Close()
+	for media.Next() {
+		var m Media
+		if err := media.Scan(&m.ID, &m.Name, &m.Kind, &m.URL); err != nil {
+			return nil, err
+		}
+		m.URL = "/media/" + m.URL
+		st.Media = append(st.Media, m)
+	}
+	if err := media.Err(); err != nil {
+		return nil, err
+	}
+	if st.Zone, err = w.Store.Zone(); err != nil {
+		return nil, err
+	}
+	if st.Ideas, err = w.Store.Ideas(); err != nil {
+		return nil, err
+	}
+	st.Posts, err = w.Store.Posts()
+	return st, err
+}
+
+// home sends the page with its posts already inside, so there is no loading screen.
+func (w *Web) home(rw http.ResponseWriter, r *http.Request) error {
+	st, err := w.state()
+	if err != nil {
+		return err
+	}
+	page, err := embedded.ReadFile("static/index.html")
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(st) // escapes <, > and &, so post text cannot close the script tag
+	if err != nil {
+		return err
+	}
+	rw.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_, err = rw.Write(bytes.Replace(page, []byte("{{STATE}}"), data, 1))
+	return ignoreClosed(err)
+}
+
+func (w *Web) reply(rw http.ResponseWriter, id int64) error {
+	st, err := w.state()
+	if err != nil {
+		return err
+	}
+	return writeJSON(rw, map[string]any{"id": id, "state": st})
+}
+
+func writeJSON(rw http.ResponseWriter, v any) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	rw.Header().Set("Content-Type", "application/json")
+	_, err = rw.Write(data)
+	return ignoreClosed(err)
+}
+
+// A browser that went away is not a fault, and it is too late to send an error page.
+func ignoreClosed(err error) error {
+	if err != nil {
+		log.Printf("web: sending reply: %v", err)
+	}
+	return nil
+}
+
+func readJSON(rw http.ResponseWriter, r *http.Request, v any) error {
+	if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, 16<<20)).Decode(v); err != nil {
+		return userError{"Tapal could not read that request."}
+	}
+	return nil
+}
+
+func pathID(r *http.Request) (int64, error) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		return 0, store.ErrNotFound
+	}
+	return id, nil
+}
+
+func (w *Web) saveSettings(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Zone  string            `json:"zone"`
+		Usual map[string]string `json:"usual"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	// "" and "Local" would mean the server's own zone.
+	if _, err := time.LoadLocation(in.Zone); err != nil || in.Zone == "" || in.Zone == "Local" {
+		return userError{"Pick a time zone from the list."}
+	}
+	for _, t := range in.Usual {
+		if _, err := time.Parse("15:04", t); t != "" && (err != nil || len(t) != 5) {
+			return userError{"A usual time looks like 19:30."}
+		}
+	}
+	if err := w.Store.SaveSettings(in.Zone, in.Usual); err != nil {
+		return err
+	}
+	return w.reply(rw, 0)
+}

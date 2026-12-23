@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/cipher"
+	_ "embed"
 	"errors"
 	"fmt"
 	"log"
@@ -18,7 +19,16 @@ import (
 	"syscall"
 	"time"
 	_ "time/tzdata" // Windows and small containers have no time zones of their own
+
+	"github.com/bhupendpatil/tapal/internal/linkedin"
+	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/schedule"
+	"github.com/bhupendpatil/tapal/internal/store"
+	"github.com/bhupendpatil/tapal/internal/web"
 )
+
+//go:embed GUIDE.md
+var guide string
 
 func main() {
 	log.SetFlags(log.LstdFlags)
@@ -34,18 +44,18 @@ func run() error {
 	dir := cmp.Or(os.Getenv("TAPAL_DATA_DIR"), "data")
 	switch args := os.Args[1:]; {
 	case len(args) == 1 && args[0] == "key":
-		fmt.Println("TAPAL_SECRET_KEY=" + newKey())
+		fmt.Println("TAPAL_SECRET_KEY=" + store.NewKey())
 		return nil
 	case len(args) == 0:
 		return serve(dir)
 	case len(args) == 2 && args[0] == "backup":
-		if err := Backup(dir, args[1]); err != nil {
+		if err := store.Backup(dir, args[1]); err != nil {
 			return err
 		}
 		log.Printf("saved %s from the folder %s. Keep a copy of your .env as well: it is not inside.", args[1], dir)
 		return nil
 	case len(args) == 2 && args[0] == "restore", len(args) == 3 && args[0] == "restore" && args[2] == "keep-schedule":
-		if err := Restore(dir, args[1], time.Now(), len(args) == 3); err != nil {
+		if err := store.Restore(dir, args[1], time.Now(), len(args) == 3); err != nil {
 			return err
 		}
 		if len(args) == 2 {
@@ -70,18 +80,18 @@ func serve(dir string) error {
 	default:
 		return errors.New("set TAPAL_MOCK in .env to true, to practise, or to false, to post for real")
 	}
-	var linkedin *LinkedIn
+	var app *linkedin.App
 	if id, secret := os.Getenv("LINKEDIN_CLIENT_ID"), os.Getenv("LINKEDIN_CLIENT_SECRET"); id != "" && secret != "" {
-		linkedin = newLinkedIn(id, secret)
+		app = linkedin.New(id, secret)
 	}
 	var vault cipher.AEAD
 	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
 		var err error
-		if vault, err = newVault(key); err != nil {
+		if vault, err = store.NewVault(key); err != nil {
 			return err
 		}
 	}
-	if mode == "live" && (linkedin == nil || vault == nil) {
+	if mode == "live" && (app == nil || vault == nil) {
 		return errors.New("to post for real, fill in LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET and TAPAL_SECRET_KEY in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
@@ -93,33 +103,33 @@ func serve(dir string) error {
 	if err != nil {
 		return err
 	}
-	store, err := OpenStore(filepath.Join(dir, "tapal.db"))
+	db, err := store.Open(filepath.Join(dir, "tapal.db"))
 	if err != nil {
 		return err
 	}
-	defer store.Close()
-	if err := store.UseMode(mode); err != nil {
+	defer db.Close()
+	if err := db.UseMode(mode); err != nil {
 		return err
 	}
-	if err := addAccounts(store); err != nil {
+	if err := store.AddAccounts(db); err != nil {
 		return err
 	}
-	var pub Publisher = mockPublisher{}
+	var pub post.Publisher = schedule.Mock{}
 	if mode == "live" {
-		pub = livePublisher{"li": linkedInPublisher{linkedin, store, vault, sleep}}
+		pub = schedule.Live{"li": linkedin.NewPublisher(app, db, vault)}
 	}
-	sched := &Scheduler{store: store, pub: pub, now: time.Now, mediaDir: filepath.Join(dir, "media")}
+	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media")}
 	if err := sched.Recover(); err != nil {
 		return err
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	web := &Web{store: store, password: password, mediaDir: filepath.Join(dir, "media"),
-		secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
-		base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
-		live:   mode == "live", linkedin: linkedin, vault: vault}
-	srv := &http.Server{Handler: web.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
+		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
+		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
+		Live:   mode == "live", Guide: guide, Linkedin: app, Vault: vault}
+	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("web server: %v", err)
@@ -128,7 +138,7 @@ func serve(dir string) error {
 	}()
 	go func() {
 		for {
-			if err := CleanMedia(store, filepath.Join(dir, "media"), time.Now()); err != nil {
+			if err := store.CleanMedia(db, filepath.Join(dir, "media"), time.Now()); err != nil {
 				log.Printf("cleaning up: %v", err)
 			}
 			time.Sleep(24 * time.Hour)

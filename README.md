@@ -178,22 +178,19 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | Where | What is in it |
 |---|---|
 | `main.go` | Starting up, `.env`, commands |
-| `linkedin.go`, `linkedin_post.go` | Logging in to LinkedIn, and posting there |
-| `accounts.go`, `web_connect.go`, `crypto.go` | Connected accounts, with their logins encrypted |
-| `web.go`, `login.go` | The web server, pages, settings, login |
-| `web_posts.go`, `web_ideas.go` | Requests from the page about posts and ideas |
-| `store.go`, `schema.go` | Opening the database, its tables and upgrades |
-| `posts.go`, `ideas.go` | Saving and reading posts and ideas |
-| `scheduler.go`, `prepare.go` | Sending what is due, and getting files ready before that |
-| `publisher.go`, `mock.go` | What every platform has to offer, and the practice one |
-| `limits.go` | What each platform accepts |
-| `media.go`, `picture.go`, `video.go`, `carousel.go` | Uploads, converting pictures, reading videos, making LinkedIn carousels |
-| `folder.go`, `backup.go`, `guide.go` | Folder import, backup and restore, the guide page |
-| `static/` | The page. `static/js/` has one file for each part of it, and `index.html` loads them in order |
+| `internal/post/` | What a post is, and what every platform has to offer (`Publisher`) |
+| `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
+| `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
+| `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
+| `internal/linkedin/` | Logging in to LinkedIn, and posting there. Each platform gets a folder like this |
+| `internal/folder/` | Reading ideas from folders |
+| `internal/web/` | The web server: login, and every request from the page |
+| `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order |
+| `internal/testkit/` | What the tests share: a pretend platform, a clock, test pictures |
 | `docs/api/` | What each platform's API allows, with sources |
 | `deploy/` | The service file for a server |
 
-Tests sit next to the code: `posts.go` has `posts_test.go`. What they share is in `helpers_test.go`.
+Tests sit next to the code: `posts.go` has `posts_test.go`.
 
 ## Help and changes
 

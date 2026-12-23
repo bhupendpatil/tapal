@@ -47,7 +47,7 @@ How long publishing takes after that depends on the platform.
 
 ### Limits checked before scheduling
 
-The server checks these, not only the browser, because folder import and the API skip the browser. `limits.go` holds them, and `testdata/lengths.json` keeps the text counting of the page and the server the same.
+The server checks these, not only the browser, because folder import and the API skip the browser. `internal/media/limits.go` holds them, and `testdata/lengths.json` beside it keeps the text counting of the page and the server the same.
 
 | | Text | Images | Video | Other |
 |---|---|---|---|---|
@@ -57,7 +57,7 @@ The server checks these, not only the browser, because folder import and the API
 | LinkedIn | 3,000 UTF-16 units | JPG, PNG, GIF, 36 megapixels | MP4, 500 MB, 3 s to 30 min | PDF 100 MB, 300 pages, title required |
 | X | 280 weighted; link 23, emoji 2; 25,000 with Premium | JPG, PNG, WebP, 5 MB; GIF 15 MB | MP4 or MOV, 512 MB, 20 min | 1 cashtag |
 
-Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. So is an Instagram feed picture outside 4:5 to 1.91:1, because cropping is the user's choice. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
+Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`internal/media/picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. So is an Instagram feed picture outside 4:5 to 1.91:1, because cropping is the user's choice. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
 
 Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters come with the X connection.
 
@@ -142,7 +142,7 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 
 ## 4. Screens and UI
 
-The design is the user-approved **Day Strip**, in `static/`: cream and postbox red, rounded shapes, one colour per platform, large pictures, few words.
+The design is the user-approved **Day Strip**, in `internal/web/static/`: cream and postbox red, rounded shapes, one colour per platform, large pictures, few words.
 
 1. **Login**
 2. **Home:** a write box, the Day Strip (the next 14 days, with dots for posts and **+** for free days), then the coming posts as cards. The strip stays visible while scrolling, so a card can be dragged onto a day. Problems sit behind one small "to fix" button. Month view is one tap away.
@@ -237,7 +237,7 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
   x/              caption.md  cover.png
 ```
 
-The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test. `folder.go` reads folders this way, and Import adds the chosen ideas as drafts.
+The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test. `internal/folder` reads folders this way, and Import adds the chosen ideas as drafts.
 
 - **Folders:** `facebook`, `instagram`, `threads`, `linkedin`, `linkedin-page`, `x`. Others are listed as ignored.
 - **Caption:** the first block of quoted lines (`>`), including empty lines inside it. Without quotes, everything before the first heading.
@@ -254,7 +254,7 @@ The first version of these rules was tried on a real month of 131 platform folde
 
 ## 7. Data
 
-SQLite in the data folder, with media beside it. This is the target; `schema.go` holds what exists today.
+SQLite in the data folder, with media beside it. This is the target; `internal/store/schema.go` holds what exists today.
 
 | Table | Holds |
 |---|---|
@@ -334,10 +334,10 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-facebook.go  instagram.go  threads.go  x.go    each a Publisher, as in publisher.go; see linkedin_post.go
+internal/facebook  internal/instagram  internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/linkedin
 ```
 
-All Go files stay in one package. Splitting them into packages would mean making most of the code public between them, for no gain at this size.
+Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
 
 Tests cover status changes, stopping at each publishing step, restart recovery, time zones, backup and restore, encryption, login, the speed targets, and each platform against a fake API server.
 
@@ -355,7 +355,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-Phases 1 and 1b do not wait for phase 0. Phase 2 does. LinkedIn profiles are built and wait for their first real post. Every other platform exists only in mock mode.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles are built and wait for their first real post. Every other platform exists only in mock mode.
 
 ### Phase 1b, in order
 
