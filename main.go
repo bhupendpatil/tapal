@@ -28,6 +28,7 @@ import (
 	"github.com/bhupendpatil/tapal/internal/schedule"
 	"github.com/bhupendpatil/tapal/internal/store"
 	"github.com/bhupendpatil/tapal/internal/web"
+	"github.com/bhupendpatil/tapal/internal/x"
 )
 
 //go:embed GUIDE.md
@@ -64,6 +65,7 @@ func run() error {
 		if len(args) == 2 {
 			log.Printf("Posts still to come are now drafts, so none goes out twice. If nothing was posted since this backup, restore it with: tapal restore %s keep-schedule", args[1])
 		}
+		log.Print("If you post to X: what it cost since this backup is not counted any more. Compare with console.x.com, and lower your limit in Settings for the rest of this month.")
 		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", dir)
 		return nil
 	}
@@ -99,6 +101,8 @@ func serve(dir string) error {
 	if id, secret := os.Getenv("THREADS_APP_ID"), os.Getenv("THREADS_APP_SECRET"); id != "" && secret != "" {
 		th = meta.NewThreads(id, secret)
 	}
+	xID, xSecret := os.Getenv("X_CLIENT_ID"), os.Getenv("X_CLIENT_SECRET")
+	hasX := xID != "" && xSecret != ""
 	var links *public.Links
 	if to := os.Getenv("TAPAL_MEDIA_URL"); to != "" {
 		var err error
@@ -124,7 +128,7 @@ func serve(dir string) error {
 			return err
 		}
 	}
-	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil || vault == nil) {
+	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil && !hasX || vault == nil) {
 		return errors.New("to post for real, fill in TAPAL_SECRET_KEY and the keys of a platform in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
@@ -153,6 +157,10 @@ func serve(dir string) error {
 	if err := store.AddAccounts(db); err != nil {
 		return err
 	}
+	var xApp *x.App
+	if hasX {
+		xApp = x.New(xID, xSecret, db, vault)
+	}
 	var pub post.Publisher = schedule.Mock{}
 	if mode == "live" {
 		live := schedule.Live{}
@@ -169,6 +177,9 @@ func serve(dir string) error {
 		if th != nil {
 			live["th"] = meta.NewThreadsPublisher(th, db, vault, links)
 		}
+		if xApp != nil {
+			live["x"] = x.NewPublisher(xApp)
+		}
 		pub = live
 	}
 	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media"), Alert: tell}
@@ -182,6 +193,9 @@ func serve(dir string) error {
 		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
 		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
 		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Threads: th, Links: links, Vault: vault, Alert: tell}
+	if xApp != nil { // a nil *x.App in there would not count as nil
+		site.X = xApp
+	}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {

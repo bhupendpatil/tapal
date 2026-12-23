@@ -8,7 +8,8 @@ const place = z => z.replace(/[^/]+$/, c => CITY[c] || c).replace(/_/g, ' ').rep
 const DOOR = {
   li: { at: '/connect/linkedin', on: 'LinkedIn', title: 'LinkedIn profile', button: 'Connect LinkedIn', it: 'LinkedIn', what: 'account' },
   lp: { at: '/connect/linkedin-page', on: 'LinkedIn', title: 'LinkedIn Page', button: 'Connect LinkedIn Page', it: 'Your LinkedIn Page', what: 'Page' },
-  th: { at: '/connect/threads', on: 'Threads', title: 'Threads', button: 'Connect Threads', it: 'Threads', what: 'account' },
+  th: { at: '/connect/threads', on: 'Threads', title: 'Threads', button: 'Connect Threads', it: 'Threads', what: 'account', renews: true },
+  x: { at: '/connect/x', on: 'X', title: 'X', button: 'Connect X', it: 'X', what: 'account', renews: true },
 };
 const LOGIN = {
   connected: id => `${ACC[id].name} is connected as ${ACC[id].who}.`,
@@ -16,7 +17,7 @@ const LOGIN = {
   cancelled: id => `${DOOR[id].on} was not connected, because you cancelled.`,
   expired: id => `That login took too long or was already used. Connect ${DOOR[id].on} again.`,
   other: id => `That is a different ${DOOR[id].on} ${DOOR[id].what}. Disconnect ${ACC[id].who} first.`,
-  none: id => id === 'th' ? 'Threads did not give every permission. Connect again, and allow everything it asks for.' : 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.',
+  none: id => id === 'lp' ? 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.' : `${DOOR[id].on} did not give every permission. Connect again, and allow everything it asks for.`,
   failed: id => `${DOOR[id].on} could not be connected. Try again. Tapal's log has the details.`,
 };
 function login(id) {
@@ -24,7 +25,7 @@ function login(id) {
   const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { tell(e); } };
   const forget = async () => { try { apply((await api('DELETE', d.at)).state); settings(); toast(`${d.it} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
   return [h('h3', {}, d.title),
-    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${id === 'th' ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
+    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
     pill(expires ? 'Connect again' : d.button, connect), expires > 0 && pill('Disconnect', forget)];
 }
 // For a Tapal without an https address of its own, which is all that Threads sends people back to.
@@ -71,6 +72,16 @@ async function checkSetup() {
     if ($('sheet').open) sheet('Setup check', r.found.map(f => h('div', { class: 'todo' }, h('strong', {}, `${f.name}: ${STATE[f.state]}`), h('p', {}, f.say))), pill('Back to Settings', settings), cancel());
   } catch (e) { tell(e); }
 }
+const spentSay = () => `${usd(xCosts.spent)} of ${usd(xCosts.cap)} this month.`;
+async function saveLimit() {
+  apply((await api('POST', '/settings/x-limit', { limit: $('s-limit').valueAsNumber })).state);
+  $('s-limit').defaultValue = $('s-limit').value;
+  $('s-spent').textContent = spentSay();
+}
+const xSection = () => [h('h3', {}, 'X costs'), h('p', { id: 's-spent' }, spentSay()),
+  h('p', {}, "This is Tapal's own estimate. The console of X has the real figure. Posts that would go over your limit are stopped. With a limit of 0, nothing goes out on X.", !live && ' Tapal is in practice mode, so posts cost nothing. Connecting X costs about $0.01.'),
+  h('label', { class: 'field' }, 'Monthly limit in dollars', h('input', { id: 's-limit', type: 'number', inputmode: 'decimal', min: 0, max: 10000, step: 0.01, value: (xCosts.cap / 1e6).toFixed(2) })),
+  pill('Save limit', () => saveLimit().then(() => toast('Limit saved.'), tell))];
 function settings() {
   const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
   const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
@@ -80,11 +91,12 @@ function settings() {
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
     times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
-    meta('fb'), meta('ig'), login('th'), login('li'), login('lp'),
+    meta('fb'), meta('ig'), login('th'), login('x'), login('li'), login('lp'),
+    xSection(),
     h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');
-      try { apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }
+      try { if ($('s-limit').value !== $('s-limit').defaultValue || $('s-limit').validity.badInput) await saveLimit(); apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }
     }, 'primary'), cancel());
 }
 $('settings').onclick = settings;

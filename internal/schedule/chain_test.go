@@ -278,3 +278,26 @@ func TestChainThatTakesHours(t *testing.T) {
 	ticks(r, 4)
 	r.Want(p.ID, store.Published, 3)
 }
+
+// The rest of a chain must not go under a post of another account.
+func TestChainAfterDisconnect(t *testing.T) {
+	r, p := chainRig(t, "one", "two", "three")
+	r.Must(r.Store.SavePost(p, false))
+	r.Tick()
+	out := len(r.Pub.Sent)
+	if out == 0 || out == 3 {
+		t.Fatal(out, "parts are out")
+	}
+	r.Must(r.Store.ForgetLogin("th"))
+	again, err := r.Store.Posts()
+	r.Must(err)
+	again[0].Date = r.Clock.Add(time.Minute)
+	if err := r.Store.SavePost(again[0], false); !errors.Is(err, store.ErrNoLink) {
+		t.Error(err)
+	}
+	r.Clock = r.Clock.Add(2 * time.Minute)
+	ticks(r, 3)
+	if len(r.Pub.Sent) != out {
+		t.Error(texts(r.Pub.Sent))
+	}
+}

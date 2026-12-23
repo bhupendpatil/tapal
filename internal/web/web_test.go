@@ -91,3 +91,72 @@ func TestLiveModeNeedsAConnection(t *testing.T) {
 	connect(time.Now().Add(-time.Minute))
 	c.want(c.do("POST", "/posts", body), 400, "login has ended")
 }
+
+func TestXLimit(t *testing.T) {
+	c, w := newClient(t)
+	const path = "/settings/x-limit"
+	c.want(c.do("POST", path, `{"limit":1}`), 401, "")
+	c.login("correct horse")
+	c.want(c.do("GET", "/state", ""), 200, `"x":{"spent":0,"cap":5000000}`)
+	if _, err := w.Store.Spend("post", 1, 15_000, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for limit, want := range map[string]string{"7.5": "7500000", "0.29": "290000", "1.15": "1150000", "0": "0", "10000": "10000000000", "9999.99": "9999990000"} {
+		c.want(c.do("POST", path, `{"limit":`+limit+`}`), 200, `"x":{"spent":15000,"cap":`+want+`}`)
+		c.want(c.do("GET", "/state", ""), 200, `"cap":`+want+`}`)
+	}
+	c.want(c.do("POST", path, `{"limit":2}`), 200, "")
+	for _, bad := range []string{`{"limit":-1}`, `{"limit":-0.001}`, `{"limit":10000.01}`, `{"limit":0.015}`, `{"limit":1e-9}`, `{"limit":null}`, `{}`} {
+		c.want(c.do("POST", path, bad), 400, "from 0 to 10000")
+	}
+	for _, bad := range []string{`{"limit":"5"}`, `{"limit":1e999}`, `{"limit":NaN}`, ""} {
+		c.want(c.do("POST", path, bad), 400, "")
+	}
+	c.want(c.do("GET", "/state", ""), 200, `"cap":2000000}`)
+}
+
+func TestXPostOverTheWholeLimit(t *testing.T) {
+	c, w := newClient(t)
+	if err := store.AddAccounts(w.Store); err != nil {
+		t.Fatal(err)
+	}
+	vault, err := store.NewVault(store.NewKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Store.SaveLogin("x", post.Login{Token: "TOKEN", Expires: time.Now().Add(time.Hour), ID: "1", Name: "@me"}, vault); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Store.DB.Exec(`INSERT INTO media (id, name, kind, file, size) VALUES (1, 'a', 'image', 'a.gif', 1), (2, 'b', 'video', 'b.mp4', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	limit := func(n int64) {
+		t.Helper()
+		if err := w.Store.SetCap(n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x := func(text, rest string) string {
+		return strings.Replace(postJSON(time.Hour, text, rest), `"fb"`, `"x"`, 1)
+	}
+	c.login("correct horse")
+	limit(0)
+	c.want(c.do("POST", "/posts", x("hi", "")), 200, "") // practising costs nothing
+	w.Live = true
+	c.want(c.do("POST", "/posts", x("hi", "")), 400, "X would charge about $0.015 for this, and your limit is $0.00 for a whole month")
+	c.want(c.do("POST", "/posts", x("hi", `,"draft":true`)), 200, "")
+	limit(20_000)
+	if _, err := w.Store.Spend("post", 1, 20_000, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	c.want(c.do("POST", "/posts", x("hi", "")), 200, "") // next month there is money again
+	c.want(c.do("POST", "/posts", x("hi", `,"comment":" "`)), 200, "")
+	c.want(c.do("POST", "/posts", x("hi", `,"comment":"more"`)), 400, "$0.03 ")
+	c.want(c.do("POST", "/posts", x("see example.com", "")), 400, "$0.20 ")
+	c.want(c.do("POST", "/posts", x("see example.com", `,"per":{"x":"hi"}`)), 200, "")
+	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":"A cat"}`)), 200, "") // exactly the limit
+	limit(19_999)
+	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":"A cat"}`)), 400, "$0.02 ")
+	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":" "}`)), 200, "")
+	c.want(c.do("POST", "/posts", x("hi", `,"media":[2],"alt":{"2":"A film"}`)), 200, "")
+}

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io/fs"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -48,6 +49,7 @@ type Web struct {
 	LinkedInPage *linkedin.App                       // the second app; nil without its keys
 	Facebook     *meta.App                           // nil without its keys
 	Threads      *meta.Threads                       // nil without its keys
+	X            loginApp                            // nil without its keys
 	Links        *public.Links                       // nil without TAPAL_MEDIA_URL
 	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
 	Alert        func(context.Context, string) error // nil without an address
@@ -81,6 +83,13 @@ type State struct {
 	Media    []Media         `json:"media"`
 	Ideas    []store.IdeaRow `json:"ideas"`
 	Posts    []*post.Post    `json:"posts"`
+	X        XCosts          `json:"x"`
+}
+
+// XCosts is in millionths of a dollar.
+type XCosts struct {
+	Spent int64 `json:"spent"` // this month
+	Cap   int64 `json:"cap"`
 }
 
 func (w *Web) Handler() http.Handler {
@@ -117,6 +126,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
+	mux.HandleFunc("POST /settings/x-limit", w.private(w.saveXLimit))
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
 	mux.HandleFunc("POST "+connectPath, w.private(w.connect(w.profile)))
 	mux.HandleFunc("GET "+connectPath, w.private(w.connected(w.profile)))
@@ -133,6 +143,9 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("GET /connect/threads", w.private(w.connected(w.threads)))
 	mux.HandleFunc("POST /connect/threads/paste", w.private(w.pasted(w.threads)))
 	mux.HandleFunc("DELETE /connect/threads", w.private(w.disconnect("th")))
+	mux.HandleFunc("POST /connect/x", w.private(w.connect(w.x)))
+	mux.HandleFunc("GET /connect/x", w.private(w.connected(w.x)))
+	mux.HandleFunc("DELETE /connect/x", w.private(w.disconnect("x")))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 
@@ -206,6 +219,9 @@ func (w *Web) state() (*State, error) {
 		return nil, err
 	}
 	if st.Ideas, err = w.Store.Ideas(); err != nil {
+		return nil, err
+	}
+	if st.X.Spent, st.X.Cap, err = w.Store.Costs(time.Now()); err != nil {
 		return nil, err
 	}
 	st.Posts, err = w.Store.Posts()
@@ -290,6 +306,22 @@ func (w *Web) saveSettings(rw http.ResponseWriter, r *http.Request) error {
 		}
 	}
 	if err := w.Store.SaveSettings(in.Zone, in.Usual); err != nil {
+		return err
+	}
+	return w.reply(rw, 0)
+}
+
+func (w *Web) saveXLimit(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		Limit *float64 `json:"limit"` // in dollars
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	if in.Limit == nil || *in.Limit < 0 || *in.Limit > 10_000 || math.Round(*in.Limit*100)/100 != *in.Limit {
+		return userError{"The limit for X is an amount in dollars from 0 to 10000, such as 5 or 7.50."}
+	}
+	if err := w.Store.SetCap(int64(math.Round(*in.Limit*100)) * 10_000); err != nil {
 		return err
 	}
 	return w.reply(rw, 0)

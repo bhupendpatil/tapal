@@ -59,7 +59,7 @@ The server checks these, not only the browser, because folder import and the API
 
 Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`internal/media/picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. So is an Instagram feed picture outside 4:5 to 1.91:1, because cropping is the user's choice. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
 
-Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters come with the X connection.
+Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters are not built.
 
 ### Alt text
 
@@ -356,7 +356,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages, Instagram and Threads are built and wait for their first real post. Every other platform exists only in mock mode.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages, Instagram, Threads and X are built and wait for their first real post.
 
 ### Phase 1b, in order
 
@@ -379,6 +379,13 @@ Left: nothing.
 3. **Instagram options, built:** Reels tab only, AI label, paid partnership label. A direct upload takes neither the first nor the last, so those Reels go through the public address. Meta does not say whether a Story can have the labels, so Tapal refuses them there. **Left for the real tests:** the labels on a carousel, where the paid label is only documented for posts in general, and whether both show. Naming the sponsor (`branded_content_sponsor_ids`) comes if someone asks.
 4. **Threads, built:** login through Threads' own page, renewed every week; text, pictures, videos and carousels with alt text, topics, who can reply, AI label, first reply, the documented refusals. The container says whether a post is out, and publishing it again returns the same post, so an unclear answer always gets settled. Threads sends nobody back to `localhost`, so without an https address the user copies the final address into Tapal. **Left, all needing a real account:** whether the app settings take `https://tapal.example/connect/threads`, whether a `*.ts.net` address works, how Hindi letters count, and which app the use case can be added to.
 5. **Chains, built for Threads:** a post in several parts, each with its own text and files, and a button that splits a long text. Every part goes through the same three steps as a post, so a part whose answer got lost is checked before anything else is sent. The parts that are out are locked on the server too. After a problem the user sends the rest or leaves it. X gets them in phase 4, if its test passes; `post.Chains` and `chains` in `base.js` decide who has them. **Left for the real test:** whether a part can follow the one before it within seconds.
+
+### Phase 4, in order
+
+1. **X, built:** connecting with a login that renews itself, text, up to 20 photos, GIF, video, alt text, who can reply, AI and paid labels, first reply, looking for a post after an unclear answer, the documented refusals. `127.0.0.1` works without https, `localhost` does not. **Left, all needing a real account:** a first reply under your own post, more than 4 photos, alt text on a GIF, whether X honours the `Idempotency-Key`, `tweet.fields` against `post.fields`, and whether the 6 months of a login start again at each renewal.
+2. **Costs, built:** every charge is written down just before X is asked and taken back only if X certainly charged nothing; a monthly limit that starts at $5; the price while writing. **Left:** comparing with X's bill, above all what counts as a link and whether uploads are free.
+3. **Chains on X:** the publisher can do them. `post.Chains` and `chains` in `base.js` say no until the real test of a two-part chain works.
+4. **Premium texts** of up to 25,000 characters: not built.
 
 ### Phase 0 checklist
 

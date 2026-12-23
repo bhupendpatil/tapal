@@ -197,14 +197,18 @@ function drawOptions() {
   $('c-sees-box').hidden = !w.acc.includes('li');
   $('c-sees').value = o.connections ? '1' : '';
   $('c-reposts').value = o.noReposts ? '1' : '';
-  const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media), th = w.acc.includes('th');
-  $('c-meta').hidden = !(ig || th || fbAI);
-  $('c-meta').querySelector('summary').textContent = `More ${new Intl.ListFormat('en').format([ig && 'Instagram', th && 'Threads', fbAI && 'Facebook'].filter(Boolean))} options`;
+  const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media), th = w.acc.includes('th'), x = w.acc.includes('x'), list = names => new Intl.ListFormat('en').format(names.filter(Boolean));
+  $('c-meta').hidden = !(ig || th || x || fbAI);
+  $('c-meta').querySelector('summary').textContent = `More ${list([ig && 'Instagram', th && 'Threads', x && 'X', fbAI && 'Facebook'])} options`;
   $('c-feed-box').hidden = !(ig && video && w.media.length === 1 && o.kind !== 'story');
-  $('c-paid-box').hidden = !ig;
-  $('c-replies-box').hidden = !th;
+  $('c-paid-box').hidden = !(ig || x);
+  $('c-replies-box').hidden = !(th || x);
+  $('c-replies-on').textContent = list([th && 'Threads', x && 'X']);
+  // A choice that only one of them has goes away without it, unless it is still picked: then issue() asks for another.
+  for (const el of $('c-replies').options) el.hidden = el.disabled = (el.value === 'followers' && !th || el.value === 'verified' && !x) && el.value !== o.replies;
   $('c-replies').value = o.replies || '';
   $('c-ai-note').hidden = !(o.ai && fb && !fbAI);
+  $('c-ai-x').hidden = !(o.ai && x && !w.media.length);
   for (const [id, k] of META) $(id).value = o[k] ? '1' : '';
   $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
 }
@@ -236,8 +240,11 @@ function look() {
   $('c-issue').hidden = !bad;
   $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], bad[2])].filter(Boolean) : []));
   $('c-cost').hidden = !w.acc.includes('x');
-  const price = t => t.trim() ? hasLink(t) ? .2 : .015 : 0, cost = (price(textOf('x')) || .015) + price(w.comment) + .005 * w.media.filter(m => altOf(w, m).trim()).length;
-  $('c-cost').textContent = `X charges about $${+cost.toFixed(3)} for this${hasLink(textOf('x') + ' ' + w.comment) ? ', mostly for the link' : ''}.`;
+  const cost = xCost(textOf('x'), w.comment, w.media.filter(m => m.kind === 'image' && altOf(w, m).trim()).length), { spent, cap } = xCosts;
+  const month = d => d.toLocaleDateString('sv-SE', { timeZone: zone }).slice(0, 7), over = cost > cap ? `Your limit is ${usd(cap)} for a whole month, so it would be stopped. You can raise it in Settings.`
+    : spent + cost > cap && month(w.date) === month(now()) ? `Only ${usd(Math.max(0, cap - spent))} is left of your limit this month, so it would be stopped. Raise the limit in Settings, or pick a day next month.` : '';
+  $('c-cost').className = over && 'issue';
+  $('c-cost').textContent = `X charges about ${usd(cost)} for this${[textOf('x'), w.comment].some(hasLink) ? ', mostly for the link' : [textOf('x'), w.comment].some(t => MAYBE_LINK.test(t)) ? ', because X may take a word with a dot in it for a link' : ''}. ${over}`;
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
   const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), w.options, w.date.toDateString()]);
   if (w.acc.length && box.dataset.key === key) {

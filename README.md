@@ -6,7 +6,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, Instagram, Threads, LinkedIn profiles and LinkedIn Pages so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). X comes later.
+> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, Instagram, Threads, X, LinkedIn profiles and LinkedIn Pages, and it is new, so [start with a small post](GUIDE.md#posting-for-real).
 
 [What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
@@ -20,7 +20,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - A separate version for one platform, with its own text, files and time
 - Photos, videos, GIFs and PDFs, plus Reels, Stories and LinkedIn swipe carousels
 - Chains on Threads, with a button that splits a long text
-- Alt text, first comments and replies, video covers, Threads topics, who can reply on Threads, AI and paid partnership labels, and who can see a LinkedIn post
+- Alt text, first comments and replies, video covers, Threads topics, who can reply on Threads and X, AI and paid partnership labels, and who can see a LinkedIn post
 - Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 
 **Planning**
@@ -36,6 +36,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - Nothing can be scheduled in the past, and a post more than an hour late is held back
 - Drafts save themselves, and most actions can be undone
 - Alerts on your phone when a post fails or a login is about to end, and a setup check that says what is wrong
+- An estimate of what X charges for each post, and a monthly limit that stops posts over it
 - Backup and restore with one command
 
 **Yours**
@@ -125,6 +126,7 @@ systemctl enable --now tapal
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET` | Keys of your own X app. X charges for each post. The [guide](GUIDE.md#preparing-x) shows how to get them |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
 
 Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.
@@ -153,6 +155,8 @@ Each backup needs a new file name. Keep it on another machine, together with a c
 2. Rename your data folder, for example from `data` to `data-old`. Tapal never restores over existing posts.
 3. Run `./tapal restore my-backup.zip`
 4. Start Tapal. Posts still to come are now drafts, so nothing goes out twice. Schedule them again, and look at anything marked **Check this**.
+
+If you post to X, Tapal has forgotten what it cost since the backup. Compare with the console of X, and lower your limit in **Settings** for the rest of the month.
 
 If nothing has been posted since the backup, `./tapal restore my-backup.zip keep-schedule` keeps the schedule.
 
@@ -188,7 +192,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
-| `internal/meta/`, `internal/linkedin/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
+| `internal/meta/`, `internal/linkedin/`, `internal/x/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
 | `internal/public/` | The only part the internet may reach: it hands pictures to platforms that fetch them |
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |

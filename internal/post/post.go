@@ -33,9 +33,9 @@ type Options struct {
 	Connections bool   `json:"connections,omitempty"` // only they can see the post
 	NoReposts   bool   `json:"noReposts,omitempty"`
 	ReelsOnly   bool   `json:"reelsOnly,omitempty"` // on Instagram: a Reel stays out of the feed
-	AI          bool   `json:"ai,omitempty"`        // the AI label, on Instagram, Threads and Facebook
-	Replies     string `json:"replies,omitempty"`   // who can reply on Threads: following, followers or mentioned; empty is anyone
-	Paid        bool   `json:"paid,omitempty"`      // the paid partnership label, on Instagram
+	AI          bool   `json:"ai,omitempty"`        // the AI label, on Instagram, Threads, X and Facebook
+	Replies     string `json:"replies,omitempty"`   // who can reply: following, mentioned, followers (Threads only) or verified (X only); empty is anyone
+	Paid        bool   `json:"paid,omitempty"`      // the paid partnership label, on Instagram and X
 }
 
 // Sent is exactly what went out. The post itself can still be edited for its other accounts.

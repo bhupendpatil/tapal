@@ -1,0 +1,18 @@
+[
+  {"text": "hello", "reply": "", "alts": 0, "cost": 15000},
+  {"text": "", "reply": " \n", "alts": 0, "cost": 15000},
+  {"text": "hello", "reply": "more", "alts": 0, "cost": 30000},
+  {"text": "photos", "reply": "", "alts": 4, "cost": 35000},
+  {"text": "", "reply": "", "alts": 1, "cost": 20000},
+  {"text": "see example.com", "reply": "", "alts": 0, "cost": 200000},
+  {"text": "hello", "reply": "https://example.com/a", "alts": 1, "cost": 220000},
+  {"text": "WWW.EXAMPLE.ORG", "reply": "example.com", "alts": 20, "cost": 500000},
+  {"text": "This... that costs 3.5, e.g. more. Yes", "reply": "", "alts": 0, "cost": 15000},
+  {"text": "This.That", "reply": "", "alts": 0, "cost": 200000},
+  {"text": "youtu.be/abc", "reply": "bit.ly/abc", "alts": 0, "cost": 400000},
+  {"text": "shop.example.de", "reply": "", "alts": 0, "cost": 200000},
+  {"text": "\u0909\u0926\u093e\u0939\u0930\u0923.\u092d\u093e\u0930\u0924", "reply": "", "alts": 0, "cost": 200000},
+  {"text": "https://", "reply": "", "alts": 0, "cost": 15000},
+  {"text": "https://\u00a0hello", "reply": "", "alts": 0, "cost": 15000},
+  {"text": "www.\u3000hello", "reply": "", "alts": 0, "cost": 15000}
+]

@@ -210,9 +210,16 @@ func TestNoLabelGoesMissing(t *testing.T) {
 }
 
 func TestWhoCanReply(t *testing.T) {
-	for who, ok := range map[string]bool{"": true, "following": true, "followers": true, "mentioned": true, "nobody": false} {
-		if got := Problem("th", &post.Post{Options: post.Options{Replies: who}}, "x", nil); (got == "") != ok {
-			t.Errorf("%q: %q", who, got)
+	for who, want := range map[string]struct{ th, x, fb string }{
+		"": {}, "following": {}, "mentioned": {},
+		"followers": {x: "X cannot limit replies to your followers"},
+		"verified":  {th: "Threads cannot limit replies to verified accounts"},
+		"nobody":    {th: "Choose again who can reply on Threads", x: "Choose again who can reply on X"},
+	} {
+		for on, want := range map[string]string{"th": want.th, "x": want.x, "fb": want.fb} {
+			if got := Problem(on, &post.Post{Options: post.Options{Replies: who}}, "x", nil); want == "" && got != "" || !strings.Contains(got, want) {
+				t.Errorf("%s, %q: %q", on, who, got)
+			}
 		}
 	}
 }

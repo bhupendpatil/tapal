@@ -188,6 +188,7 @@ func (w *Web) checkLimits(p *post.Post) error {
 			AND id NOT IN (SELECT account_id FROM targets WHERE post_id = ? AND status = ?)), '')`, acc, p.ID, store.Published).Scan(&platform); err != nil {
 			return err
 		}
+		var cost int64 // on X
 		for i, part := range p.Parts(acc, platform) {
 			files, err := w.Store.Files(w.MediaDir, part.Media)
 			if err != nil {
@@ -203,6 +204,13 @@ func (w *Web) checkLimits(p *post.Post) error {
 			if why := media.Problem(platform, &q, part.Text, files); why != "" {
 				return userError{where + why}
 			}
+			alts := 0
+			for _, f := range files {
+				if f.Kind == "image" && strings.TrimSpace(p.Alt[f.ID]) != "" {
+					alts++
+				}
+			}
+			cost += media.XCost(part.Text, q.Comment, alts)
 		}
 		if !w.Live || platform == "" {
 			continue
@@ -216,6 +224,15 @@ func (w *Web) checkLimits(p *post.Post) error {
 		}
 		if expires < time.Now().UnixMilli() {
 			return userError{"Your " + media.Platforms[platform].Name + " login has ended. Connect again in Settings first."}
+		}
+		if platform != "x" {
+			continue
+		}
+		// What is already spent does not matter here: the post may be for another month.
+		if _, limit, err := w.Store.Costs(time.Now()); err != nil {
+			return err
+		} else if cost > limit {
+			return userError{fmt.Sprintf("X would charge about %s for this, and your limit is %s for a whole month. Raise it in Settings, or leave X out.", media.Dollars(cost), media.Dollars(limit))}
 		}
 	}
 	return nil

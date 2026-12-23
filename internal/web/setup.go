@@ -34,11 +34,14 @@ func (w *Web) platforms() []platform {
 		fb.check, ig.check = w.Facebook.Check, w.Facebook.Instagram().Check
 	}
 	all := []platform{fb, ig}
-	for i, d := range []door{w.threads(), w.profile(), w.page()} {
-		title := []string{"Threads", "LinkedIn profile", "LinkedIn Page"}[i]
+	for i, d := range []door{w.threads(), w.x(), w.profile(), w.page()} {
+		title := []string{"Threads", "X", "LinkedIn profile", "LinkedIn Page"}[i]
 		back, _ := w.back(d)
 		p := platform{account: d.account, name: d.name, title: title, keys: d.keys,
 			connect: "Your keys are there. Go back to connect it. Its app needs this redirect URL: " + back}
+		if back == "" {
+			p.connect = notForX.msg
+		}
 		if d.app != nil {
 			p.check = d.app.Check
 		}

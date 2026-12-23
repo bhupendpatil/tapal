@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, Facebook, Instagram, Threads and LinkedIn can [post for real](#posting-for-real).
+**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. Facebook, Instagram, Threads, X and LinkedIn can [post for real](#posting-for-real).
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
@@ -16,6 +16,7 @@ Not installed yet? Start with the [README](README.md).
 - [Preparing Instagram](#preparing-instagram)
 - [Preparing Threads](#preparing-threads)
 - [A public address for files](#a-public-address-for-files)
+- [Preparing X](#preparing-x)
 - [Preparing LinkedIn](#preparing-linkedin)
 - [Posting for real](#posting-for-real)
 - [Common questions](#common-questions)
@@ -82,12 +83,12 @@ A chain is one post in several parts, each under the one before it. Threads take
 - The first reply goes under the last part. The topic and who can reply belong to the first part.
 - If a part does not go out, Tapal stops there and tells you. The parts that are out stay as they are and are never sent again. You can fix the next part and send the rest, or leave it like that.
 
-**More Instagram, Threads and Facebook options**
+**More Instagram, Threads, X and Facebook options**
 
-- **Who can reply on Threads:** anyone, people you follow, your followers, or people you mention.
+- **Who can reply,** for Threads and X: anyone, people you follow, or people you mention. Threads can also limit it to your followers, and X to verified accounts. If you post to both, pick a choice that both have, or make a separate version for one of them.
 - **Reel shows in,** for Instagram: the feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it.
-- **AI label:** tells people that this was made with AI. Facebook takes it only for Reels and video Stories.
-- **Paid partnership label,** for Instagram: tells people that a brand paid for this. Your account must have branded content turned on in Instagram.
+- **AI label:** tells people that this was made with AI. Facebook takes it only for Reels and video Stories. On X it is about pictures and videos made with AI, not about text.
+- **Paid partnership label,** for Instagram and X: tells people that a brand paid for this. On Instagram, your account must have branded content turned on.
 
 Tapal cannot put the two labels on an Instagram Story, so it stops you there instead of leaving a label out.
 
@@ -95,7 +96,9 @@ Tapal cannot put the two labels on an Instagram Story, so it stops you there ins
 
 **Video cover, PDF title, Threads topic.** These show up when they apply. Threads and X do not take a video cover.
 
-**X costs money.** X charges for each post made through an app, and more for one with a link. Tapal shows an estimate as you write.
+**X costs money.** X charges for each post made through an app: about $0.015, or $0.20 with a link. A first reply is charged like a post of its own, and alt text costs $0.005 for each picture. Connecting costs about $0.01. X does not say what it takes for a link, so Tapal counts any word with a dot in the middle, such as youtu.be. Tapal shows an estimate as you write, and warns you if it is more than you have left this month.
+
+**A monthly limit for X.** It starts at $5, and you can change it in **Settings**, under **X costs**. A post that would go over the limit is stopped, and Tapal tells you. With a limit of 0, nothing goes out on X. You also see there what you spent this month. That is Tapal's own estimate: the console of X has the real figure.
 
 ## Moving, copying and deleting
 
@@ -318,6 +321,47 @@ Use port `8081` here, never `8080`: that would open all of Tapal to the internet
 
 **To turn it off,** run `sudo tailscale funnel --https=8443 off` and empty `TAPAL_MEDIA_URL`.
 
+## Preparing X
+
+To post to X, you make your own X app and connect your account. X may move or rename a button. These steps come from X's documentation and have not been tried with a real account yet.
+
+**X charges for each post,** and you pay in advance by buying credits. A post costs $0.015, or $0.20 if it has a link. Each alt text costs $0.005. X can change these prices, and its console shows the current ones.
+
+**Make the app**
+
+1. Open [console.x.com](https://console.x.com) and log in with your X account.
+2. Choose **Create App**. Give it a name of your own, such as `My post planner`, a description and a use case. Describe truthfully what you will do: plan and publish posts on your own account.
+3. As the type of app, choose **Web App**.
+4. Add the callback URL. X sends you back there after you log in, and it has to match exactly. For Tapal on your own computer, it is `http://127.0.0.1:8080/connect/x`, with `127.0.0.1` and not `localhost`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/x` instead.
+5. Copy the **OAuth 2.0 Client ID** into `.env` after `X_CLIENT_ID=`.
+6. Copy the **Client Secret** after `X_CLIENT_SECRET=`. X shows it only once. Treat it like a password: never put it in a chat, a screenshot or Git.
+
+**Buy credits and set a limit**
+
+1. In the console, buy credits. X asks for a verified phone number first.
+2. Set a **Spending limit** there too. X then stops when it is reached.
+
+Tapal has a monthly limit of its own in **Settings**, which starts at $5. The limit in the console is a second safety net.
+
+**Connect your account**
+
+1. If `TAPAL_SECRET_KEY` in `.env` is still empty, run `./tapal key` (on Windows `.\tapal.exe key`) and put the line it prints there.
+2. Restart Tapal and open `http://127.0.0.1:8080`, or your own `https://` address. Tapal may ask for your password again, because your browser sees `127.0.0.1` and `localhost` as two different places.
+3. Open **Settings**, choose **Connect X** and allow everything it asks for. You come back to Tapal, and it shows your name.
+
+Your login lasts about 6 months, and Tapal renews it by itself while it is running.
+
+**Tapal on a server.** X does not send people back to an address such as `http://192.168.1.20:8080`. There are two ways around that:
+
+- **With an SSH tunnel,** only while you connect. Leave `TAPAL_BASE_URL` empty. On your own computer, stop any Tapal that runs there, run `ssh -L 8080:127.0.0.1:8080 root@<the server's address>` and leave it open. Then open `http://127.0.0.1:8080`, which is now the Tapal on your server, and connect X there.
+- **With an `https://` address,** for example from Tailscale Serve, which only your own devices can open. On the server, run `sudo tailscale serve --bg 8080`. Put the address it prints in `.env` after `TAPAL_BASE_URL=`, restart Tapal and use that address from then on. Your other apps, such as the one for LinkedIn, then need their redirect URL changed too.
+
+**After restoring a backup,** connect X again. Each login of X works only once, and the one in the backup has been used since. Tapal has also forgotten what X cost since the backup, so compare with the console of X and lower your limit for the rest of the month.
+
+**First replies.** X may refuse them on this kind of access. Tapal then tells you, and the post itself is fine. Add the reply yourself.
+
+**To use another X account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
+
 ## Preparing LinkedIn
 
 To post to LinkedIn, you make your own LinkedIn app and connect your profile. These steps are for your **personal profile**. LinkedIn may move or rename a button.
@@ -392,7 +436,7 @@ Check everything before you send it. After a refusal you need a new app to apply
 
 ## Posting for real
 
-This works for your Facebook Page, Instagram, Threads, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook), [Preparing Instagram](#preparing-instagram), [Preparing Threads](#preparing-threads) or [Preparing LinkedIn](#preparing-linkedin).
+This works for your Facebook Page, Instagram, Threads, X, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook), [Preparing Instagram](#preparing-instagram), [Preparing Threads](#preparing-threads), [Preparing X](#preparing-x) or [Preparing LinkedIn](#preparing-linkedin).
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
@@ -426,6 +470,13 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 - After an unclear answer, Tapal finds out by itself whether the post went out.
 - Without a topic of your own, Threads takes the first `#word` in your text as the topic.
 
+**On X**
+
+- Each post costs money, and so does each first reply. Tapal writes down a charge just before it asks X, so its own count is too high rather than too low.
+- After an unclear answer, Tapal looks through your newest posts, for at most $0.025 a time. X does not promise that a new post shows up there, so sometimes you still have to look yourself. A post without text is always yours to look up.
+- X refuses the same text twice. Change a few words if you post something again.
+- Texts are limited to 280 characters, also if you have Premium.
+
 **On LinkedIn**
 
 - Everyone can see the posts, unless you choose **Only my connections** under **More LinkedIn options**.
@@ -438,7 +489,7 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 ## Common questions
 
-**Can I post for real?** To your Facebook Page, Instagram, Threads, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
+**Can I post for real?** To your Facebook Page, Instagram, Threads, X, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 

@@ -1,5 +1,7 @@
 # X API v2 for publishing: state on 2026-12-22
 
+Read again on 2026-12-24: login, prices, reply rule and chunked upload are unchanged, and nothing in the changelog up to 2026-12-21 touches posting. The pages say nothing about a port on `http://127.0.0.1`, about what comes back when someone cancels, or about replying to your own post.
+
 Marks: **[C]** confirmed in X's own docs or OpenAPI spec. **[3P]** third-party only. **[I]** my inference. **[U]** not confirmed.
 Nothing was tested against the live API. Spec used: https://docs.x.com/openapi.json, version 2.175.
 Refused or blocked at source: devcommunity.x.com (403), help.x.com (403), the old developer.x.com alt-text page (402). Facts resting on them are marked.

@@ -52,8 +52,11 @@ const (
 	MaxPDF = 100 * Mb
 )
 
+// All that a browser takes for a space. Go's own \s knows only the plain ones.
+const space = `\s\v\p{Z}\x{FEFF}`
+
 var (
-	linkPattern = regexp.MustCompile(`(?i)(?:https?://|\bwww\.)\S*[^\s.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu)\b(?:/\S*[^\s.,!?;:)'"])?`)
+	linkPattern = regexp.MustCompile(`(?i)(?:https?://|\bwww\.)[^` + space + `]*[^` + space + `.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu)\b(?:/[^` + space + `]*[^` + space + `.,!?;:)'"])?`)
 	emoji       = `[\x{1F000}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}](?:\x{FE0F}|[\x{1F3FB}-\x{1F3FF}])?`
 	// One picture on screen, such as a family or a flag, is several characters long.
 	emojiPattern = regexp.MustCompile(`[\x{1F1E6}-\x{1F1FF}]{2}|[0-9#*]\x{FE0F}?\x{20E3}|` + emoji + `[\x{E0020}-\x{E007F}]*(?:\x{200D}` + emoji + `)*|[\x{203C}-\x{3299}]\x{FE0F}`)
@@ -116,8 +119,12 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "Threads takes at most 5 links."
 	case platform == "th" && strings.ContainsAny(p.Options.Topic, ".&"):
 		return "A Threads topic cannot contain a full stop or &."
-	case platform == "th" && !slices.Contains([]string{"", "following", "followers", "mentioned"}, p.Options.Replies):
-		return "Choose again who can reply on Threads."
+	case platform == "th" && p.Options.Replies == "verified":
+		return "Threads cannot limit replies to verified accounts. Choose someone else who can reply, or give Threads its own version."
+	case platform == "x" && p.Options.Replies == "followers":
+		return "X cannot limit replies to your followers. Choose someone else who can reply, or give X its own version."
+	case (platform == "th" || platform == "x") && !slices.Contains([]string{"", "following", "mentioned", "followers", "verified"}, p.Options.Replies):
+		return "Choose again who can reply on " + l.Name + "."
 	case platform == "x" && distinct(cashtag.FindAllString(text, -1)) > 1:
 		return "X takes at most one cashtag, such as $ABC."
 	}

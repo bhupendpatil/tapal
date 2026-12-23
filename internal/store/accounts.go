@@ -81,6 +81,10 @@ func (s *Store) ForgetLogin(account string) error {
 			Failed, "This account was disconnected before the comment was added.", account, Scheduled); err != nil {
 			return err
 		}
+		// Without the id of what is out, a reply or the rest of a chain can never be sent from another account.
+		if _, err := tx.Exec(`UPDATE targets SET remote_id = '' WHERE account_id = ? AND (status <> ? OR comment_status IN (?, ?))`, account, Published, Failed, Unknown); err != nil {
+			return err
+		}
 		_, err := tx.Exec(`UPDATE accounts SET remote_id = '', token = NULL, expires_at = 0 WHERE id = ?`, account)
 		return err
 	})

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bhupendpatil/tapal/internal/media"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
@@ -32,7 +33,7 @@ func (w *Web) session(r *http.Request) string {
 	return w.sessionHash(c.Value)
 }
 
-// door is one way to log in on a platform's own page: on LinkedIn for the profile, or for a Page through the second app, or on Threads.
+// door is one way to log in on a platform's own page: on LinkedIn for the profile, or for a Page through the second app, or on Threads or X.
 type door struct {
 	account, name, path string
 	result              string // how the page is told how it went
@@ -70,12 +71,32 @@ func (w *Web) threads() door {
 	return d
 }
 
+func (w *Web) x() door {
+	return door{account: "x", name: "X", path: "/connect/x", result: "x", keys: "X_CLIENT_ID and X_CLIENT_SECRET", app: w.X}
+}
+
+var notForX = userError{"X needs an https:// address. Give Tapal one in TAPAL_BASE_URL, for example with Tailscale Serve. Or leave TAPAL_BASE_URL empty and open Tapal at 127.0.0.1 through an SSH tunnel. The guide shows both."}
+
+func isLocal(host string) bool {
+	u, err := url.Parse("http://" + host)
+	return err == nil && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1")
+}
+
 // back is the address that the platform sends the user back to. Threads takes only https, and never localhost.
 // Without such an address it gets one that leads nowhere, and the user copies it from the browser into Tapal.
 // Names under .example belong to nobody, so the code in that address reaches no one.
+// X's code lasts 30 seconds, too short for that. But X takes http on 127.0.0.1, though not on localhost. The address is empty if X takes none.
 func (w *Web) back(d door) (address string, paste bool) {
 	if d.account == "th" && !strings.HasPrefix(w.Base, "https://") {
 		return "https://tapal.example" + d.path, true
+	}
+	if d.account == "x" && !strings.HasPrefix(w.Base, "https://") {
+		u, err := url.Parse(w.Base)
+		if err != nil || u.Scheme != "http" || !isLocal(u.Host) {
+			return "", false
+		}
+		u.Host = strings.TrimSuffix("127.0.0.1:"+u.Port(), ":")
+		return u.String() + d.path, false
 	}
 	return w.Base + d.path, false
 }
@@ -91,9 +112,19 @@ func (w *Web) connect(to func() door) func(http.ResponseWriter, *http.Request) e
 			return noKey
 		}
 		back, paste := w.back(d)
+		if back == "" || d.account == "x" && strings.HasPrefix(back, "http://") && !isLocal(r.Host) {
+			return notForX
+		}
 		// The platform sends the user back to this address, and the browser is logged in to Tapal only where it started.
-		if base, err := url.Parse(w.Base); !paste && (err != nil || r.Host != base.Host) {
-			return userError{"Open Tapal at " + w.Base + " to connect " + d.name + ". " + d.name + " sends you back there."}
+		if to, err := url.Parse(back); !paste && (err != nil || r.Host != to.Host) {
+			return userError{"Open Tapal at " + strings.TrimSuffix(back, d.path) + " to connect " + d.name + ". " + d.name + " sends you back there."}
+		}
+		if d.account == "x" { // asked now, because X's code is used up by the time it charges
+			if err := w.Store.Afford(media.XLogin, time.Now()); errors.As(err, new(post.Rejected)) {
+				return userError{"X charges about " + media.Dollars(media.XLogin) + " for connecting, and that is over your monthly limit. Raise the limit under X costs first."}
+			} else if err != nil {
+				return err
+			}
 		}
 		try := loginTry{account: d.account, state: rand.Text(), session: w.session(r), until: time.Now().Add(10 * time.Minute)}
 		w.mu.Lock()
@@ -164,7 +195,7 @@ func (w *Web) finish(r *http.Request, d door, q url.Values) string {
 		return "other"
 	case err != nil:
 		log.Printf("connecting %s: %v", d.name, err)
-		if errors.As(err, &none) && (d.account == "lp" || d.account == "th") {
+		if errors.As(err, &none) && d.account != "li" {
 			return "none"
 		}
 		return "failed"
