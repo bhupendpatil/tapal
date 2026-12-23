@@ -180,14 +180,14 @@ Platforms change their rules, so these can become out of date.
 
 Tapal cannot post for real yet. You can already make your own LinkedIn app, so it is ready when Tapal is. These steps are for your **personal profile**. LinkedIn may move or rename a button.
 
-**You need** a LinkedIn account, a LinkedIn Page, a square logo and the web address of your privacy policy. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free: **For Business**, then **Create a Company Page**.
+**You need** a LinkedIn account, a LinkedIn Page and a square logo. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free: **For Business**, then **Create a Company Page**.
 
 **Make the app**
 
 1. Open [linkedin.com/developers/apps/new](https://www.linkedin.com/developers/apps/new) and log in.
 2. **App name:** any name of your own, such as `My post planner`. Do not put "LinkedIn" in it.
-3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page.
-4. **Privacy policy URL:** the address of your privacy policy.
+3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page. The note about a default Page for individual developers is not about posting.
+4. **Privacy policy URL:** the address of your privacy policy. You can leave it empty.
 5. Upload the logo, accept the terms and choose **Create app**.
 
 **Confirm the Page**
