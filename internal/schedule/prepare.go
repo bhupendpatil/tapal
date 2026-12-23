@@ -120,6 +120,9 @@ func (s *Scheduler) addFiles(job *post.Job, withMedia bool) (remove func(), err 
 		path := f.Path
 		if f.Kind == "image" {
 			ok, err := l.Fits(f)
+			if i == len(files) && l.Name == "LinkedIn" && f.Ext != ".jpg" {
+				ok = false // for a cover, LinkedIn documents nothing but a JPEG
+			}
 			if err == nil && !ok {
 				var data []byte
 				if data, _, err = media.ToJPEG(f.Path, l.ImageSize); err == nil {

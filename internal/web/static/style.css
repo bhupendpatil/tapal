@@ -135,7 +135,9 @@ dialog::backdrop { background: #2d1b1680; }
 #c-options { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-top: 1rem; }
 #c-options label { display: flex; align-items: center; gap: .6rem; font-weight: 700; }
 #c-options label[hidden] { display: none; }
-#c-title-box { flex: 1 1 100%; }
+#c-title-box, #c-more { flex: 1 1 100%; }
+#c-more summary { padding: .75rem 0; }
+#c-more div { display: flex; flex-wrap: wrap; gap: .75rem 1rem; }
 #c-title-box input { flex: 1; min-width: 0; }
 #c-options input:not([hidden]), #c-options select { min-height: 2.75rem; padding: 0 1rem; border: 2px solid var(--soft); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
 #c-topic { width: 10rem; }

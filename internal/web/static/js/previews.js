@@ -22,11 +22,12 @@ const kindOf = (id, o) => (id === 'fb' || id === 'ig') && KIND[o?.kind] || '';
 // The photos LinkedIn can show as a carousel. carousel.go decides the same way.
 const slides = list => list.length > 1 && list.every(m => m.kind === 'image' && !/\.gif$/.test(m.url));
 const swipes = (id, o, list) => linked(id) && !!o?.carousel && slides(list);
+const covers = id => id !== 'th' && id !== 'x'; // the platforms that take a cover for a video
 function shots(id, list, alt, options) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
   return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
-    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
+    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, poster: covers(id) && files.get(options?.cover)?.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
 }
 // How much of a text that is too long still fits.
 function fitting(id, text) {
@@ -50,7 +51,7 @@ function postView(id, text, list, date, alt, comment, options) {
     ig: () => [head(), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
     th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, topic + ' ' + time)), words, media, row(['heart'], ['talk'], ['again'], ['send']))],
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
-    li: () => [head(`${time} · Anyone`), words, media, title && h('p', { class: 'doc' }, title), row(['thumb', 'Like'], ['talk', 'Comment'], ['again', 'Repost'], ['send', 'Send'])],
+    li: () => [head(`${time} · ${id === 'li' && options?.connections ? 'Connections only' : 'Anyone'}`), words, media, title && h('p', { class: 'doc' }, title), row(...[['thumb', 'Like'], ['talk', 'Comment'], !options?.noReposts && ['again', 'Repost'], ['send', 'Send']].filter(Boolean))],
   }[id === 'lp' ? 'li' : id]();
   return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body, reply);
 }

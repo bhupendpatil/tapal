@@ -15,6 +15,7 @@ function compose(from = {}, post = null) {
   w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
+  $('c-more').open = !!(w.options.connections || w.options.noReposts);
   $('c-saved').textContent = '';
   drawWhen();
   mode('write');
@@ -137,11 +138,16 @@ function drawOptions() {
   $('c-title-box').hidden = !(swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
   $('c-topic-box').hidden = !w.acc.includes('th');
   for (const k of ['title', 'topic']) if ($('c-' + k).value !== (o[k] || '')) $('c-' + k).value = o[k] || '';
-  $('c-cover-box').hidden = !(video && w.acc.some(id => id === 'fb' || id === 'ig'));
+  $('c-cover-box').hidden = !(video && w.acc.some(covers));
+  $('c-more').hidden = !w.acc.some(linked);
+  $('c-sees-box').hidden = !w.acc.includes('li');
+  $('c-sees').value = o.connections ? '1' : '';
+  $('c-reposts').value = o.noReposts ? '1' : '';
   $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
 }
 $('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
 $('c-photos').onchange = e => { w.options.carousel = !!e.target.value; if (w.options.carousel) w.options.title ||= w.text.trim().split('\n')[0].slice(0, 100); changed(); };
+for (const [id, k] of [['c-sees', 'connections'], ['c-reposts', 'noReposts']]) $(id).onchange = e => { w.options[k] = !!e.target.value; changed(); };
 for (const k of ['title', 'topic']) $('c-' + k).oninput = e => { w.options[k] = e.target.value; changed(); };
 $('c-cover-file').onchange = async e => {
   const mine = w, [f] = e.target.files;

@@ -188,7 +188,7 @@ The owner must be the same as the post's author. [C MULTI]
    `{"initializeUploadRequest":{"owner":"URN","fileSizeBytes":N,"uploadCaptions":false,"uploadThumbnail":false}}`
    returns `value.video`, `uploadInstructions[] {uploadUrl, firstByte, lastByte}`, `uploadToken` (may be empty), and `captionsUploadUrl` / `thumbnailUploadUrl` if asked for.
 2. For each instruction, `PUT` bytes firstByte..lastByte inclusive (4 MB parts), `Content-Type: application/octet-stream`. **Save each `ETag`**. Follow the returned ranges; do not compute your own. [C ASSETS] The legacy video upload must not carry the OAuth token. The VIDEOS sample has none either.
-3. Optional thumbnail: `PUT thumbnailUploadUrl`, headers `media-type-family: STILLIMAGE`, `Content-Type: application/octet-stream`; 201.
+3. Optional thumbnail: `PUT thumbnailUploadUrl`, headers `media-type-family: STILLIMAGE`, `Content-Type: application/octet-stream`; 201. No login header in the sample. Formats and sizes are not given; the sample is a `.jpg`, so Tapal sends a JPEG. Adding one later is not documented.
 4. Optional captions: section 5.
 5. `POST /rest/videos?action=finalizeUpload`
    `{"finalizeUploadRequest":{"video":"URN","uploadToken":"...","uploadedPartIds":["etag1","etag2"]}}`; same order as the parts; 200.

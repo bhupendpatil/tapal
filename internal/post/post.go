@@ -27,6 +27,9 @@ type Options struct {
 	Title    string `json:"title,omitempty"`    // of a PDF or carousel, on LinkedIn
 	Carousel bool   `json:"carousel,omitempty"` // photos become a PDF to swipe through, on LinkedIn
 	Topic    string `json:"topic,omitempty"`    // on Threads
+	// On LinkedIn. Connections is for profiles only: a Page has none.
+	Connections bool `json:"connections,omitempty"` // only they can see the post
+	NoReposts   bool `json:"noReposts,omitempty"`
 }
 
 // Sent is exactly what went out. The post itself can still be edited for its other accounts.

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -78,11 +79,12 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 		return j.Keep(string(state))
 	}
 	for _, path := range j.Files[len(have.IDs):] {
-		upload := p.uploadFile
+		var id string
 		if have.Kind == "videos" {
-			upload = p.uploadVideo
+			id, err = p.uploadVideo(ctx, login, path, j.CoverFile)
+		} else {
+			id, err = p.uploadFile(ctx, login, have.Kind, path)
 		}
-		id, err := upload(ctx, login, have.Kind, path)
 		if err != nil {
 			return err
 		}
@@ -123,26 +125,16 @@ func (p Publisher) uploadFile(ctx context.Context, login post.Login, kind, path 
 	if err := p.start(ctx, login, kind, map[string]any{"owner": login.ID}, &got); err != nil {
 		return "", err
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return "", err
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return "", err
-	}
 	id := got.Value.Image + got.Value.Document
 	if id == "" {
 		return "", errors.New("LinkedIn gave the file no id")
 	}
-	_, err = p.put(ctx, got.Value.UploadURL, f, info.Size(), login.Token)
-	return id, err
+	return id, p.putFile(ctx, got.Value.UploadURL, path, http.Header{"Authorization": {"Bearer " + login.Token}})
 }
 
-// uploadVideo sends a video in the parts that LinkedIn asks for.
+// uploadVideo sends a video in the parts that LinkedIn asks for, and its cover if there is one.
 // shortcut: a video that is cut off starts again from its first part; keep the finished parts if large videos fail often
-func (p Publisher) uploadVideo(ctx context.Context, login post.Login, kind, path string) (string, error) {
+func (p Publisher) uploadVideo(ctx context.Context, login post.Login, path, cover string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return "", err
@@ -154,14 +146,14 @@ func (p Publisher) uploadVideo(ctx context.Context, login post.Login, kind, path
 	}
 	var got struct {
 		Value struct {
-			Video, UploadToken string
-			UploadInstructions []struct {
+			Video, UploadToken, ThumbnailUploadURL string
+			UploadInstructions                     []struct {
 				UploadURL           string
 				FirstByte, LastByte int64
 			}
 		}
 	}
-	if err := p.start(ctx, login, kind, map[string]any{"owner": login.ID, "fileSizeBytes": info.Size(), "uploadCaptions": false, "uploadThumbnail": false}, &got); err != nil {
+	if err := p.start(ctx, login, "videos", map[string]any{"owner": login.ID, "fileSizeBytes": info.Size(), "uploadCaptions": false, "uploadThumbnail": cover != ""}, &got); err != nil {
 		return "", err
 	}
 	var parts []string
@@ -172,7 +164,7 @@ func (p Publisher) uploadVideo(ctx context.Context, login post.Login, kind, path
 		}
 		next = u.LastByte + 1
 		// The address itself is the permission here, so the login is not sent.
-		h, err := p.put(ctx, u.UploadURL, io.NewSectionReader(f, u.FirstByte, next-u.FirstByte), next-u.FirstByte, "")
+		h, err := p.put(ctx, u.UploadURL, io.NewSectionReader(f, u.FirstByte, next-u.FirstByte), next-u.FirstByte, nil)
 		if err != nil {
 			return "", err
 		}
@@ -184,6 +176,11 @@ func (p Publisher) uploadVideo(ctx context.Context, login post.Login, kind, path
 	}
 	if got.Value.Video == "" || next != info.Size() {
 		return "", errors.New("LinkedIn did not ask for the whole video")
+	}
+	if cover != "" {
+		if err := p.putFile(ctx, got.Value.ThumbnailUploadURL, cover, http.Header{"Media-Type-Family": {"STILLIMAGE"}}); err != nil {
+			return "", fmt.Errorf("the video cover: %w", err)
+		}
 	}
 	_, err = p.call(ctx, login, "POST", "/rest/videos?action=finalizeUpload", map[string]any{"finalizeUploadRequest": map[string]any{
 		"video": got.Value.Video, "uploadToken": got.Value.UploadToken, "uploadedPartIds": parts}}, nil)
@@ -225,8 +222,12 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 	if err != nil {
 		return post.Receipt{}, err
 	}
+	seenBy := "PUBLIC"
+	if j.Options.Connections {
+		seenBy = "CONNECTIONS"
+	}
 	body := map[string]any{
-		"author": login.ID, "commentary": littleText(j.Text), "visibility": "PUBLIC", "lifecycleState": "PUBLISHED", "isReshareDisabledByAuthor": false,
+		"author": login.ID, "commentary": littleText(j.Text), "visibility": seenBy, "lifecycleState": "PUBLISHED", "isReshareDisabledByAuthor": j.Options.NoReposts,
 		"distribution": map[string]any{"feedDistribution": "MAIN_FEED", "targetEntities": []string{}, "thirdPartyDistributionChannels": []string{}},
 	}
 	if j.Prepared != "" || len(j.Media) > 0 {
@@ -377,8 +378,22 @@ func reason(answer []byte) string {
 	return string(text)
 }
 
+func (p Publisher) putFile(ctx context.Context, to, path string, extra http.Header) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	_, err = p.put(ctx, to, f, info.Size(), extra)
+	return err
+}
+
 // put uploads bytes to an address that LinkedIn gave. Any failure is worth another try, as nothing is public yet.
-func (p Publisher) put(ctx context.Context, to string, from io.Reader, size int64, token string) (http.Header, error) {
+func (p Publisher) put(ctx context.Context, to string, from io.Reader, size int64, extra http.Header) (http.Header, error) {
 	u, err := url.Parse(to)
 	if err != nil || !p.app.owns(u) {
 		return nil, errors.New("LinkedIn gave an upload address that is not its own")
@@ -390,10 +405,8 @@ func (p Publisher) put(ctx context.Context, to string, from io.Reader, size int6
 		return nil, err
 	}
 	req.ContentLength = size
+	maps.Copy(req.Header, extra)
 	req.Header.Set("Content-Type", "application/octet-stream")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
 	res, err := p.app.http.Do(req)
 	if err != nil {
 		return nil, post.WithoutURL(err)

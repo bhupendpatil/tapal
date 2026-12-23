@@ -53,6 +53,7 @@ type fakeLinkedIn struct {
 	comments []map[string]any
 	files    [][]byte
 	final    map[string]any
+	cover    []byte
 	statuses []string                        // of the video, one for each look
 	fail     map[string]func() (int, string) // by path; 0 answers as usual
 	upload   string                          // where files go instead
@@ -85,6 +86,12 @@ func (f *fakeLinkedIn) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	n := len(f.files) + 1
 	switch {
+	case r.RequestURI == "/cover":
+		if r.Header.Get("Media-Type-Family") != "STILLIMAGE" || r.Header.Get("Authorization") != "" || f.final != nil {
+			panic("the cover goes with its own header, without the login, and before the video is finished")
+		}
+		f.cover = body
+		rw.WriteHeader(201)
 	case r.Method == "PUT":
 		if part := strings.HasPrefix(r.URL.Path, "/part"); part == (r.Header.Get("Authorization") != "") {
 			panic("the login goes with pictures and PDFs, and never with a video")
@@ -97,8 +104,12 @@ func (f *fakeLinkedIn) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	case r.RequestURI == "/rest/documents?action=initializeUpload":
 		fmt.Fprintf(rw, `{"value":{"uploadUrl":"%s/up?secret","document":"urn:li:document:%d"}}`, to, n)
 	case r.RequestURI == "/rest/videos?action=initializeUpload":
-		size := int(in["initializeUploadRequest"].(map[string]any)["fileSizeBytes"].(float64))
-		fmt.Fprintf(rw, `{"value":{"video":"urn:li:video:9","uploadToken":"","uploadInstructions":[{"uploadUrl":"%s/part1","firstByte":0,"lastByte":3},{"uploadUrl":"%s/part2","firstByte":4,"lastByte":%d}]}}`, to, to, size-1)
+		ask, cover := in["initializeUploadRequest"].(map[string]any), ""
+		if ask["uploadThumbnail"] == true {
+			cover = to + "/cover"
+		}
+		size := int(ask["fileSizeBytes"].(float64))
+		fmt.Fprintf(rw, `{"value":{"thumbnailUploadUrl":%q,"video":"urn:li:video:9","uploadToken":"","uploadInstructions":[{"uploadUrl":"%s/part1","firstByte":0,"lastByte":3},{"uploadUrl":"%s/part2","firstByte":4,"lastByte":%d}]}}`, cover, to, to, size-1)
 	case r.RequestURI == "/rest/videos?action=finalizeUpload":
 		f.final = in["finalizeUploadRequest"].(map[string]any)
 	case r.RequestURI == "/rest/videos/urn%3Ali%3Avideo%3A9":
@@ -218,6 +229,35 @@ func TestLinkedInPosts(t *testing.T) {
 	}
 	if len(f.posts) != 7 {
 		t.Fatal(len(f.posts), "posts")
+	}
+}
+
+func TestLinkedInOptions(t *testing.T) {
+	r, f, _ := liveRig(t)
+	r.Goes("li", &post.Post{Text: "For friends", Options: post.Options{Connections: true}})
+	r.Goes("li", &post.Post{Text: "Stays here", Options: post.Options{NoReposts: true}})
+	for i, want := range []string{"CONNECTIONS false", "PUBLIC true"} {
+		if got := fmt.Sprint(f.posts[i]["visibility"], " ", f.posts[i]["isReshareDisabledByAuthor"]); got != want {
+			t.Errorf("got %s, want %s", got, want)
+		}
+	}
+
+	film, jpg := r.Media("d.mp4", "video", []byte("0123456789")), pictures.JpegFile(10, 20, 1)
+	goes := func(cover int64) post.Target {
+		f.final, f.cover, f.statuses = nil, nil, []string{"AVAILABLE"}
+		return r.Goes("li", &post.Post{Text: "Film", Media: []int64{film}, Options: post.Options{Cover: cover}})
+	}
+	if got := goes(r.Media("c.jpg", "image", jpg)); got.Status != store.Published || !bytes.Equal(f.cover, jpg) {
+		t.Fatalf("%+v, cover %.20q", got, f.cover)
+	}
+	png := r.Media("c.png", "image", pictures.PngFile(20, 10))
+	if got := goes(png); got.Status != store.Published || !bytes.HasPrefix(f.cover, []byte("\xff\xd8")) {
+		t.Fatalf("a PNG cover has to become a JPEG: %+v, cover %.20q", got, f.cover)
+	}
+	sent := len(f.posts)
+	f.on("/cover", func() (int, string) { return 500, "" })
+	if got := goes(png); got.Status != store.Scheduled || !strings.Contains(got.Error, "video cover") || len(f.posts) != sent {
+		t.Fatalf("without its cover it has to wait: %+v", got)
 	}
 }
 

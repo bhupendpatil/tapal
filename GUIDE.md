@@ -67,7 +67,9 @@ The post now shows under its day. When it has gone out, it says **Posted**.
 
 **LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.
 
-**Video cover, PDF title, Threads topic.** These show up when they apply.
+**More LinkedIn options.** Choose who can see a post on your profile: anyone, or only your connections. A LinkedIn Page is always public. You can also turn off reposts.
+
+**Video cover, PDF title, Threads topic.** These show up when they apply. Threads and X do not take a video cover.
 
 **X costs money.** X charges for each post made through an app, and more for one with a link. Tapal shows an estimate as you write.
 
