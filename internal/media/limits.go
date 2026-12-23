@@ -123,6 +123,9 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 	count := map[string]int{}
 	for _, f := range files {
 		count[f.Kind]++
+		if f.Ext == ".mov" {
+			count[".mov"]++
+		}
 		if f.Ext == ".gif" {
 			count["gif"]++
 		}
@@ -148,6 +151,8 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "X takes a GIF on its own."
 	case count["video"] > 0 && !l.mix && len(files) > 1:
 		return l.Name + " takes one video on its own."
+	case platform == "fb" && kind == "" && count[".mov"] > 0:
+		return "Facebook takes a MOV video only as a Reel or Story. Save it as MP4."
 	case len(files) > l.files:
 		return fmt.Sprintf("%s takes at most %d files in one post.", l.Name, l.files)
 	}

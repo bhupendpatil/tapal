@@ -292,8 +292,8 @@ TAPAL_DATA_DIR=./data
 TAPAL_MOCK=true              # pretend to publish
 
 META_SYSTEM_USER_TOKEN=      # Facebook and Instagram, tried first; needs no login address
-FACEBOOK_APP_ID=             # fallback: Facebook Login for Business
-FACEBOOK_APP_SECRET=
+FACEBOOK_APP_ID=             # uploads videos; also for the fallback, Facebook Login for Business
+FACEBOOK_APP_SECRET=         # only for that fallback
 THREADS_APP_ID=
 THREADS_APP_SECRET=
 LINKEDIN_CLIENT_ID=          # personal profile
@@ -334,7 +334,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-internal/facebook  internal/instagram  internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/linkedin
+internal/instagram  internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/facebook
 ```
 
 Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
@@ -355,7 +355,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles are built and wait for their first real post. Every other platform exists only in mock mode.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles and Facebook Pages are built and wait for their first real post. Every other platform exists only in mock mode.
 
 ### Phase 1b, in order
 
@@ -366,7 +366,7 @@ Left: nothing.
 ### Phase 2, in order
 
 1. **LinkedIn profile, built:** connecting, live mode with its own data folder, text with hashtags, pictures with alt text, PDFs, carousels, video, first comment, every documented refusal, warnings before the login ends. **Left:** the real tests 3 and 4 below, and one image post without any text, which some report LinkedIn refuses.
-2. **Facebook.**
+2. **Facebook Page, built:** connecting with a system user token, text, photos with alt text, video, Reels and Stories, covers, first comment, looking for a post after an unclear answer, the documented refusals. **Left, all needing a real Page:** whether a system user token may list Pages, upload a video and ask when it ends; one photo as `attached_media`; a cover on a Reel that is already out; a comment under a Reel. Not built: the weekly call that keeps an idle app's tokens alive, which belongs to the setup checker, and a warning in the page when a cover is refused.
 3. LinkedIn options that are not in Tapal yet: who can see a post, no reshares, video cover.
 4. Setup checker and alerts.
 5. **LinkedIn Page**, once LinkedIn approves the second app.

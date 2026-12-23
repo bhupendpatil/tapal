@@ -72,8 +72,8 @@ func TestConnectLinkedIn(t *testing.T) {
 	c.want(c.do("GET", connectPath+"?code=good", ""), 401, "")
 	c.login("correct horse")
 	c.want(start("localhost:8080"), 400, "LINKEDIN_CLIENT_ID")
-	w.Linkedin = linkedin.New("id", "s3cret")
-	w.Linkedin.WWW, w.Linkedin.API = fake.URL, fake.URL
+	w.LinkedIn = linkedin.New("id", "s3cret")
+	w.LinkedIn.WWW, w.LinkedIn.API = fake.URL, fake.URL
 	c.want(start("localhost:8080"), 400, "tapal key")
 	vault, err := store.NewVault(store.NewKey())
 	if err != nil {

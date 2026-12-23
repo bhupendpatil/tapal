@@ -39,7 +39,7 @@ func (s *Scheduler) prepare(id int64) {
 		stop = context.Background()
 	}
 	err = guard(stop, PrepareTimeout, func(ctx context.Context) error {
-		remove, err := s.addFiles(&job)
+		remove, err := s.addFiles(&job, true)
 		if err != nil {
 			return err
 		}
@@ -83,11 +83,13 @@ func (s *Scheduler) prepare(id int64) {
 	}
 }
 
-// addFiles fills in job.Files and job.CoverFile, and converts the pictures that the platform would not take.
-func (s *Scheduler) addFiles(job *post.Job) (remove func(), err error) {
-	files, err := s.Store.Files(s.MediaDir, job.Media)
-	if err != nil {
-		return nil, err
+// addFiles fills in job.CoverFile, and job.Files if asked, and converts the pictures that the platform would not take.
+func (s *Scheduler) addFiles(job *post.Job, withMedia bool) (remove func(), err error) {
+	var files []post.File
+	if withMedia {
+		if files, err = s.Store.Files(s.MediaDir, job.Media); err != nil {
+			return nil, err
+		}
 	}
 	var cover []post.File
 	if job.Options.Cover != 0 {
@@ -137,6 +139,15 @@ func (s *Scheduler) addFiles(job *post.Job) (remove func(), err error) {
 	}
 	kept = true
 	return remove, nil
+}
+
+// notSent is for a problem before the platform was asked anything, so the post can safely be tried again.
+func notSent(err error) error {
+	var no post.Rejected
+	if errors.As(err, &no) {
+		return err
+	}
+	return post.RetryLater{Reason: "Getting this ready did not work: " + err.Error(), After: time.Minute}
 }
 
 // pictureError gives up on a picture that cannot be used. Trying again only helps when the disk was the problem.

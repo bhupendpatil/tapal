@@ -155,7 +155,17 @@ func (s *Scheduler) send(id int64) {
 		return
 	}
 	var got post.Receipt
-	err = guard(context.Background(), publishTimeout, func(ctx context.Context) (err error) { got, err = s.Pub.Publish(ctx, job); return })
+	err = guard(context.Background(), publishTimeout, func(ctx context.Context) (err error) {
+		if job.Options.Cover != 0 && job.Platform == "fb" { // Facebook takes a cover only together with the post, or after it
+			remove, err := s.addFiles(&job, false)
+			if err != nil {
+				return notSent(err)
+			}
+			defer remove()
+		}
+		got, err = s.Pub.Publish(ctx, job)
+		return err
+	})
 	if err == nil {
 		s.out(job, got, store.Publishing, s.Now())
 		return

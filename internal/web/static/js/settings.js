@@ -19,6 +19,20 @@ function linkedin() {
     h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. Log in again by ${day}.`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
     pill(expires ? 'Connect again' : 'Connect LinkedIn', connect), expires > 0 && pill('Disconnect', forget)];
 }
+function facebook() {
+  const { who, expires } = ACC.fb, ended = expires && expires < Date.now(), forever = expires > Date.UTC(9000, 0);
+  const connect = async page => {
+    try {
+      const r = await api('POST', '/connect/facebook', { page });
+      if (r.pages) return sheet('Which Page?', h('p', {}, 'Tapal posts to one Facebook Page.'), r.pages.map(p => pill(p.name, () => connect(p.id))), cancel());
+      apply(r.state); settings(); toast(`Facebook is connected as ${ACC.fb.who}.`);
+    } catch (e) { tell(e); }
+  };
+  const forget = async () => { try { apply((await api('DELETE', '/connect/facebook')).state); settings(); toast('Facebook is disconnected. Nothing waits to go out there any more.'); } catch (e) { tell(e); } };
+  return [h('h3', {}, 'Facebook Page'),
+    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} has ended. Put a new token in .env, restart Tapal and connect again.` : `Connected as ${who}.${forever ? '' : ` The token ends on ${fmt(new Date(expires), { day: 'numeric', month: 'long' })}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
+    pill(expires ? 'Connect again' : 'Connect Facebook', () => connect('')), expires > 0 && pill('Disconnect', forget)];
+}
 function settings() {
   const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
   const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
@@ -28,7 +42,7 @@ function settings() {
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
     times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
-    linkedin(),
+    facebook(), linkedin(),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');
       try { apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }

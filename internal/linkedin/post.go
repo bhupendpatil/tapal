@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -37,16 +36,7 @@ type Publisher struct {
 }
 
 func NewPublisher(app *App, store *store.Store, vault cipher.AEAD) Publisher {
-	return Publisher{app, store, vault, sleep}
-}
-
-func sleep(ctx context.Context, d time.Duration) error {
-	select {
-	case <-time.After(d):
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
+	return Publisher{app, store, vault, post.Sleep}
 }
 
 // uploaded is what Prepare keeps: the files that LinkedIn already has.
@@ -251,7 +241,7 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 	}
 	head, err := p.call(ctx, login, "POST", "/rest/posts", body, nil)
 	if err != nil {
-		return post.Receipt{}, sendError(err)
+		return post.Receipt{}, post.SendError("LinkedIn", err)
 	}
 	id := head.Get("X-Restli-Id")
 	if !postID.MatchString(id) {
@@ -300,7 +290,7 @@ func (p Publisher) Comment(ctx context.Context, j post.Job) error {
 	if errors.As(err, &no) && no.status == http.StatusForbidden {
 		return post.Rejected{Reason: "LinkedIn does not let your app add comments. Add it on LinkedIn yourself."}
 	}
-	return sendError(err)
+	return post.SendError("LinkedIn", err)
 }
 
 // refused is an answer from LinkedIn other than success.
@@ -315,7 +305,7 @@ func (e refused) Error() string { return fmt.Sprintf("LinkedIn answered %d: %s",
 func (e refused) Unwrap() error {
 	switch {
 	case e.status == http.StatusUnauthorized:
-		return post.Rejected{Reason: store.ErrLoginEnded.Reason}
+		return store.LoginEnded("LinkedIn")
 	case e.status == http.StatusUpgradeRequired:
 		return post.Rejected{Reason: "This version of Tapal is too old for LinkedIn. Update Tapal."}
 	case e.status == http.StatusTooManyRequests:
@@ -330,15 +320,6 @@ func (e refused) Unwrap() error {
 		return post.Rejected{Reason: "LinkedIn refused this: " + e.reason}
 	}
 	return nil
-}
-
-// sendError marks the one network fault after which nothing can have been posted: no connection was made at all.
-func sendError(err error) error {
-	var op *net.OpError
-	if errors.As(err, &op) && op.Op == "dial" {
-		return post.RetryLater{Reason: "Tapal could not reach LinkedIn. Check the internet connection.", After: 10 * time.Minute}
-	}
-	return err
 }
 
 // call sends one request to LinkedIn's API and reads the answer into got, if there is one to read.
@@ -362,7 +343,7 @@ func (p Publisher) call(ctx context.Context, login post.Login, method, path stri
 	req.Header.Set("Content-Type", "application/json")
 	res, err := p.app.http.Do(req)
 	if err != nil {
-		return nil, withoutURL(err)
+		return nil, post.WithoutURL(err)
 	}
 	defer res.Body.Close()
 	answer, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -415,7 +396,7 @@ func (p Publisher) put(ctx context.Context, to string, from io.Reader, size int6
 	}
 	res, err := p.app.http.Do(req)
 	if err != nil {
-		return nil, withoutURL(err)
+		return nil, post.WithoutURL(err)
 	}
 	defer res.Body.Close()
 	io.Copy(io.Discard, io.LimitReader(res.Body, 1<<20)) // so the connection can be used again
@@ -428,15 +409,6 @@ func (p Publisher) put(ctx context.Context, to string, from io.Reader, size int6
 // owns keeps the login and the user's files from going anywhere but LinkedIn.
 func (l *App) owns(u *url.URL) bool {
 	return u.Scheme == "https" && strings.HasSuffix("."+u.Hostname(), ".linkedin.com") || strings.HasPrefix(u.String(), l.API+"/")
-}
-
-// withoutURL drops the address from a network error, because upload addresses are secret and errors are shown.
-func withoutURL(err error) error {
-	var u *url.Error
-	if errors.As(err, &u) {
-		return u.Err
-	}
-	return err
 }
 
 var (

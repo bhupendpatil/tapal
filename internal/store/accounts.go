@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/bhupendpatil/tapal/internal/media"
 	"github.com/bhupendpatil/tapal/internal/post"
 )
 
@@ -27,29 +28,30 @@ func (s *Store) SaveLogin(account string, l post.Login, vault cipher.AEAD) error
 	})
 }
 
-var (
-	errNotConnected = post.Rejected{Reason: "LinkedIn is not connected. Connect it in Settings, then try again."}
-	ErrLoginEnded   = post.Rejected{Reason: "Your LinkedIn login has ended. Connect again in Settings, then try again."}
-)
+func LoginEnded(platform string) post.Rejected {
+	return post.Rejected{Reason: "Your " + platform + " login has ended. Connect again in Settings, then try again."}
+}
 
 // Login returns the login of a connected account.
 func (s *Store) Login(account string, vault cipher.AEAD) (post.Login, error) {
 	var l post.Login
 	var token []byte
 	var expires int64
-	if err := s.DB.QueryRow(`SELECT name, remote_id, token, expires_at FROM accounts WHERE id = ?`, account).Scan(&l.Name, &l.ID, &token, &expires); err != nil {
+	var platform string
+	if err := s.DB.QueryRow(`SELECT platform, name, remote_id, token, expires_at FROM accounts WHERE id = ?`, account).Scan(&platform, &l.Name, &l.ID, &token, &expires); err != nil {
 		return l, err
 	}
+	platform = media.Platforms[platform].Name
 	l.Expires = time.UnixMilli(expires)
 	if len(token) == 0 {
-		return l, errNotConnected
+		return l, post.Rejected{Reason: platform + " is not connected. Connect it in Settings, then try again."}
 	}
 	if !time.Now().Before(l.Expires) {
-		return l, ErrLoginEnded
+		return l, LoginEnded(platform)
 	}
 	plain, err := vault.Open(nil, nil, token, []byte(account))
 	if err != nil {
-		return l, post.Rejected{Reason: "Tapal cannot open your LinkedIn login, because TAPAL_SECRET_KEY has changed. Connect again in Settings, then try again."}
+		return l, post.Rejected{Reason: "Tapal cannot open your " + platform + " login, because TAPAL_SECRET_KEY has changed. Connect again in Settings, then try again."}
 	}
 	l.Token = string(plain)
 	return l, nil

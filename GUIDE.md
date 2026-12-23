@@ -163,7 +163,7 @@ Tapal checks these before it schedules, and says what is wrong.
 
 | | Text | Files in one post | Good to know |
 |---|---|---|---|
-| Facebook | 63,206 | 10 photos, or 1 video | Reels from 3 to 90 seconds |
+| Facebook | 63,206 | 10 photos, or 1 video | Reels from 3 to 90 seconds. A MOV video only as a Reel or Story |
 | Instagram | 2,200 | 20 photos and videos | Always needs one. Up to 30 hashtags. Photos from 4:5 (tall) to 1.91:1 (wide) |
 | Threads | 500 | 20 photos and videos | Up to 5 links. Videos up to 5 minutes |
 | X | 280 | 20 photos, or 1 video or GIF | A link counts as 23 characters |
@@ -176,6 +176,41 @@ Tapal checks these before it schedules, and says what is wrong.
 **Videos:** use MP4. Tapal checks videos but does not convert them. One file can be up to 1 GB.
 
 Platforms change their rules, so these can become out of date.
+
+## Preparing Facebook
+
+To post to your Facebook Page, you make your own Meta app and a **token** for it. A token is a long password that lets Tapal post. Meta may move or rename a button. These steps come from Meta's documentation and have not been tried with a real Page yet.
+
+**You need** a Facebook account that manages your Page, and a **business portfolio** that owns the Page. You see yours at [business.facebook.com/settings](https://business.facebook.com/settings/). Facebook does not let apps post to a personal profile, only to Pages.
+
+**Make the app**
+
+1. Open [developers.facebook.com/apps/creation](https://developers.facebook.com/apps/creation/) and log in. The first time, Meta asks you to register as a developer.
+2. **App name:** any name of your own, such as `My post planner`. Choose **Next**.
+3. **Use cases:** choose **Manage everything on your Page**. Choose **Next**.
+4. **Business:** choose the portfolio that owns your Page. Go on to the end and choose **Go to dashboard**.
+5. Open the use case and add these permissions: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_content` and `business_management`.
+6. Copy the **App ID** into `.env` after `FACEBOOK_APP_ID=`.
+
+**Publish the app.** Until you do, only people with a role on your app can see its posts. Meta asks for an icon, a privacy policy address and a data deletion address. Then choose **Publish** in the left menu.
+
+**Make the token**
+
+1. Open [business.facebook.com/settings](https://business.facebook.com/settings/), then **System users**, and add one. A system user is not a person: it stands for Tapal.
+2. Choose **Assign assets**. Give it your app, and your Page with full control.
+3. Choose **Generate token** and pick your app.
+4. For the end date, choose never if Meta offers it. Otherwise you make a new token every 60 days.
+5. Tick the same permissions as above, then copy the token.
+6. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`. Treat it like a password: never put it in a chat, a screenshot or Git.
+
+**Connect your Page**
+
+1. If `TAPAL_SECRET_KEY` in `.env` is still empty, run `./tapal key` (on Windows `.\tapal.exe key`) and put the line it prints there.
+2. Restart Tapal, open **Settings** and choose **Connect Facebook**. With more than one Page, Tapal asks which one.
+
+This works the same for Tapal on a server.
+
+**To use another Page,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
 ## Preparing LinkedIn
 
@@ -234,22 +269,30 @@ If your server has its own `https://` address, put it in `.env` as `TAPAL_BASE_U
 
 ## Posting for real
 
-This works for your LinkedIn profile. First follow [Preparing LinkedIn](#preparing-linkedin).
+This works for your Facebook Page and your LinkedIn profile. First follow [Preparing Facebook](#preparing-facebook) or [Preparing LinkedIn](#preparing-linkedin).
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
 3. In `.env`, change `TAPAL_DATA_DIR` to a new folder, `./data-live`. Practice posts stay behind in the old one, so they can never go out by accident.
 4. Start Tapal. **Practice** is gone from the top. From now on, **Post now** and **Schedule** really post.
-5. Open **Settings** and connect LinkedIn again, because this folder is new.
+5. Open **Settings** and connect your accounts again, because this folder is new.
 
 To go back to practising, change both lines back.
 
-**Start with a small post,** and look at it on LinkedIn. You can delete it there. Deleting a post in Tapal does not remove it from LinkedIn.
+**Start with a small post,** and look at it on the platform. You can delete it there. Deleting a post in Tapal does not remove it from the platform.
 
-**Good to know**
+Files are uploaded up to an hour before the post goes out, and stay hidden until then.
+
+**On Facebook**
+
+- After an unclear answer, Tapal looks on your Page by itself. If it cannot find the post, it says **Check this**, and you look yourself.
+- Reels and Stories have no alt text, because Facebook takes it only for photos in a normal post.
+- If Facebook does not take the cover of a Reel, the Reel still goes out, with a cover that Facebook picks.
+- Facebook takes 30 Reels a day.
+
+**On LinkedIn**
 
 - Everyone can see the posts, as with **Anyone** on LinkedIn.
-- Files are uploaded up to an hour before the post goes out.
 - `#words` become hashtags. Naming people or companies with @ stays plain text.
 - LinkedIn may not let your app add the first comment. Tapal then tells you, and the post itself is fine.
 - LinkedIn does not let Tapal look up posts on your profile. If an answer gets lost, or LinkedIn says that you already have this post, it says **Check this**, and you look yourself.
@@ -258,7 +301,7 @@ To go back to practising, change both lines back.
 
 ## Common questions
 
-**Can I post for real?** To your LinkedIn profile, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
+**Can I post for real?** To your Facebook Page and LinkedIn profile, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 

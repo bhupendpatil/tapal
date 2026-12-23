@@ -162,6 +162,8 @@ There is no organic carousel type as on Instagram. Several photos make an album-
 - Documented upload: `POST /{app-id}/uploads?file_name&file_length&file_type=video/mp4`, then `POST /upload:{session}` with headers `Authorization: OAuth TOKEN`, `file_offset: 0` and the bytes, which returns `h`. Then `POST /{page}/videos` with `fbuploader_video_file_chunk=h`, `title`, `description`. `C` [VID-PUB]
 - That upload is documented with a **User** token, not a Page token, and only for mp4 among videos. `C` [UPLOAD] With a system user token: `U`.
 - Resume: `GET /upload:{session}` returns `file_offset`. `C` [UPLOAD]
+- `file_type` takes only pdf, jpeg, jpg, png and mp4. **MOV is not listed**, so Tapal sends MOV only as a Reel or Story. How long the handle `h` lives is not documented. `C` [UPLOAD], read 2026-12-23
+- `GET /debug_token` wants an app token or an app developer's user token. A system user is not mentioned. `C` (read 2026-12-23) Tapal asks anyway and goes on without an answer.
 - Also on the endpoint: `source` (one multipart file), `file_url`, `upload_phase` start/transfer/finish/cancel, `thumb`, `published`. `C` [PAGE-VIDEOS]
 
 ### Reels

@@ -20,6 +20,7 @@ import (
 	"time"
 	_ "time/tzdata" // Windows and small containers have no time zones of their own
 
+	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/schedule"
@@ -80,9 +81,13 @@ func serve(dir string) error {
 	default:
 		return errors.New("set TAPAL_MOCK in .env to true, to practise, or to false, to post for real")
 	}
-	var app *linkedin.App
+	var li *linkedin.App
 	if id, secret := os.Getenv("LINKEDIN_CLIENT_ID"), os.Getenv("LINKEDIN_CLIENT_SECRET"); id != "" && secret != "" {
-		app = linkedin.New(id, secret)
+		li = linkedin.New(id, secret)
+	}
+	var fb *facebook.App
+	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
+		fb = facebook.New(id, token)
 	}
 	var vault cipher.AEAD
 	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
@@ -91,8 +96,8 @@ func serve(dir string) error {
 			return err
 		}
 	}
-	if mode == "live" && (app == nil || vault == nil) {
-		return errors.New("to post for real, fill in LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET and TAPAL_SECRET_KEY in .env: the guide shows how")
+	if mode == "live" && (li == nil && fb == nil || vault == nil) {
+		return errors.New("to post for real, fill in TAPAL_SECRET_KEY and the keys of a platform in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
 		return err
@@ -116,7 +121,14 @@ func serve(dir string) error {
 	}
 	var pub post.Publisher = schedule.Mock{}
 	if mode == "live" {
-		pub = schedule.Live{"li": linkedin.NewPublisher(app, db, vault)}
+		live := schedule.Live{}
+		if li != nil {
+			live["li"] = linkedin.NewPublisher(li, db, vault)
+		}
+		if fb != nil {
+			live["fb"] = facebook.NewPublisher(fb, db, vault)
+		}
+		pub = live
 	}
 	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media")}
 	if err := sched.Recover(); err != nil {
@@ -128,7 +140,7 @@ func serve(dir string) error {
 	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
 		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
 		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
-		Live:   mode == "live", Guide: guide, Linkedin: app, Vault: vault}
+		Live:   mode == "live", Guide: guide, LinkedIn: li, Facebook: fb, Vault: vault}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {

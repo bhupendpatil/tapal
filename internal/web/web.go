@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/store"
@@ -41,7 +42,8 @@ type Web struct {
 	Live     bool          // posts for real
 	Guide    string        // GUIDE.md
 	Base     string        // the address that platforms send the user back to
-	Linkedin *linkedin.App // nil without its keys
+	LinkedIn *linkedin.App // nil without its keys
+	Facebook *facebook.App // nil without its keys
 	Vault    cipher.AEAD   // nil without TAPAL_SECRET_KEY
 
 	mu     sync.Mutex
@@ -110,7 +112,9 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
 	mux.HandleFunc("POST "+connectPath, w.private(w.connect))
 	mux.HandleFunc("GET "+connectPath, w.private(w.connected))
-	mux.HandleFunc("DELETE "+connectPath, w.private(w.disconnect))
+	mux.HandleFunc("DELETE "+connectPath, w.private(w.disconnect("li")))
+	mux.HandleFunc("POST /connect/facebook", w.private(w.connectPage))
+	mux.HandleFunc("DELETE /connect/facebook", w.private(w.disconnect("fb")))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 

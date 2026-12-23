@@ -23,9 +23,7 @@ type App struct {
 }
 
 func New(id, secret string) *App {
-	return &App{id: id, secret: secret, WWW: "https://www.linkedin.com", API: "https://api.linkedin.com",
-		// Never follow a redirect: the request holds the secret or the login.
-		http: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	return &App{id: id, secret: secret, WWW: "https://www.linkedin.com", API: "https://api.linkedin.com", http: post.NewClient()}
 }
 
 // LoginURL is where the user gives permission. Always ask for the same scopes: LinkedIn ends earlier logins when they change.

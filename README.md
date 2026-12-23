@@ -119,6 +119,7 @@ systemctl enable --now tapal
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
+| `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
 
 Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.
@@ -182,7 +183,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
-| `internal/linkedin/` | Logging in to LinkedIn, and posting there. Each platform gets a folder like this |
+| `internal/facebook/`, `internal/linkedin/` | Connecting to a platform, and posting there. Each platform gets a folder like this |
 | `internal/folder/` | Reading ideas from folders |
 | `internal/web/` | The web server: login, and every request from the page |
 | `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order |

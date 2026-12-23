@@ -154,6 +154,8 @@ func TestLimits(t *testing.T) {
 		{"ig", "x", o{}, many(pic, 21), "at most 20"},
 		{"ig", "x", o{}, []post.File{pic, {Kind: "image", Ext: ".png", Path: "gone"}}, "Picture 2 cannot be used"},
 		{"fb", "x", o{}, many(pic, 11), "at most 10"},
+		{"fb", "x", o{}, []post.File{video(30_000, 1080, ".mov", Mb)}, "only as a Reel or Story"},
+		{"fb", "x", o{Kind: "reel"}, []post.File{video(30_000, 1080, ".mov", Mb)}, ""},
 		{"li", "x", o{}, []post.File{pic, ok}, "one video on its own"},
 		{"x", "x", o{}, []post.File{gif, pic}, "GIF on its own"},
 		{"x", "x", o{}, many(gif, 1), ""},
