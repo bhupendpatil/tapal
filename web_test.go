@@ -43,7 +43,7 @@ func TestSettings(t *testing.T) {
 	c, w := newClient(t)
 	c.want(c.do("POST", "/settings", `{"zone":"Asia/Kolkata"}`), 401, "")
 	c.login("correct horse")
-	if err := addMockAccounts(w.store); err != nil {
+	if err := addAccounts(w.store); err != nil {
 		t.Fatal(err)
 	}
 	c.want(c.do("GET", "/state", ""), 200, `"zone":""`)
@@ -56,7 +56,7 @@ func TestSettings(t *testing.T) {
 	for _, at := range []string{"25:00", "9:00", "noon", "19:30:00"} {
 		c.want(c.do("POST", "/settings", `{"zone":"Europe/London","usual":{"ig":"`+at+`"}}`), 400, "19:30")
 	}
-	if err := addMockAccounts(w.store); err != nil { // as at every start
+	if err := addAccounts(w.store); err != nil { // as at every start
 		t.Fatal(err)
 	}
 	c.want(c.do("POST", "/settings", `{"zone":"Europe/London","usual":{"fb":""}}`), 200, `"usual":"19:30"`)

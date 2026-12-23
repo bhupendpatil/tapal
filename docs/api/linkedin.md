@@ -270,7 +270,7 @@ The JSON encoder then doubles the backslash. `strings.NewReplacer` makes a singl
 
 - [C] `#coding` works in commentary; the canonical template is `{hashtag|\#|coding}`. POSTS, LITTLE. So escaping every `#` turns hashtags into plain text [3P OTTEXT].
 - [R] Convert each `#word` the user typed to `{hashtag|\#|word}` and escape everything else.
-- [U] A hashtag containing `_`.
+- [C] The grammar allows any escaped text inside the template, so `_` is sent as `\_` (read again 2026-12-23). [U] How LinkedIn shows it.
 
 ### Mentions
 

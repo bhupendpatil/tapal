@@ -45,12 +45,3 @@ func (mockPublisher) Comment(_ context.Context, j Job) error {
 	log.Printf("mock: commented on %s", j.Account)
 	return nil
 }
-
-func addMockAccounts(s *Store) error {
-	for _, a := range [][2]string{{"fb", "My Page"}, {"ig", "@me"}, {"th", "@me"}, {"x", "@me"}, {"li", "Me"}, {"lp", "My Company"}} {
-		if _, err := s.db.Exec(`INSERT OR IGNORE INTO accounts (id, platform, name) VALUES (?, ?, ?)`, a[0], a[0], a[1]); err != nil {
-			return err
-		}
-	}
-	return nil
-}

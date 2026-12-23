@@ -182,6 +182,19 @@ func (w *Web) checkLimits(p *Post) error {
 		if why := problem(platform, p, text, files); why != "" {
 			return userError{why}
 		}
+		if !w.live || platform == "" {
+			continue
+		}
+		var expires int64
+		if err := w.store.db.QueryRow(`SELECT expires_at FROM accounts WHERE id = ?`, acc).Scan(&expires); err != nil {
+			return err
+		}
+		if expires == 0 {
+			return userError{platforms[platform].name + " is not connected, so this cannot go out there. Leave it out for now."}
+		}
+		if expires < time.Now().UnixMilli() {
+			return userError{"Your " + platforms[platform].name + " login has ended. Connect again in Settings first."}
+		}
 	}
 	return nil
 }

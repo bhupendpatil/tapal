@@ -14,9 +14,9 @@ const LOGIN = {
 function linkedin() {
   const { who, expires } = ACC.li, ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' });
   const connect = async () => { try { location = (await api('POST', '/connect/linkedin')).url; } catch (e) { tell(e); } };
-  const forget = async () => { try { apply((await api('DELETE', '/connect/linkedin')).state); settings(); toast('LinkedIn is disconnected.'); } catch (e) { tell(e); } };
+  const forget = async () => { try { apply((await api('DELETE', '/connect/linkedin')).state); settings(); toast('LinkedIn is disconnected. Nothing waits to go out there any more.'); } catch (e) { tell(e); } };
   return [h('h3', {}, 'LinkedIn profile'),
-    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. Log in again by ${day}.`, ' Tapal only practises for now, so nothing is really posted.'),
+    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. Log in again by ${day}.`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
     pill(expires ? 'Connect again' : 'Connect LinkedIn', connect), expires > 0 && pill('Disconnect', forget)];
 }
 function settings() {
@@ -26,8 +26,8 @@ function settings() {
   sheet('Settings',
     h('label', { class: 'field' }, 'Time zone', pick),
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
-    h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
-    h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el))),
+    times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
+    h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
     linkedin(),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');

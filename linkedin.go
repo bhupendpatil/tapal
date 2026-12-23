@@ -22,7 +22,7 @@ type LinkedIn struct {
 func newLinkedIn(id, secret string) *LinkedIn {
 	return &LinkedIn{id: id, secret: secret, www: "https://www.linkedin.com", api: "https://api.linkedin.com",
 		// Never follow a redirect: the request holds the secret or the login.
-		http: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+		http: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 // Login is a user's permission to post, as a platform gave it.
@@ -41,6 +41,8 @@ func (l *LinkedIn) loginURL(back, state string) string {
 
 // finish swaps the code LinkedIn sent back for a login, and asks whose it is.
 func (l *LinkedIn) finish(ctx context.Context, back, code string) (Login, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "client_id": {l.id}, "client_secret": {l.secret}, "redirect_uri": {back}}
 	req, err := http.NewRequestWithContext(ctx, "POST", l.www+"/oauth/v2/accessToken", strings.NewReader(form.Encode()))
 	if err != nil {

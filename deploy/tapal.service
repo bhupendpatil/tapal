@@ -8,7 +8,7 @@
 #   journalctl -u tapal
 #
 # Back up while it runs (keep /etc/tapal.env somewhere safe too):
-#   cd /var/lib/tapal && runuser -u tapal -- tapal backup backup.zip
+#   cd /var/lib/tapal && runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal backup backup.zip
 
 [Unit]
 Description=Tapal social post scheduler

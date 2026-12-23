@@ -10,6 +10,7 @@ function mode(m) {
 }
 $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
 function compose(from = {}, post = null) {
+  if (!post && !offered().length) return toast('Connect an account first.', 'Open Settings', settings);
   orig = post;
   w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
@@ -136,7 +137,7 @@ function drawOptions() {
   $('c-title-box').hidden = !(swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
   $('c-topic-box').hidden = !w.acc.includes('th');
   for (const k of ['title', 'topic']) if ($('c-' + k).value !== (o[k] || '')) $('c-' + k).value = o[k] || '';
-  $('c-cover-box').hidden = !(video && w.acc.some(id => id !== 'th' && id !== 'x'));
+  $('c-cover-box').hidden = !(video && w.acc.some(id => id === 'fb' || id === 'ig'));
   $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
 }
 $('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
@@ -211,7 +212,10 @@ async function commit(options) {
     return p;
   } catch (e) { tell(e); } finally { busy = false; }
 }
-$('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (!ready(true)) return; const p = await commit(); if (p) toast(`Scheduled for ${when(p.date)}.`); };
+$('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (!ready(true)) return; const p = await commit(); if (!p) return;
+  const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date);
+  toast(`Scheduled for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), '', null, ends ? 12 : 6);
+};
 $('c-now').onclick = async () => {
   if (!ready(false)) return;
   const date = w.date, planned = orig?.status === 'scheduled';
@@ -258,4 +262,4 @@ async function add(list) {
 $('composer').addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
 const hasFiles = e => e.dataTransfer?.types.includes('Files');
 document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-document.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (!$('composer').open) compose(); add(e.dataTransfer.files); } });
+document.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (!$('composer').open) compose(); if ($('composer').open) add(e.dataTransfer.files); } });

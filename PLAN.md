@@ -334,7 +334,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-facebook.go  instagram.go  threads.go  x.go    each a Publisher, as in publisher.go; linkedin.go so far only connects
+facebook.go  instagram.go  threads.go  x.go    each a Publisher, as in publisher.go; see linkedin_post.go
 ```
 
 All Go files stay in one package. Splitting them into packages would mean making most of the code public between them, for no gain at this size.
@@ -355,13 +355,21 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-Phases 1 and 1b do not wait for phase 0. Phase 2 does. Until then Tapal cannot post to any platform: only mock mode exists.
+Phases 1 and 1b do not wait for phase 0. Phase 2 does. LinkedIn profiles are built and wait for their first real post. Every other platform exists only in mock mode.
 
 ### Phase 1b, in order
 
 Done: ideas, one card per idea per day, idea notes, folder import, schedule all, nothing scheduled in the past, Reels and Stories, covers, PDF title, Threads topic, first comment or reply on every platform, X cost including the reply, storage groundwork (`post_media`, targets changed in place, revision numbers), the three publishing steps with checking, limits checked on the server, separate versions, moving or copying a whole idea, settings for the time zone and usual times, file order, LinkedIn carousels, editing an idea's name and notes, converting pictures only where a platform needs it.
 
-Left: nothing. Phase 2 has started: connecting a LinkedIn profile, with the login encrypted, is done. Next are its publisher and live mode.
+Left: nothing.
+
+### Phase 2, in order
+
+1. **LinkedIn profile, built:** connecting, live mode with its own data folder, text with hashtags, pictures with alt text, PDFs, carousels, video, first comment, every documented refusal, warnings before the login ends. **Left:** the real tests 3 and 4 below, and one image post without any text, which some report LinkedIn refuses.
+2. **Facebook.**
+3. LinkedIn options that are not in Tapal yet: who can see a post, no reshares, video cover.
+4. Setup checker and alerts.
+5. **LinkedIn Page**, once LinkedIn approves the second app.
 
 ### Phase 0 checklist
 

@@ -154,7 +154,7 @@ func TestSlowUploadIsLateNotMissed(t *testing.T) {
 	r := newRig(t)
 	p := r.add(0, false, "fb")
 	r.pub.prepare = func(context.Context, Job) error {
-		r.clock = r.clock.Add(90 * time.Minute)
+		r.clock = r.clock.Add(prepareTimeout + 30*time.Second) // the longest it can take
 		if _, err := r.store.db.Exec(`UPDATE targets SET error = error`); err != nil {
 			t.Error(err)
 		}
@@ -194,4 +194,18 @@ func TestStopWhilePreparingStartsAgain(t *testing.T) {
 	if r.pub.prepared[1].Prepared != "half" {
 		t.Fatal("what was already uploaded was forgotten")
 	}
+}
+
+func TestSleepWhilePreparing(t *testing.T) {
+	r := newRig(t)
+	p := r.add(0, false, "x")
+	r.pub.prepare = func(context.Context, Job) error { r.clock = r.clock.Add(10 * time.Hour); return nil }
+	r.tick()
+	r.tick()
+	r.want(p.ID, missed, 0)
+
+	q := r.add(0, false, "x")
+	r.pub.prepare = func(context.Context, Job) error { r.clock = r.clock.Add(50 * time.Minute); return nil } // only a slow upload
+	r.tick()
+	r.want(q.ID, published, 1)
 }

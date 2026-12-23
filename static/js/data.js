@@ -2,17 +2,19 @@
 // What the page knows, talking to the server, and the message bar.
 
 let posts = [], ideas = new Map(), files = new Map(), seen = '';
-function apply({ zone: home, accounts, media, ideas: names, posts: list }) {
-  const text = JSON.stringify([key(now()), home, accounts, media, names, list]); // the day, so "Today" is right after midnight
+function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list }) {
+  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list]); // the day, so "Today" is right after midnight
   if (text === seen) return;
   seen = text;
+  live = real;
+  $('practice').hidden = live;
   zone = home || hereZone();
   for (const a of accounts) if (ACC[a.id]) { ACC[a.id].who = a.name; ACC[a.id].usual = a.usual; ACC[a.id].expires = a.expires; }
   files = new Map(media.map(m => [m.id, m]));
   ideas = new Map(names.map(i => [i.id, i]));
-  const real = ids => ids.map(id => files.get(id)).filter(Boolean);
-  posts = list.map(p => ({ ...p, date: new Date(p.date), media: real(p.media) }));
-  for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: real(t.sent.media) };
+  const found = ids => ids.map(id => files.get(id)).filter(Boolean);
+  posts = list.map(p => ({ ...p, date: new Date(p.date), media: found(p.media) }));
+  for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: found(t.sent.media) };
   render();
 }
 async function api(method, path, body) {

@@ -29,6 +29,7 @@ func (s *Scheduler) prepare(id int64) {
 		}
 		return nil
 	}
+	started := s.now()
 	stop := s.stop
 	if stop == nil {
 		stop = context.Background()
@@ -59,7 +60,14 @@ func (s *Scheduler) prepare(id int64) {
 		return
 	}
 	// next_try is now, so a post whose upload took long is sent late instead of being called missed.
-	if !s.save(id, `UPDATE targets SET prep = 'ready', error = '', tries = 0, next_try = ?`+mine, s.now().UnixMilli(), id, job.post, job.revision) || stop.Err() != nil {
+	next := s.now()
+	// Longer than Prepare may take means the computer was asleep, and then the usual rule for late posts applies.
+	// Round takes the clock on the wall, because the other one stops during sleep.
+	slept := next.Round(0).Sub(started.Round(0)) > prepareTimeout+time.Minute
+	if slept {
+		next = job.due
+	}
+	if !s.save(id, `UPDATE targets SET prep = 'ready', error = '', tries = 0, next_try = ?`+mine, next.UnixMilli(), id, job.post, job.revision) || stop.Err() != nil || slept {
 		return
 	}
 	due, err := s.claimDue(id)

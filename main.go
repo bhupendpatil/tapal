@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"cmp"
 	"context"
+	"crypto/cipher"
 	"errors"
 	"fmt"
 	"log"
@@ -41,7 +42,7 @@ func run() error {
 		if err := Backup(dir, args[1]); err != nil {
 			return err
 		}
-		log.Printf("saved %s. Keep a copy of your .env as well: it is not inside.", args[1])
+		log.Printf("saved %s from the folder %s. Keep a copy of your .env as well: it is not inside.", args[1], dir)
 		return nil
 	case len(args) == 2 && args[0] == "restore", len(args) == 3 && args[0] == "restore" && args[2] == "keep-schedule":
 		if err := Restore(dir, args[1], time.Now(), len(args) == 3); err != nil {
@@ -61,8 +62,27 @@ func serve(dir string) error {
 	if len(password) < 8 {
 		return errors.New("set TAPAL_PASSWORD in .env to at least 8 characters")
 	}
-	if os.Getenv("TAPAL_MOCK") != "true" {
-		return errors.New("this version can only pretend to post: set TAPAL_MOCK=true in .env")
+	mode, says := "mock", "mock mode: nothing is really posted"
+	switch os.Getenv("TAPAL_MOCK") {
+	case "true":
+	case "false":
+		mode, says = "live", "posting for real"
+	default:
+		return errors.New("set TAPAL_MOCK in .env to true, to practise, or to false, to post for real")
+	}
+	var linkedin *LinkedIn
+	if id, secret := os.Getenv("LINKEDIN_CLIENT_ID"), os.Getenv("LINKEDIN_CLIENT_SECRET"); id != "" && secret != "" {
+		linkedin = newLinkedIn(id, secret)
+	}
+	var vault cipher.AEAD
+	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
+		var err error
+		if vault, err = newVault(key); err != nil {
+			return err
+		}
+	}
+	if mode == "live" && (linkedin == nil || vault == nil) {
+		return errors.New("to post for real, fill in LINKEDIN_CLIENT_ID, LINKEDIN_CLIENT_SECRET and TAPAL_SECRET_KEY in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
 		return err
@@ -78,13 +98,17 @@ func serve(dir string) error {
 		return err
 	}
 	defer store.Close()
-	if err := store.UseMode("mock"); err != nil {
+	if err := store.UseMode(mode); err != nil {
 		return err
 	}
-	if err := addMockAccounts(store); err != nil {
+	if err := addAccounts(store); err != nil {
 		return err
 	}
-	sched := &Scheduler{store: store, pub: mockPublisher{}, now: time.Now, mediaDir: filepath.Join(dir, "media")}
+	var pub Publisher = mockPublisher{}
+	if mode == "live" {
+		pub = livePublisher{"li": linkedInPublisher{linkedin, store, vault, sleep}}
+	}
+	sched := &Scheduler{store: store, pub: pub, now: time.Now, mediaDir: filepath.Join(dir, "media")}
 	if err := sched.Recover(); err != nil {
 		return err
 	}
@@ -93,15 +117,8 @@ func serve(dir string) error {
 	defer stop()
 	web := &Web{store: store, password: password, mediaDir: filepath.Join(dir, "media"),
 		secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
-		base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port))}
-	if id, secret := os.Getenv("LINKEDIN_CLIENT_ID"), os.Getenv("LINKEDIN_CLIENT_SECRET"); id != "" && secret != "" {
-		web.linkedin = newLinkedIn(id, secret)
-	}
-	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
-		if web.vault, err = newVault(key); err != nil {
-			return err
-		}
-	}
+		base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
+		live:   mode == "live", linkedin: linkedin, vault: vault}
 	srv := &http.Server{Handler: web.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
@@ -117,7 +134,7 @@ func serve(dir string) error {
 			time.Sleep(24 * time.Hour)
 		}
 	}()
-	log.Printf("Tapal is running at http://%s (mock mode: nothing is really posted)", ln.Addr())
+	log.Printf("Tapal is running at http://%s (%s)", ln.Addr(), says)
 
 	sched.Run(ctx) // returns after a stop signal, once posts being sent have finished
 	end, cancel := context.WithTimeout(context.Background(), 5*time.Second)

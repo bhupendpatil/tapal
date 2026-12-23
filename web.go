@@ -33,6 +33,7 @@ type Web struct {
 	password string
 	mediaDir string
 	secure   bool
+	live     bool        // posts for real
 	base     string      // the address that platforms send the user back to
 	linkedin *LinkedIn   // nil without its keys
 	vault    cipher.AEAD // nil without TAPAL_SECRET_KEY
@@ -59,6 +60,7 @@ type Media struct {
 }
 
 type State struct {
+	Live     bool      `json:"live"`
 	Zone     string    `json:"zone"`
 	Accounts []Account `json:"accounts"`
 	Media    []Media   `json:"media"`
@@ -140,7 +142,7 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 }
 
 func (w *Web) state() (*State, error) {
-	st := &State{Accounts: []Account{}, Media: []Media{}}
+	st := &State{Live: w.live, Accounts: []Account{}, Media: []Media{}}
 	rows, err := w.store.db.Query(`SELECT id, platform, name, usual, expires_at FROM accounts ORDER BY rowid`)
 	if err != nil {
 		return nil, err

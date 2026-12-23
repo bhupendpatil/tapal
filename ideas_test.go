@@ -61,7 +61,7 @@ func TestIdeaName(t *testing.T) {
 func TestImportAndIdeas(t *testing.T) {
 	c, w := newClient(t)
 	c.login("correct horse")
-	if err := addMockAccounts(w.store); err != nil {
+	if err := addAccounts(w.store); err != nil {
 		t.Fatal(err)
 	}
 	c.want(c.do("POST", "/import", `{"zone":"Asia/Kolkata","files":{"2027-01-15-soup/x/caption.md":"When: 10:30\n\n> Soup","2027-01-15-soup/x/a.png":"","notes/x/caption.md":"> no date"}}`), 200, `"at":"2027-01-15T10:30:00+05:30"`)
@@ -87,7 +87,7 @@ func TestEditIdea(t *testing.T) {
 	c, w := newClient(t)
 	c.want(c.do("POST", "/ideas/1", `{"name":"x"}`), 401, "")
 	c.login("correct horse")
-	if err := addMockAccounts(w.store); err != nil {
+	if err := addAccounts(w.store); err != nil {
 		t.Fatal(err)
 	}
 	c.want(c.do("POST", "/ideas", `{"name":"Soup","notes":"n","source":"folder","posts":[{"date":"2027-01-15T10:00:00Z","text":"a","acc":["fb"]}]}`), 200, `"name":"Soup"`)

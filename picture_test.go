@@ -121,7 +121,7 @@ func TestColourProfileIsKept(t *testing.T) {
 // A picture that fits is sent as it is, and only the others are converted.
 func TestPicturesReachThePublisher(t *testing.T) {
 	r := newRig(t)
-	r.must(addMockAccounts(r.store))
+	r.must(addAccounts(r.store))
 	pub := &carouselPub{seen: map[string]string{}}
 	r.s.pub, r.s.mediaDir = pub, t.TempDir()
 	add := func(name string, data []byte, size int64) int64 {

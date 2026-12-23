@@ -6,7 +6,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-> **Practice mode only, for now.** You can write, plan and schedule, and Tapal pretends to post. You can already connect a LinkedIn profile, but Tapal does not post to it yet. Nothing reaches a real platform. Posting to LinkedIn and Facebook comes next.
+> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real works only for LinkedIn profiles so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). Facebook comes next.
 
 [What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
@@ -114,9 +114,10 @@ systemctl enable --now tapal
 | Name | What it does |
 |---|---|
 | `TAPAL_PASSWORD` | Your password, at least 8 characters. Changing it logs every device out |
-| `TAPAL_MOCK` | Practice mode. Has to be `true` in this version |
+| `TAPAL_MOCK` | `true` is practice mode. `false` [posts for real](GUIDE.md#posting-for-real), and needs its own `TAPAL_DATA_DIR` |
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
+| `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
 
@@ -133,15 +134,17 @@ A backup is one zip with your posts and files. Tapal can keep running.
 On Windows, use `.\tapal.exe` instead of `./tapal`, here and below. On a server, as root:
 
 ```sh
-cd /var/lib/tapal && runuser -u tapal -- tapal backup my-backup.zip
+cd /var/lib/tapal && runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal backup my-backup.zip
 ```
+
+If you changed `TAPAL_DATA_DIR`, for example to `./data-live`, put that folder in this command and the ones below. Tapal says which folder it saved.
 
 Each backup needs a new file name. Keep it on another machine, together with a copy of your `.env`, which is not inside.
 
 ## Restore
 
 1. Stop Tapal.
-2. Rename the `data` folder, for example to `data-old`. Tapal never restores over existing posts.
+2. Rename your data folder, for example from `data` to `data-old`. Tapal never restores over existing posts.
 3. Run `./tapal restore my-backup.zip`
 4. Start Tapal. Posts still to come are now drafts, so nothing goes out twice. Schedule them again, and look at anything marked **Check this**.
 
@@ -154,7 +157,7 @@ systemctl stop tapal
 cd /var/lib/tapal
 mv data data-old
 chown tapal my-backup.zip
-runuser -u tapal -- tapal restore my-backup.zip
+runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal restore my-backup.zip
 systemctl start tapal
 ```
 
@@ -175,7 +178,8 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | Where | What is in it |
 |---|---|
 | `main.go` | Starting up, `.env`, commands |
-| `linkedin.go`, `web_connect.go`, `accounts.go`, `crypto.go` | Connecting LinkedIn and keeping its login encrypted |
+| `linkedin.go`, `linkedin_post.go` | Logging in to LinkedIn, and posting there |
+| `accounts.go`, `web_connect.go`, `crypto.go` | Connected accounts, with their logins encrypted |
 | `web.go`, `login.go` | The web server, pages, settings, login |
 | `web_posts.go`, `web_ideas.go` | Requests from the page about posts and ideas |
 | `store.go`, `schema.go` | Opening the database, its tables and upgrades |

@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**This version only practises.** Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. Nothing reaches a real platform.
+**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only LinkedIn profiles can [post for real](#posting-for-real).
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
@@ -12,6 +12,7 @@ Not installed yet? Start with the [README](README.md).
 - [When something needs you](#when-something-needs-you)
 - [What each platform takes](#what-each-platform-takes)
 - [Preparing LinkedIn](#preparing-linkedin)
+- [Posting for real](#posting-for-real)
 - [Common questions](#common-questions)
 
 ## Your first post, in two minutes
@@ -178,7 +179,7 @@ Platforms change their rules, so these can become out of date.
 
 ## Preparing LinkedIn
 
-Tapal cannot post for real yet. You can already make your own LinkedIn app and connect your profile, so both are ready when Tapal is. These steps are for your **personal profile**. LinkedIn may move or rename a button.
+To post to LinkedIn, you make your own LinkedIn app and connect your profile. These steps are for your **personal profile**. LinkedIn may move or rename a button.
 
 **You need** a LinkedIn account, a LinkedIn Page and a square logo. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free: **For Business**, then **Create a Company Page**.
 
@@ -206,7 +207,7 @@ Tapal cannot post for real yet. You can already make your own LinkedIn app and c
 **Add the return address and copy the keys**
 
 1. Open **Auth** and find the redirect URLs.
-2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. LinkedIn sends you back there after you log in. This works when Tapal runs on the computer you are using. For Tapal on a server, leave this step for later.
+2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. LinkedIn sends you back there after you log in. For Tapal on a server, see below.
 3. Copy the **Client ID** into `.env` after `LINKEDIN_CLIENT_ID=`.
 4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`. Treat it like a password: never put it in a chat, a screenshot or Git.
 
@@ -219,11 +220,45 @@ Tapal cannot post for real yet. You can already make your own LinkedIn app and c
 
 LinkedIn logins last 60 days, so you will connect again about every two months. **Settings** shows the date.
 
+**Tapal on a server.** LinkedIn sends your browser back to `localhost`, so the server has to answer there while you connect. This has not been tried on many setups yet.
+
+1. On your own computer, stop any Tapal that runs there. Then run `ssh -L 8080:localhost:8080 root@<the server's address>` and leave it open.
+2. Open `http://localhost:8080`. This is now the Tapal on your server. Connect LinkedIn there.
+3. Close the first window. Tapal on the server stays connected.
+
+If your server has its own `https://` address, put it in `.env` as `TAPAL_BASE_URL` instead, and add that address followed by `/connect/linkedin` as a redirect URL in your LinkedIn app.
+
+**To use another LinkedIn account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
+
 **Company Page:** LinkedIn gives this only to registered organisations, after a review. It needs a business email, a privacy policy and a new app with no other products. Start with your profile.
+
+## Posting for real
+
+This works for your LinkedIn profile. First follow [Preparing LinkedIn](#preparing-linkedin).
+
+1. Stop Tapal.
+2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
+3. In `.env`, change `TAPAL_DATA_DIR` to a new folder, `./data-live`. Practice posts stay behind in the old one, so they can never go out by accident.
+4. Start Tapal. **Practice** is gone from the top. From now on, **Post now** and **Schedule** really post.
+5. Open **Settings** and connect LinkedIn again, because this folder is new.
+
+To go back to practising, change both lines back.
+
+**Start with a small post,** and look at it on LinkedIn. You can delete it there. Deleting a post in Tapal does not remove it from LinkedIn.
+
+**Good to know**
+
+- Everyone can see the posts, as with **Anyone** on LinkedIn.
+- Files are uploaded up to an hour before the post goes out.
+- `#words` become hashtags. Naming people or companies with @ stays plain text.
+- LinkedIn may not let your app add the first comment. Tapal then tells you, and the post itself is fine.
+- LinkedIn does not let Tapal look up posts on your profile. If an answer gets lost, or LinkedIn says that you already have this post, it says **Check this**, and you look yourself.
+- LinkedIn refuses a copy of a recent post. To post it again, change the text.
+- A week before your login ends, Tapal shows it under **to fix**.
 
 ## Common questions
 
-**Can I post for real?** Not yet. See [PLAN.md](PLAN.md) for what comes next.
+**Can I post for real?** To your LinkedIn profile, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 

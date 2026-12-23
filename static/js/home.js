@@ -76,6 +76,10 @@ function todo() {
     if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p)];
     if (p.status === 'failed') return [`This did not go out on ${which(p, 'failed')}`, `${p.text} ${why}`, 'Fix it', closing(() => compose(p, p))];
     return ['This post was missed', `${p.text} ${why}`, 'Pick a new time', () => mover(p)];
+  }), ...Object.keys(ACC).filter(id => ACC[id].expires && ACC[id].expires < Date.now() + 7 * 864e5).map(id => {
+    const on = fmt(new Date(ACC[id].expires), { day: 'numeric', month: 'long' });
+    return ACC[id].expires < Date.now() ? [`Your ${ACC[id].name} login has ended`, `It ended on ${on}. Nothing goes out there until you connect again.`, 'Open Settings', settings]
+      : [`Your ${ACC[id].name} login ends soon`, `It ends on ${on}. Connect again before then.`, 'Open Settings', settings];
   }), ...posts.flatMap(p => badComments(p).map(id => [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
 }
 // Drawing again must not lose the place of someone who uses the keyboard.

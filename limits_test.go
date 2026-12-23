@@ -191,7 +191,7 @@ func TestLimits(t *testing.T) {
 func TestServerRefusesWhatThePlatformWould(t *testing.T) {
 	c, w := newClient(t)
 	c.login("correct horse")
-	if err := addMockAccounts(w.store); err != nil {
+	if err := addAccounts(w.store); err != nil {
 		t.Fatal(err)
 	}
 	post := func(rest string) string {

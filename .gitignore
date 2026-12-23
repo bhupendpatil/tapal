@@ -1,6 +1,6 @@
 # Secrets and user data
 .env
-/data/
+/data*/
 *.zip
 
 # Builds

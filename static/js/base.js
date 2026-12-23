@@ -9,8 +9,9 @@ const ACC = {
   li: { mark: 'in', name: 'LinkedIn me', who: 'Maya Rao', limit: 3000 },
   lp: { mark: 'co', name: 'LinkedIn Page', who: 'Fern & Kiln Studio', limit: 3000 },
 };
-// Only connected accounts are offered. Before the first one, all of them are, so Tapal can be tried out.
-const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires); return on.length ? on : all; };
+let live = false; // posts for real
+// Only connected accounts are offered. While practising without one, all of them are, so Tapal can be tried out.
+const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires); return on.length || live ? on : all; };
 const picks = ids => { const on = ids.filter(id => offered().includes(id)); return on.length || !ids.length ? on : offered().slice(0, 1); };
 const linked = id => id === 'li' || id === 'lp';
 const $ = id => document.getElementById(id);

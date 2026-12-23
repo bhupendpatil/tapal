@@ -24,7 +24,11 @@ async function remove(p, sure) {
   try {
     apply((await api('DELETE', '/posts/' + p.id)).state);
     $('write').focus();
-    toast('Deleted.', !live && 'Undo', () => save({ ...p, id: 0 }, { draft: p.status !== 'scheduled' || p.date < now() }).then(focusPost, tell));
+    toast('Deleted.', !live && 'Undo', () => {
+      const back = draft => save({ ...p, id: 0 }, { draft });
+      if (p.status !== 'scheduled' || p.date < now()) return back(true).then(focusPost, tell);
+      back(false).then(focusPost, e => back(true).then(q => { focusPost(q); toast(`It is back, as a draft. ${e.message}`, '', null, 12); }, tell));
+    });
   } catch (e) { tell(e); }
 }
 const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, options: { ...p.options }, per: { ...p.per }, date: slot(at(1, 9)) });
@@ -73,7 +77,7 @@ function open(p) {
   if (p.status === 'published' && badComments(p).length) return checkComment(p, badComments(p)[0]);
   if (p.status === 'unknown') return check(p);
   if (p.status === 'publishing') return toast('This post is being sent right now.');
-  if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
+  if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
   compose(p, p);
 }
 $('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div', { class: 'todo' }, h('strong', {}, t), h('p', { class: 'quote' }, d), pill(l, run))), cancel());

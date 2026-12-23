@@ -113,7 +113,7 @@ func (p *carouselPub) Prepare(_ context.Context, j Job) error {
 
 func TestCarouselReachesThePublisher(t *testing.T) {
 	r := newRig(t)
-	if err := addMockAccounts(r.store); err != nil {
+	if err := addAccounts(r.store); err != nil {
 		t.Fatal(err)
 	}
 	pub := &carouselPub{seen: map[string]string{}}
