@@ -267,7 +267,18 @@ If your server has its own `https://` address, put it in `.env` as `TAPAL_BASE_U
 
 **To use another LinkedIn account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
-**Company Page:** LinkedIn gives this only to registered organisations, after a review. It needs a business email, a privacy policy and a new app with no other products. Start with your profile.
+**Apply for your company Page**
+
+Tapal cannot post to a LinkedIn Page yet. LinkedIn has to approve you first and does not say how long that takes, so you can apply now. It approves only registered organisations, for commercial use.
+
+1. Have these ready: the organisation's legal name and registered address, its website, a privacy policy on that website, and an email address at your own domain. LinkedIn refuses personal addresses such as Gmail.
+2. Make a **second app**, as in **Make the app** above, with the same Page. Fill in the privacy policy this time. The name and logo must not contain any part of LinkedIn's or Microsoft's.
+3. Confirm the Page for this app too, as in **Confirm the Page**.
+4. Open **Products** and request **Community Management API**. Add no other product to this app, or the request is greyed out.
+5. Fill in the form completely, and describe truthfully what you will do: plan and publish posts on your own organisation's Page. The use case that fits is **Page Management**.
+6. Confirm your business email when LinkedIn asks.
+
+Check everything before you send it. After a refusal you need a new app to apply again. Your first app keeps working for your profile, whatever the answer is.
 
 ## Posting for real
 
@@ -294,7 +305,7 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 **On LinkedIn**
 
-- Everyone can see the posts, as with **Anyone** on LinkedIn.
+- Everyone can see the posts, unless you choose **Only my connections** under **More LinkedIn options**.
 - `#words` become hashtags. Naming people or companies with @ stays plain text.
 - LinkedIn may not let your app add the first comment. Tapal then tells you, and the post itself is fine.
 - LinkedIn does not let Tapal look up posts on your profile. If an answer gets lost, or LinkedIn says that you already have this post, it says **Check this**, and you look yourself.

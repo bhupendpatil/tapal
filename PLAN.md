@@ -369,7 +369,7 @@ Left: nothing.
 2. **Facebook Page, built:** connecting with a system user token, text, photos with alt text, video, Reels and Stories, covers, first comment, looking for a post after an unclear answer, the documented refusals. **Left, all needing a real Page:** whether a system user token may list Pages, upload a video and ask when it ends; one photo as `attached_media`; a cover on a Reel that is already out; a comment under a Reel. Not built: the weekly call that keeps an idle app's tokens alive, which belongs to the setup checker, and a warning in the page when a cover is refused.
 3. **LinkedIn options, built:** who can see a post (profiles only), no reposts, video cover. **Left for the real tests:** whether LinkedIn shows the cover, and a first comment on a post that only connections can see, on which its pages say nothing.
 4. Setup checker and alerts.
-5. **LinkedIn Page**, once LinkedIn approves the second app.
+5. **LinkedIn Page**, wanted next to the profile. The user applies with a second app; the steps are in `GUIDE.md`. LinkedIn gives no review time, and does not say whether its first tier (Development: 500 calls a day, 12 months) may make public posts. The code can be built against a stand-in server before the answer comes.
 
 ### Phase 0 checklist
 
