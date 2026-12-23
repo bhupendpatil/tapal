@@ -207,7 +207,7 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
 
 - Automatic retries happen only when the platform clearly did not accept the post, such as a rate limit. Three tries, spaced as the platform asks. A daily limit waits for its reset instead of using up tries.
 - A login that has ended is `failed` with "Reconnect", without retries.
-- Chains record each published part, and those parts are locked. A chain that stops halfway is "partly posted", not `failed`, and a retry continues from the next part.
+- Chains record each published part, and those parts are locked. A chain that stops halfway is `failed` or `missed`, shown as "Partly posted", and a retry continues from the next part.
 - What really went out (text, files, comment, time) is kept on the target, so later edits never rewrite history.
 - A post or a retry more than 1 hour late is `missed`, except when it was waiting for a daily limit.
 - Error text is cleaned of addresses before it is saved, shown or sent, because some platforms put logins in them.
@@ -260,9 +260,9 @@ SQLite in the data folder, with media beside it. This is the target; `internal/s
 |---|---|
 | `accounts` | platform, name, platform ID, encrypted tokens, expiry, scopes, usual time |
 | `ideas` | name, notes, the folder it was imported from |
-| `posts` | idea, text and chain parts, first comment, options, scheduled time, draft flag, revision |
-| `post_media` | post, chain part (with chains), file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
-| `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, published chain parts, comment status, copy of what was sent |
+| `posts` | idea, text, texts of the later chain parts, first comment, options, scheduled time, draft flag, revision |
+| `post_media` | post, chain part, file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
+| `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, comment status, copy of what was sent (for a chain, as far as it is out) |
 | `costs` | X charges by date; only ever added to |
 | `media` | random file name, original name, type, size, width, height, length |
 | `slots` | account, weekday, time |
@@ -378,7 +378,7 @@ Left: nothing.
 2. **Instagram, built:** connecting with the token used for Facebook, pictures with alt text, carousels with pictures and videos, Reels with covers, Stories, first comment, the documented refusals. The container is finished before the post is due, and its status says for certain whether it was published, so nothing goes out twice. **Left, all needing a real account:** whether a system user token may post and upload videos directly, and whether it needs the Instagram account assigned to it; `instagram_business_account` asked for in one request with the list of Pages; pictures fetched through Funnel.
 3. **Instagram options, built:** Reels tab only, AI label, paid partnership label. A direct upload takes neither the first nor the last, so those Reels go through the public address. Meta does not say whether a Story can have the labels, so Tapal refuses them there. **Left for the real tests:** the labels on a carousel, where the paid label is only documented for posts in general, and whether both show. Naming the sponsor (`branded_content_sponsor_ids`) comes if someone asks.
 4. **Threads, built:** login through Threads' own page, renewed every week; text, pictures, videos and carousels with alt text, topics, who can reply, AI label, first reply, the documented refusals. The container says whether a post is out, and publishing it again returns the same post, so an unclear answer always gets settled. Threads sends nobody back to `localhost`, so without an https address the user copies the final address into Tapal. **Left, all needing a real account:** whether the app settings take `https://tapal.example/connect/threads`, whether a `*.ts.net` address works, how Hindi letters count, and which app the use case can be added to.
-5. **Chains, next:** a post in several parts, each with its own text and files, which locks the parts that are out and goes on from the next one after a problem.
+5. **Chains, built for Threads:** a post in several parts, each with its own text and files, and a button that splits a long text. Every part goes through the same three steps as a post, so a part whose answer got lost is checked before anything else is sent. The parts that are out are locked on the server too. After a problem the user sends the rest or leaves it. X gets them in phase 4, if its test passes; `post.Chains` and `chains` in `base.js` decide who has them. **Left for the real test:** whether a part can follow the one before it within seconds.
 
 ### Phase 0 checklist
 

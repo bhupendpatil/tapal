@@ -39,6 +39,9 @@ func (s *Scheduler) prepare(id int64) {
 		stop = context.Background()
 	}
 	err = guard(stop, PrepareTimeout, func(ctx context.Context) error {
+		if job.Part > 0 && job.RemoteID == "" {
+			return post.Rejected{Reason: store.NoLink} // or it would start a new chain
+		}
 		remove, err := s.addFiles(&job, true)
 		if err != nil {
 			return err

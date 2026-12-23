@@ -19,6 +19,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - One post for several platforms, with a preview for each
 - A separate version for one platform, with its own text, files and time
 - Photos, videos, GIFs and PDFs, plus Reels, Stories and LinkedIn swipe carousels
+- Chains on Threads, with a button that splits a long text
 - Alt text, first comments and replies, video covers, Threads topics, who can reply on Threads, AI and paid partnership labels, and who can see a LinkedIn post
 - Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 

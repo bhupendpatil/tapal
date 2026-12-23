@@ -20,7 +20,7 @@ async function moveIdea(id, from, to) {
 async function copyIdea(id, from, to) {
   const { name, notes } = ideas.get(id), list = ofIdea(id);
   try {
-    const r = await api('POST', '/ideas', { name, notes, posts: list.map(p => ({ date: shift(p.date, from, to), text: p.text, acc: p.acc, per: p.per, media: p.media.map(m => m.id), alt: p.alt, comment: p.comment, options: p.options })) });
+    const r = await api('POST', '/ideas', { name, notes, posts: list.map(p => ({ date: shift(p.date, from, to), text: p.text, acc: p.acc, per: p.per, media: p.media.map(m => m.id), more: bare(p.more), alt: p.alt, comment: p.comment, options: p.options })) });
     apply(r.state);
     ideaSheet(r.id);
     toast(`Copied ${list.length} ${list.length === 1 ? 'post' : 'posts'} as drafts.`);

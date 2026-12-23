@@ -2,6 +2,8 @@
 package post
 
 import (
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -44,7 +46,42 @@ type Sent struct {
 	Alt     map[int64]string `json:"alt"`
 	Comment string           `json:"comment"`
 	Options Options          `json:"options"`
+	More    []Part           `json:"more,omitempty"` // the parts of a chain after the first, as far as they are out
 }
+
+// With adds the next part that went out. s is nil before the first.
+func (s *Sent) With(part Part, alt map[int64]string, at time.Time, o Options) Sent {
+	part.Media = append([]int64{}, part.Media...)
+	out := Sent{At: at.UTC(), Text: part.Text, Media: part.Media, Alt: map[int64]string{}, Options: o}
+	if s != nil {
+		out = *s
+		out.Alt, out.More = map[int64]string{}, append(slices.Clone(s.More), part)
+		maps.Copy(out.Alt, s.Alt)
+	}
+	for _, m := range part.Media {
+		if alt[m] != "" {
+			out.Alt[m] = alt[m]
+		}
+	}
+	return out
+}
+
+// Parts is what went out, in order.
+func (s *Sent) Parts() []Part {
+	if s == nil {
+		return nil
+	}
+	return append([]Part{{s.Text, s.Media}}, s.More...)
+}
+
+// Part is one post of a chain.
+type Part struct {
+	Text  string  `json:"text"`
+	Media []int64 `json:"media"`
+}
+
+// Chains says whether a platform can have a post in several parts.
+func Chains(platform string) bool { return platform == "th" }
 
 type Target struct {
 	Status string `json:"status"`
@@ -53,8 +90,9 @@ type Target struct {
 	// The first comment has its own result, so a comment that fails never makes a live post look unsent.
 	Comment      string `json:"comment,omitempty"`
 	CommentError string `json:"commentError,omitempty"`
-	Sent         *Sent  `json:"sent,omitempty"`
-	Checking     bool   `json:"checking,omitempty"` // Tapal is still finding out what happened
+	// Before a chain has gone out completely, Sent holds the parts that are out. They are never sent again.
+	Sent     *Sent `json:"sent,omitempty"`
+	Checking bool  `json:"checking,omitempty"` // Tapal is still finding out what happened
 }
 
 type Post struct {
@@ -67,9 +105,23 @@ type Post struct {
 	Media   []int64           `json:"media"`
 	Alt     map[int64]string  `json:"alt"` // image descriptions, by media id
 	Comment string            `json:"comment"`
+	More    []Part            `json:"more"` // the parts of a chain after the first, only for platforms that have chains
 	Idea    int64             `json:"idea,omitempty"`
 	Options Options           `json:"options"`
 	// Revision counts the edits. A save that names an older one is refused; 0 is not checked.
 	Revision int64             `json:"revision"`
 	Targets  map[string]Target `json:"targets"`
+}
+
+// Parts is everything an account gets, in order: one part, or a chain.
+func (p *Post) Parts(account, platform string) []Part {
+	text, own := p.Per[account]
+	if !own {
+		text = p.Text
+	}
+	parts := []Part{{text, p.Media}}
+	if Chains(platform) {
+		parts = append(parts, p.More...)
+	}
+	return parts
 }

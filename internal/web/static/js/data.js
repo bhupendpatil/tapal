@@ -13,8 +13,8 @@ function apply({ live: real, zone: home, accounts, media, ideas: names, posts: l
   files = new Map(media.map(m => [m.id, m]));
   ideas = new Map(names.map(i => [i.id, i]));
   const found = ids => ids.map(id => files.get(id)).filter(Boolean);
-  posts = list.map(p => ({ ...p, date: new Date(p.date), media: found(p.media) }));
-  for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: found(t.sent.media) };
+  posts = list.map(p => ({ ...p, date: new Date(p.date), media: found(p.media), more: p.more.map(x => ({ ...x, media: found(x.media) })) }));
+  for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: found(t.sent.media), more: (t.sent.more || []).map(x => ({ ...x, media: found(x.media) })) };
   render();
 }
 async function api(method, path, body) {
@@ -28,9 +28,13 @@ async function api(method, path, body) {
   return r.json();
 }
 const sent = (p, id) => p.targets?.[id]?.status === 'published';
+// How many parts of a chain are out, while the rest is not.
+const partsOut = (p, id) => p?.targets?.[id]?.sent && !sent(p, id) ? 1 + p.targets[id].sent.more.length : 0;
+const begun = p => p?.acc.find(id => partsOut(p, id));
+const bare = more => (more || []).map(x => ({ text: x.text, media: x.media.map(m => m.id) }));
 async function save(p, { draft = false, now = false } = {}) {
   const acc = p.acc.filter(id => !sent(p, id));
-  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), alt: p.alt || {}, comment: p.comment || '', idea: p.idea || 0, options: p.options || {}, revision: p.revision || 0, draft, now });
+  const r = await api('POST', '/posts', { id: p.id || 0, date: p.date, text: p.text, acc, per: Object.fromEntries(Object.entries(p.per).filter(([id]) => acc.includes(id))), media: p.media.map(m => m.id), more: bare(p.more), alt: p.alt || {}, comment: p.comment || '', idea: p.idea || 0, options: p.options || {}, revision: p.revision || 0, draft, now });
   apply(r.state);
   return posts.find(q => q.id === r.id);
 }

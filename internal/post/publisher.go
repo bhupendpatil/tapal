@@ -19,9 +19,11 @@ type Job struct {
 	Options           Options
 	Files             []string  // what to upload, only during Prepare: one for each of Media, or one PDF for a carousel
 	CoverFile         string    // only during Prepare
-	RemoteID          string    // the platform's id of the post, once it is out
+	RemoteID          string    // the platform's id of the post, once it is out; before that, of the part of a chain that this one follows
 	Prepared          string    // what Prepare kept, in the platform's own form
 	Attempt           time.Time // when Publish was last started
+	Part, Parts       int       // which part of a chain this is, from 0, and how many there are
+	Sent              *Sent     // the parts that are out
 
 	// Keep saves what Prepare has so far. An error means the post was changed, so Prepare should stop.
 	Keep func(state string) error

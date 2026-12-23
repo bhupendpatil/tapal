@@ -77,7 +77,7 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 		}
 		return media.Platforms[platform].Name
 	}
-	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status FROM targets t
+	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status, t.sent <> '' FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id
 		WHERE p.draft = 0 AND ` + needsUser + ` AND t.alerted <> t.status || ' ' || t.comment_status ORDER BY p.run_at, t.id`)
 	if err != nil {
@@ -87,11 +87,14 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 	for rows.Next() {
 		var id, platform, status, comment string
 		var at int64
-		if err := rows.Scan(&id, &platform, &at, &status, &comment); err != nil {
+		var begun bool
+		if err := rows.Scan(&id, &platform, &at, &status, &comment, &begun); err != nil {
 			return nil, nil, err
 		}
 		what := "the first comment may be missing"
 		switch {
+		case begun && (status == store.Failed || status == store.Missed):
+			what = "only the first parts of the chain went out"
 		case status == store.Failed:
 			what = "the post did not go out"
 		case status == store.Missed:

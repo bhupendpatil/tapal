@@ -38,7 +38,13 @@ function fitting(id, text) {
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (size(id, c.slice(0, m).join('')) > ACC[id].limit) hi = m - 1; else lo = m; }
   return c.slice(0, lo).join('').length;
 }
-function postView(id, text, list, date, alt, comment, options) {
+// A chain is shown as its parts, one under the other.
+function postView(id, text, list, date, alt, comment, options, more = []) {
+  if (!chains(id) || !more.length) return onePost(id, text, list, date, alt, comment, options);
+  const all = [{ text, media: list }, ...more];
+  return h('div', { class: 'chain' }, all.map((p, i) => onePost(id, p.text, p.media, date, alt, i === all.length - 1 ? comment : '', i ? { ai: options?.ai } : options, `, part ${i + 1} of ${all.length}`)));
+}
+function onePost(id, text, list, date, alt, comment, options, part = '') {
   const kind = kindOf(id, options);
   const a = ACC[id], over = size(id, text) > a.limit, fits = over ? fitting(id, text) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
@@ -56,14 +62,14 @@ function postView(id, text, list, date, alt, comment, options) {
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, ` ${a.who} · ${time}`)), words, media, row(['talk'], ['again'], ['heart'], ['send']))],
     li: () => [head(`${time} · ${id === 'li' && options?.connections ? 'Connections only' : 'Anyone'}`), words, media, title && h('p', { class: 'doc' }, title), row(...[['thumb', 'Like'], ['talk', 'Comment'], !options?.noReposts && ['again', 'Repost'], ['send', 'Send']].filter(Boolean))],
   }[id === 'lp' ? 'li' : id]();
-  return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview` }, body, reply);
+  return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview${part}` }, body, reply);
 }
 const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', { class: 'tabs', role: 'group', 'aria-label': 'Preview for' }, ids.map(id =>
   h('button', { type: 'button', 'data-p': id, 'data-tab': id, 'aria-pressed': String(id === now), 'aria-label': ACC[id].name + (bad(id) ? ', needs a fix' : ''), onclick: () => pick(id) }, h('span', { class: 'badge' }, ACC[id].mark), id === now && ACC[id].name, bad(id) && h('b', {}, '!'))));
 // A preview that is only for looking at, for posts that can no longer be changed.
 function shown(p) {
   const box = h('div', { class: 'shown' });
-  const view = id => { const s = p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment, s.options) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment, p.options); };
+  const view = id => { const s = sent(p, id) && p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment, s.options, s.more) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment, p.options, p.more); };
   const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), view(id)].filter(Boolean)); };
   draw(p.acc[0]);
   return box;

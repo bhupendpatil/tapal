@@ -188,23 +188,33 @@ func (s *Scheduler) send(id int64) {
 		status, msg, tries+1, next, checkAt, id, store.Publishing)
 }
 
-// out records that a post is live.
+// out records that a post, or one part of a chain, is live.
 func (s *Scheduler) out(job post.Job, got post.Receipt, from string, at time.Time) {
-	comment, why := "", ""
+	sent := job.Sent.With(post.Part{Text: job.Text, Media: job.Media}, job.Alt, at, job.Options)
+	status, why, next, comment, commentWhy := store.Published, got.Warning, int64(0), "", ""
 	switch {
-	case job.Comment != "" && got.ID == "":
-		comment, why = store.Failed, "Tapal got no link to this post, so it cannot add the comment."
-	case job.Comment != "":
-		comment = store.Scheduled
+	case job.Part+1 < job.Parts && got.ID == "":
+		status, why = store.Failed, store.NoLink
+	case job.Part+1 < job.Parts:
+		// The next part goes through everything a post goes through, starting now.
+		status, next = store.Scheduled, s.Now().UnixMilli()
+	default:
+		sent.Comment = job.Comment
+		if job.Comment != "" {
+			comment = store.Scheduled
+			if got.ID == "" {
+				comment, commentWhy = store.Failed, "Tapal got no link to this post, so it cannot add the comment."
+			}
+		}
 	}
-	sent, err := json.Marshal(post.Sent{At: at.UTC(), Text: job.Text, Media: append([]int64{}, job.Media...), Alt: job.Alt, Comment: job.Comment, Options: job.Options})
+	copy, err := json.Marshal(sent)
 	if err != nil {
 		log.Printf("keeping a copy of what was sent: %v", err)
 	}
-	// Saved together, so a crash can never leave a live post without its comment waiting.
-	s.save(job.Target, `UPDATE targets SET status = ?, error = ?, url = ?, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = 0, check_at = 0
-		WHERE id = ? AND post_id = ? AND status = ? AND attempt_at = ?`,
-		store.Published, got.Warning, got.URL, got.ID, comment, why, string(sent), job.Target, job.Post, from, job.Attempt.UnixMilli())
+	// Saved together, so a crash can never leave a live post without its comment waiting, or send a part again.
+	s.save(job.Target, `UPDATE targets SET status = ?, error = ?, url = CASE WHEN ? = 0 THEN ? ELSE url END, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = ?, check_at = 0,
+		prep = '', prep_state = '' WHERE id = ? AND post_id = ? AND status = ? AND attempt_at = ?`,
+		status, why, job.Part, got.URL, got.ID, comment, commentWhy, string(copy), next, job.Target, job.Post, from, job.Attempt.UnixMilli())
 }
 
 // check finds out what happened to a post that got no clear answer, where the platform allows it.
@@ -282,32 +292,52 @@ func guard(parent context.Context, limit time.Duration, f func(context.Context) 
 	return f(ctx)
 }
 
+// load reads what is to be sent next. Of a chain, that is the first part that is not out yet.
 func (s *Scheduler) load(id int64) (post.Job, int, error) {
 	job, tries := post.Job{Target: id}, 0
-	var files, options string
+	var p post.Post
+	var status, files, more, options, sent string
 	var own sql.NullString
 	var attempt, due int64
-	err := s.Store.DB.QueryRow(`SELECT t.account_id, a.platform, p.text, t.text, `+store.Attached+`, t.tries, t.remote_id,
-		coalesce(json_extract(nullif(t.sent, ''), '$.comment'), p.comment), p.options,
+	err := s.Store.DB.QueryRow(`SELECT t.account_id, a.platform, t.status, p.text, t.text, `+store.Attached+`, p.more, t.tries, t.remote_id, t.sent, p.comment, p.options,
 		p.id, p.revision, t.prep, t.prep_revision, t.prep_state, t.attempt_at, p.run_at FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
-		Scan(&job.Account, &job.Platform, &job.Text, &own, &files, &tries, &job.RemoteID, &job.Comment, &options,
+		Scan(&job.Account, &job.Platform, &status, &p.Text, &own, &files, &more, &tries, &job.RemoteID, &sent, &job.Comment, &options,
 			&job.Post, &job.Revision, &job.Prep, &job.Claimed, &job.Prepared, &attempt, &due)
 	if err != nil {
 		return job, tries, err
 	}
 	job.Attempt, job.Due = time.UnixMilli(attempt), time.UnixMilli(due)
 	if own.Valid {
-		job.Text = own.String
+		p.Per = map[string]string{job.Account: own.String}
 	}
-	if err = json.Unmarshal([]byte(options), &job.Options); err != nil {
+	if err := json.Unmarshal([]byte(options), &p.Options); err != nil {
 		return job, tries, err
 	}
-	job.Media, job.Alt, err = store.ReadAttached(files, &job.Options)
+	if err := store.ReadParts(files, more, &p); err != nil {
+		return job, tries, err
+	}
+	if sent != "" {
+		if err := json.Unmarshal([]byte(sent), &job.Sent); err != nil {
+			return job, tries, err
+		}
+	}
+	parts := p.Parts(job.Account, job.Platform)
+	job.Part, job.Parts = len(job.Sent.Parts()), len(parts)
+	if status == store.Published { // only its comment is left
+		job.Part = 0
+		if job.Sent != nil {
+			job.Comment = job.Sent.Comment
+		}
+	}
+	if job.Part >= len(parts) {
+		return job, tries, errors.New("no part is left to send")
+	}
+	job.Text, job.Media, job.Alt, job.Options = parts[job.Part].Text, parts[job.Part].Media, p.Alt, p.Options
 	if job.Options.Kind == "story" && (job.Platform == "fb" || job.Platform == "ig") {
 		job.Comment = "" // a Story has no comments
 	}
-	return job, tries, err
+	return job, tries, nil
 }
 
 // save reports whether the target was still in the state that the query asks for.

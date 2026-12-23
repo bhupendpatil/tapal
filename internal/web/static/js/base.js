@@ -14,6 +14,7 @@ let live = false; // posts for real
 const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires); return on.length || live ? on : all; };
 const picks = ids => { const on = ids.filter(id => offered().includes(id)); return on.length || !ids.length ? on : offered().slice(0, 1); };
 const linked = id => id === 'li' || id === 'lp';
+const chains = id => id === 'th'; // can have a post in several parts
 const $ = id => document.getElementById(id);
 
 // Strings become text nodes, so user text can never turn into markup.

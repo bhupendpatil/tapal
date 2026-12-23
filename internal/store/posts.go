@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -18,43 +19,96 @@ func (s *Store) SavePost(p *post.Post, asDraft bool) error {
 }
 
 // Attached lists the files of post p in one column, in order.
-const Attached = `(SELECT json_group_array(json_object('id', media_id, 'role', role, 'alt', alt) ORDER BY position) FROM post_media WHERE post_id = p.id)`
+const Attached = `(SELECT json_group_array(json_object('id', media_id, 'role', role, 'alt', alt, 'part', part) ORDER BY position) FROM post_media WHERE post_id = p.id)`
 
-func ReadAttached(column string, o *post.Options) (media []int64, alt map[int64]string, err error) {
+// ReadParts fills in the files, and the parts of a chain after the first, from the columns Attached and more.
+func ReadParts(attached, more string, p *post.Post) error {
 	var files []struct {
 		ID        int64
 		Role, Alt string
+		Part      int
 	}
-	media, alt = []int64{}, map[int64]string{}
-	err = json.Unmarshal([]byte(column), &files)
-	for _, f := range files {
-		if f.Role == "cover" {
-			o.Cover = f.ID
-			continue
-		}
-		media = append(media, f.ID)
-		if f.Alt != "" {
-			alt[f.ID] = f.Alt
-		}
-	}
-	return media, alt, err
-}
-
-func attach(tx *sql.Tx, post int64, p *post.Post) error {
-	if _, err := tx.Exec(`DELETE FROM post_media WHERE post_id = ?`, post); err != nil {
+	var texts []string
+	if err := errors.Join(json.Unmarshal([]byte(attached), &files), json.Unmarshal([]byte(more), &texts)); err != nil {
 		return err
 	}
-	add := `INSERT INTO post_media (post_id, role, position, media_id, alt) VALUES (?, ?, ?, ?, ?)`
-	for i, m := range p.Media {
-		if _, err := tx.Exec(add, post, "file", i, m, strings.TrimSpace(p.Alt[m])); err != nil {
-			return err
+	p.Media, p.Alt, p.More = []int64{}, map[int64]string{}, []post.Part{}
+	for _, t := range texts {
+		p.More = append(p.More, post.Part{Text: t, Media: []int64{}})
+	}
+	for _, f := range files {
+		switch {
+		case f.Role == "cover":
+			p.Options.Cover = f.ID
+			continue
+		case f.Part > len(p.More):
+			return errors.New("a file belongs to a part that is not there")
+		case f.Part > 0:
+			part := &p.More[f.Part-1]
+			part.Media = append(part.Media, f.ID)
+		default:
+			p.Media = append(p.Media, f.ID)
+		}
+		if f.Alt != "" {
+			p.Alt[f.ID] = f.Alt
+		}
+	}
+	return nil
+}
+
+func attach(tx *sql.Tx, id int64, p *post.Post) error {
+	if _, err := tx.Exec(`DELETE FROM post_media WHERE post_id = ?`, id); err != nil {
+		return err
+	}
+	add := `INSERT INTO post_media (post_id, role, position, media_id, alt, part) VALUES (?, ?, ?, ?, ?, ?)`
+	n := 0 // counts through all parts
+	for i, part := range append([]post.Part{{Media: p.Media}}, p.More...) {
+		for _, m := range part.Media {
+			if _, err := tx.Exec(add, id, "file", n, m, strings.TrimSpace(p.Alt[m]), i); err != nil {
+				return err
+			}
+			n++
 		}
 	}
 	if p.Options.Cover == 0 {
 		return nil
 	}
-	_, err := tx.Exec(add, post, "cover", 0, p.Options.Cover, "")
+	_, err := tx.Exec(add, id, "cover", 0, p.Options.Cover, "", 0)
 	return err
+}
+
+// keepsParts refuses a change to the parts of a chain that are already out, whoever asks for it.
+// It also stops a window that was opened before the last part went out.
+func keepsParts(tx *sql.Tx, id int64, p *post.Post, asDraft bool) error {
+	old, err := findPost(tx, id)
+	if err != nil {
+		return err
+	}
+	for acc, t := range old.Targets {
+		if t.Sent == nil || t.Status == Published {
+			continue
+		}
+		if asDraft {
+			return ErrPosted
+		}
+		var platform, last string
+		if err := tx.QueryRow(`SELECT a.platform, t.remote_id FROM targets t JOIN accounts a ON a.id = t.account_id WHERE t.post_id = ? AND a.id = ?`, id, acc).Scan(&platform, &last); err != nil {
+			return err
+		}
+		if last == "" {
+			return ErrNoLink
+		}
+		out, now := t.Sent.Parts(), p.Parts(acc, platform)
+		if !slices.Contains(p.Acc, acc) || len(now) <= len(out) {
+			return ErrPartOut
+		}
+		for i := range out {
+			if out[i].Text != now[i].Text || !slices.Equal(out[i].Media, now[i].Media) {
+				return ErrPartOut
+			}
+		}
+	}
+	return nil
 }
 
 func savePost(tx *sql.Tx, p *post.Post, asDraft bool) error {
@@ -64,9 +118,17 @@ func savePost(tx *sql.Tx, p *post.Post, asDraft bool) error {
 	if err != nil {
 		return err
 	}
+	texts := []string{}
+	for _, part := range p.More {
+		texts = append(texts, part.Text)
+	}
+	more, err := json.Marshal(texts)
+	if err != nil {
+		return err
+	}
 	id, done := p.ID, map[string]bool{}
 	if id == 0 {
-		r, err := tx.Exec(`INSERT INTO posts (text, comment, options, idea_id, run_at, draft) VALUES (?, ?, ?, (SELECT id FROM ideas WHERE id = ?), ?, ?)`, p.Text, strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft)
+		r, err := tx.Exec(`INSERT INTO posts (text, comment, options, more, idea_id, run_at, draft) VALUES (?, ?, ?, ?, (SELECT id FROM ideas WHERE id = ?), ?, ?)`, p.Text, strings.TrimSpace(p.Comment), string(options), string(more), p.Idea, p.Date.UnixMilli(), asDraft)
 		if err != nil {
 			return err
 		}
@@ -91,7 +153,10 @@ func savePost(tx *sql.Tx, p *post.Post, asDraft bool) error {
 				return ErrPosted
 			}
 		}
-		if _, err := tx.Exec(`UPDATE posts SET text = ?, comment = ?, options = ?, idea_id = (SELECT id FROM ideas WHERE id = ?), run_at = ?, draft = ?, revision = revision + 1 WHERE id = ?`, p.Text, strings.TrimSpace(p.Comment), string(options), p.Idea, p.Date.UnixMilli(), asDraft, id); err != nil {
+		if err := keepsParts(tx, id, p, asDraft); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`UPDATE posts SET text = ?, comment = ?, options = ?, more = ?, idea_id = (SELECT id FROM ideas WHERE id = ?), run_at = ?, draft = ?, revision = revision + 1 WHERE id = ?`, p.Text, strings.TrimSpace(p.Comment), string(options), string(more), p.Idea, p.Date.UnixMilli(), asDraft, id); err != nil {
 			return err
 		}
 		for acc := range statuses {
@@ -175,20 +240,48 @@ func (s *Store) DeletePost(id int64) error {
 
 // Resolve records what the user found when they checked one account of an unknown post.
 // If it is not there, it counts as failed, so nothing is sent until they schedule it again.
+// A chain that stopped halfway can also be left like that.
 func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 	return s.tx(func(tx *sql.Tx) error {
-		to, why := Failed, "You checked, and it was not there."
-		if wasPosted {
-			to, why = Published, ""
+		p, err := findPost(tx, id)
+		if errors.Is(err, ErrNotFound) {
+			return ErrSettled
 		}
-		r, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ? AND status = ?`, to, why, id, account, Unknown)
 		if err != nil {
 			return err
 		}
-		if n, err := r.RowsAffected(); err != nil || n == 0 {
-			return errors.Join(err, ErrSettled)
+		t := p.Targets[account]
+		out := t.Sent.Parts()
+		if t.Status != Unknown && !(wasPosted && len(out) > 0 && (t.Status == Failed || t.Status == Missed)) {
+			return ErrSettled
 		}
-		if !wasPosted {
+		var platform string
+		if err := tx.QueryRow(`SELECT platform FROM accounts WHERE id = ?`, account).Scan(&platform); err != nil {
+			return err
+		}
+		parts, to, why := p.Parts(account, platform), Published, ""
+		switch {
+		case t.Status != Unknown:
+			why = fmt.Sprintf("Only the first %d of %d parts went out.", len(out), len(parts))
+		case !wasPosted:
+			to, why = Failed, "You checked, and it was not there."
+		case len(parts) > 1 && len(out) < len(parts):
+			sent := t.Sent.With(parts[len(out)], p.Alt, p.Date, p.Options)
+			if len(out)+1 < len(parts) {
+				to, why = Failed, NoLink
+			}
+			copy, err := json.Marshal(sent)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE targets SET sent = ?, remote_id = '', prep = '', prep_state = '' WHERE post_id = ? AND account_id = ?`, string(copy), id, account); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ?`, to, why, id, account); err != nil {
+			return err
+		}
+		if to != Published || t.Status != Unknown {
 			return nil
 		}
 		_, err = tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE post_id = ? AND account_id = ? AND remote_id = '' AND comment_status = ''
@@ -236,6 +329,9 @@ func (s *Store) SplitPost(id int64, account string) (int64, error) {
 		p, err := findPost(tx, id)
 		if err != nil {
 			return err
+		}
+		if p.Targets[account].Sent != nil {
+			return ErrPartOut
 		}
 		if p.Idea == 0 {
 			if err := tx.QueryRow(`INSERT INTO ideas (name, notes, source) VALUES (?, '', '') RETURNING id`, ideaName(p.Text)).Scan(&p.Idea); err != nil {
@@ -291,7 +387,7 @@ func (s *Store) Posts() ([]*post.Post, error) { return readPosts(s.DB) }
 func readPosts(db interface {
 	Query(string, ...any) (*sql.Rows, error)
 }) ([]*post.Post, error) {
-	rows, err := db.Query(`SELECT p.id, p.text, ` + Attached + `, p.comment, p.options, p.revision, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
+	rows, err := db.Query(`SELECT p.id, p.text, ` + Attached + `, p.comment, p.options, p.more, p.revision, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -300,11 +396,11 @@ func readPosts(db interface {
 	out, drafts := []*post.Post{}, map[int64]bool{}
 	for rows.Next() {
 		var id, runAt, idea, revision int64
-		var text, files, comment, options string
+		var text, files, comment, options, more string
 		var isDraft bool
 		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
 		var checking sql.NullBool
-		if err := rows.Scan(&id, &text, &files, &comment, &options, &revision, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking); err != nil {
+		if err := rows.Scan(&id, &text, &files, &comment, &options, &more, &revision, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
@@ -312,7 +408,7 @@ func readPosts(db interface {
 			if err := json.Unmarshal([]byte(options), &p.Options); err != nil {
 				return nil, err
 			}
-			if p.Media, p.Alt, err = ReadAttached(files, &p.Options); err != nil {
+			if err := ReadParts(files, more, p); err != nil {
 				return nil, err
 			}
 			out = append(out, p)

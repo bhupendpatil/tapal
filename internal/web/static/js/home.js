@@ -39,7 +39,7 @@ function card(p) {
     ondragend: () => { dragged = null; el.classList.remove('dragging'); } },
     p.media[0] && pic(p.media[0]),
     h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
-      h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status]), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
+      h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), tagOf(p), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
       h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet'))),
     h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
   return el;
@@ -54,7 +54,8 @@ function cards(d) {
     return ideaCard(ideas.get(p.idea), mine(p.idea));
   });
 }
-const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, TAG[p.status]);
+const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p);
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {
   const cover = list.find(p => p.media[0]?.kind === 'image')?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
@@ -74,6 +75,7 @@ function todo() {
   return [...posts.filter(p => BAD.includes(p.status)).map(p => {
     const why = Object.values(p.targets).find(t => t.status === p.status).error;
     if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p)];
+    if (halfway(p)) return [`Only part of this went out on ${ACC[begun(p)].name}`, `${p.text} ${p.targets[begun(p)].error}`, 'Sort it out', () => stopped(p)];
     if (p.status === 'failed') return [`This did not go out on ${which(p, 'failed')}`, `${p.text} ${why}`, 'Fix it', closing(() => compose(p, p))];
     return ['This post was missed', `${p.text} ${why}`, 'Pick a new time', () => mover(p)];
   }), ...Object.keys(ACC).filter(id => ACC[id].expires && ACC[id].expires < Date.now() + 7 * 864e5).map(id => {

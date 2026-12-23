@@ -12,7 +12,7 @@ $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.
 function compose(from = {}, post = null) {
   if (!post && !offered().length) return toast('Connect an account first.', 'Open Settings', settings);
   orig = post;
-  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
+  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-more').open = !!(w.options.connections || w.options.noReposts);
@@ -23,9 +23,9 @@ function compose(from = {}, post = null) {
   draw();
   if (!$('composer').open) $('composer').showModal();
   $('composer').scrollTop = 0;
-  $('c-text').focus();
+  (begun(orig) ? $('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part') : $('c-text')).focus();
 }
-const blank = v => !v.text.trim() && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
+const blank = v => !v.text.trim() && !v.more.some(p => p.text.trim() || p.media.length) && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
 const drafting = () => !orig || orig.status === 'draft';
 function changed() {
   dirty = true;
@@ -82,24 +82,71 @@ async function separate(id) {
 }
 /* The order of the files is the order of a carousel. */
 let lifted = null;
-function reorder(i, to) {
-  w.media.splice(to, 0, ...w.media.splice(i, 1));
+function reorder(v, i, to) {
+  v.media.splice(to, 0, ...v.media.splice(i, 1));
   changed();
 }
-const sortable = i => w.media.length < 2 ? {} : {
+const shelf = v => v === w ? $('c-media') : $('c-parts').children[w.more.indexOf(v)].querySelector('ul');
+const sortable = (v, i) => v.media.length < 2 ? {} : {
   draggable: 'true',
-  ondragstart: e => { lifted = i; e.dataTransfer.setData('text/x-tapal', ''); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); },
+  ondragstart: e => { lifted = { v, i }; e.dataTransfer.setData('text/x-tapal', ''); e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('dragging'); },
   ondragend: e => { lifted = null; e.currentTarget.classList.remove('dragging'); },
-  ondragover: e => { if (lifted != null) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
+  ondragover: e => { if (lifted?.v === v) { e.preventDefault(); e.currentTarget.classList.add('over'); } },
   ondragleave: e => { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('over'); },
-  ondrop: e => { if (lifted == null) return; e.preventDefault(); const from = lifted; lifted = null; if (from !== i) reorder(from, i); else e.currentTarget.classList.remove('over'); },
+  ondrop: e => { if (lifted?.v !== v) return; e.preventDefault(); const from = lifted.i; lifted = null; if (from !== i) reorder(v, from, i); else e.currentTarget.classList.remove('over'); },
 };
-function nudge(m, i, by) {
-  return h('button', { type: 'button', disabled: !w.media[i + by], 'aria-label': `Move ${m.name} ${by < 0 ? 'earlier' : 'later'}, now ${i + 1} of ${w.media.length}`, onclick: () => {
-    reorder(i, i + by);
-    const [back, , on] = $('c-media').children[i + by].querySelector('.order').children, same = by < 0 ? back : on;
+function nudge(v, m, i, by) {
+  return h('button', { type: 'button', disabled: !v.media[i + by], 'aria-label': `Move ${m.name} ${by < 0 ? 'earlier' : 'later'}, now ${i + 1} of ${v.media.length}`, onclick: () => {
+    reorder(v, i, i + by);
+    const [back, , on] = shelf(v).children[i + by].querySelector('.order').children, same = by < 0 ? back : on;
     (same.disabled ? by < 0 ? on : back : same).focus();
   } }, by < 0 ? '‹' : '›');
+}
+// The files of the post, or of one part. Those that are out can only be looked at.
+const thumbs = (v, fixed) => v.media.map((m, i) => h('li', fixed ? {} : sortable(v, i), pic(m),
+  !fixed && [m.kind === 'image' && h('button', { type: 'button', class: 'alt', 'data-alt': m.id, 'aria-label': `${altOf(w, m) ? 'Edit' : 'Add'} alt text for ${m.name}`, onclick: () => describe(m) }, altOf(w, m) ? '✓ Alt text' : '+ Alt text'),
+    h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { v.media.splice(i, 1); changed(); (v === w ? $('c-add') : shelf(v).parentElement.querySelector('.part-add')).focus(); } }, '✕'),
+    v.media.length > 1 && h('div', { class: 'order' }, nudge(v, m, i, -1), h('span', { 'aria-hidden': 'true' }, i + 1), nudge(v, m, i, 1))]));
+
+/* Chains: the parts after the first. */
+let into = null; // the part that the next picked file is for
+function partBox(i, fixed) {
+  const n = i + 2;
+  return h('section', { class: 'part', 'data-part': i, 'aria-label': `Part ${n}` },
+    h('div', { class: 'part-top' }, h('label', { for: 'part-' + i }, `Part ${n}`), fixed ? h('span', { class: 'tag' }, 'Already out') : h('button', { type: 'button', class: 'round', 'aria-label': `Remove part ${n}`, onclick: () => removePart(i) }, '✕')),
+    h('textarea', { id: 'part-' + i, disabled: fixed, placeholder: 'What comes next?', oninput: e => { w.more[i].text = e.target.value; changed(); } }),
+    h('ul', { class: 'files', 'aria-label': `Files of part ${n}` }),
+    !fixed && h('div', { class: 'tools' }, h('button', { type: 'button', class: 'pill part-add', onclick: () => { into = w.more[i]; $('c-file').click(); } }, '+ Photo or video'), h('span', { class: 'left' })));
+}
+function drawParts(out) {
+  const box = $('c-parts'), id = w.acc.find(chains), key = `${w.more.length} ${out}`;
+  $('c-chain').hidden = !id;
+  // Boxes stay while someone types in them.
+  if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...w.more.map((_, i) => partBox(i, i + 1 < out))); }
+  w.more.forEach((p, i) => {
+    const el = box.children[i], text = el.querySelector('textarea'), left = ACC.th.limit - size('th', p.text), count = el.querySelector('.left');
+    if (text.value !== p.text) text.value = p.text;
+    el.querySelector('ul').replaceChildren(...thumbs(p, i + 1 < out));
+    if (count) count.textContent = left > 300 ? '' : left < 0 ? `${-left} too many` : `${left} left`;
+  });
+  $('c-part').hidden = w.more.length > 23;
+  $('c-chain-note').hidden = !w.more.length;
+  $('c-chain-note').textContent = !id ? '' : out ? `The parts that are out stay as they are. The rest goes out from part ${out + 1}.` : `The parts go out on ${ACC[id].name}, one under the other.${w.acc.length > 1 ? ' The other places get only the first text.' : ''}`;
+}
+function removePart(i) {
+  const mine = w, [gone] = w.more.splice(i, 1);
+  changed();
+  $('c-part').focus();
+  if (gone.text.trim() || gone.media.length) toast(`Part ${i + 2} is removed.`, 'Undo', () => { if (w === mine && $('composer').open) { w.more.splice(i, 0, gone); changed(); $('part-' + i).focus(); } });
+}
+// Cuts the first text (-1) or that of a part, and puts the rest in new parts right after it.
+function split(id, i) {
+  if (i < 0 && id in w.per) { w.text = w.per[id]; delete w.per[id]; }
+  const [first, ...rest] = pieces(id, i < 0 ? w.text : w.more[i].text);
+  (i < 0 ? w : w.more[i]).text = first;
+  w.more.splice(i + 1, 0, ...rest.map(text => ({ text, media: [] })));
+  changed();
+  toast(`Split into ${rest.length + 1} parts. Read them once, and add photos where you like.`);
 }
 function toggle(id) {
   const adding = !w.acc.includes(id);
@@ -109,21 +156,24 @@ function toggle(id) {
 }
 function draw() {
   const keep = document.activeElement?.dataset?.acc;
-  $('c-acc').replaceChildren(...Object.entries(ACC).filter(([id]) => offered().includes(id) || w.acc.includes(id) || orig?.acc.includes(id)).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id); return h('button', { type: 'button', class: 'acc', disabled: had, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : a.mark), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
+  $('c-acc').replaceChildren(...Object.entries(ACC).filter(([id]) => offered().includes(id) || w.acc.includes(id) || orig?.acc.includes(id)).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id), fixed = partsOut(orig, id) > 0; return h('button', { type: 'button', class: 'acc', disabled: had || fixed, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : fixed ? ', partly posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : a.mark), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
   if (keep) $('c-acc').querySelector(`[data-acc=${keep}]`)?.focus();
   const t = w.text;
   if ($('c-text').value !== t) $('c-text').value = t;
   const tight = w.acc.filter(a => !(a in w.per)).sort((a, b) => ACC[a].limit - size(a, t) - ACC[b].limit + size(b, t))[0];
   const left = tight && ACC[tight].limit - size(tight, t);
   $('c-count').textContent = !tight || left > 300 ? '' : left < 0 ? `${-left} too many for ${ACC[tight].name}` : `${left} left for ${ACC[tight].name}`;
-  $('c-media').replaceChildren(...w.media.map((m, i) => h('li', sortable(i), pic(m), m.kind === 'image' && h('button', { type: 'button', class: 'alt', 'data-alt': m.id, 'aria-label': `${altOf(w, m) ? 'Edit' : 'Add'} alt text for ${m.name}`, onclick: () => describe(m) }, altOf(w, m) ? '✓ Alt text' : '+ Alt text'), h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { w.media.splice(i, 1); changed(); $('c-add').focus(); } }, '✕'), w.media.length > 1 && h('div', { class: 'order' }, nudge(m, i, -1), h('span', { 'aria-hidden': 'true' }, i + 1), nudge(m, i, 1)))));
+  const out = partsOut(orig, begun(orig));
+  $('c-text').disabled = $('c-add').disabled = out > 0;
+  $('c-media').replaceChildren(...thumbs(w, out > 0));
+  drawParts(out);
   const can = w.acc.length > 0, replies = w.acc.every(id => id === 'th' || id === 'x');
   $('c-first').textContent = replies ? '+ First reply' : '+ First comment';
   $('c-comment-label').textContent = replies ? 'First reply' : 'First comment';
   $('c-first').hidden = !can || commenting;
   $('c-comment-box').hidden = !can || !commenting;
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
-  $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name));
+  $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')));
   drawOptions();
   drawUsual();
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
@@ -178,7 +228,7 @@ function describe(m) {
   box.oninput = () => { mine.alt[m.id] = box.value; count(); changed(); };
   count();
   sheet('Alt text', pic(m), h('label', { for: 'alt', id: 'alt-help' }, 'Say what is in the picture, for people who cannot see it.'), box, left, pill('Done', () => $('sheet').close(), 'primary'));
-  $('sheet').addEventListener('close', () => $('c-media').querySelector(`[data-alt="${m.id}"]`)?.focus(), { once: true });
+  $('sheet').addEventListener('close', () => $('composer').querySelector(`[data-alt="${m.id}"]`)?.focus(), { once: true });
   box.focus();
 }
 function look() {
@@ -189,21 +239,21 @@ function look() {
   const price = t => t.trim() ? hasLink(t) ? .2 : .015 : 0, cost = (price(textOf('x')) || .015) + price(w.comment) + .005 * w.media.filter(m => altOf(w, m).trim()).length;
   $('c-cost').textContent = `X charges about $${+cost.toFixed(3)} for this${hasLink(textOf('x') + ' ' + w.comment) ? ', mostly for the link' : ''}.`;
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
-  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.options, w.date.toDateString()]);
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), w.options, w.date.toDateString()]);
   if (w.acc.length && box.dataset.key === key) {
-    const fresh = postView(view, textOf(view), [], w.date, {}, w.comment, w.options);
-    for (const part of ['.say', '.reply']) box.querySelector(part)?.replaceWith(fresh.querySelector(part));
+    const fresh = postView(view, textOf(view), [], w.date, {}, w.comment, w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
+    for (const part of ['.say', '.reply']) { const now = all(fresh, part); all(box, part).forEach((el, i) => el?.replaceWith(now[i])); }
     return;
   }
   box.dataset.key = w.acc.length ? key : '';
   if (!w.acc.length) return box.replaceChildren(h('p', { class: 'quote' }, 'Pick a place to post, and its preview shows here.'));
   const pick = id => { view = id; draw(); box.querySelector(`[data-tab=${id}]`)?.focus(); }, i = w.acc.indexOf(view), many = w.acc.length > 1;
   const keep = box.querySelector('.slide')?.scrollLeft;
-  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date, w.alt, w.comment, w.options),
-    many && link(`Make a separate version for ${ACC[view].name}`, () => separate(view))].filter(Boolean));
+  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date, w.alt, w.comment, w.options, w.more),
+    many && !partsOut(orig, view) && link(`Make a separate version for ${ACC[view].name}`, () => separate(view))].filter(Boolean));
   if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
   let from;
-  const pv = box.querySelector('.pv');
+  const pv = box.querySelector('.chain, .pv');
   pv.addEventListener('touchstart', e => { from = e.target.closest('.slide') ? null : e.touches[0].clientX; }, { passive: true });
   pv.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - from; if (from != null && many && Math.abs(d) > 60) pick(w.acc[(i + (d < 0 ? 1 : -1) + w.acc.length) % w.acc.length]); });
 }
@@ -264,23 +314,28 @@ $('c-close').onclick = () => $('composer').close();
 $('c-text').oninput = e => { w.text = e.target.value; changed(); };
 $('c-comment').oninput = e => { w.comment = e.target.value; changed(); };
 $('c-first').onclick = () => { commenting = true; draw(); $('c-comment').focus(); };
-$('c-add').onclick = () => $('c-file').click();
-$('c-file').onchange = e => { add(e.target.files); e.target.value = ''; };
-async function add(list) {
+$('c-part').onclick = () => { w.more.push({ text: '', media: [] }); changed(); $('part-' + (w.more.length - 1)).focus(); };
+$('c-add').onclick = () => { into = null; $('c-file').click(); };
+$('c-file').onchange = e => { add(e.target.files, into || w); e.target.value = ''; };
+// The part that something was pasted or dropped on, or the post itself.
+const partAt = el => { const i = el.closest?.('.part')?.dataset.part; return i == null ? begun(orig) ? null : w : i < partsOut(orig, begun(orig)) - 1 ? null : w.more[i]; };
+const adding = on => { for (const [b, label] of [[$('c-add'), '+ Photo, video or PDF'], ...[...document.querySelectorAll('.part-add')].map(b => [b, '+ Photo or video'])]) b.textContent = on ? 'Adding…' : label; };
+async function add(list, to = w) {
+  if (!to) return toast('This part is already out. Drop the file on a part that is not.');
   const mine = w, draft = drafting(), refused = [];
   mine.adding = (mine.adding || 0) + 1;
   for (const f of [...list]) {
     uploads++;
-    $('c-add').textContent = 'Adding…';
-    try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); mine.media.push(m); files.set(m.id, m); if (m.kind === 'pdf') mine.options.title ||= f.name.replace(/\.pdf$/i, ''); if (w === mine && $('composer').open) changed(); } catch (e) { refused.push(e.message); }
-    if (!--uploads) $('c-add').textContent = '+ Photo, video or PDF';
+    adding(true);
+    try { const m = await api('POST', '/media?name=' + encodeURIComponent(f.name), f); to.media.push(m); files.set(m.id, m); if (m.kind === 'pdf') mine.options.title ||= f.name.replace(/\.pdf$/i, ''); if (w === mine && $('composer').open) changed(); } catch (e) { refused.push(e.message); }
+    if (!--uploads) adding(false);
   }
   mine.adding--;
   if (refused.length) toast(refused.length > 1 ? `${refused.length} files were not added. ${refused[0]}` : refused[0], '', null, 10);
   // The window was closed before the upload ended.
-  if (draft && !mine.done && mine.media.length && !(w === mine && $('composer').open)) toast(await autosave(mine) ? `Your file was added to the draft for ${when(mine.date)}.` : 'Your file could not be added to the draft.');
+  if (draft && !mine.done && !blank(mine) && !(w === mine && $('composer').open)) toast(await autosave(mine) ? `Your file was added to the draft for ${when(mine.date)}.` : 'Your file could not be added to the draft.');
 }
-$('composer').addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files); } });
+$('composer').addEventListener('paste', e => { if (e.clipboardData.files.length) { e.preventDefault(); add(e.clipboardData.files, partAt(e.target)); } });
 const hasFiles = e => e.dataTransfer?.types.includes('Files');
 document.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
-document.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (!$('composer').open) compose(); if ($('composer').open) add(e.dataTransfer.files); } });
+document.addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); if (!$('composer').open) compose(); if ($('composer').open) add(e.dataTransfer.files, partAt(e.target)); } });

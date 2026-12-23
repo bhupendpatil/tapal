@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -17,6 +18,12 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 	size := len(p.Text)
 	for _, t := range p.Per {
 		size += len(t)
+	}
+	for _, part := range p.More {
+		size += len(part.Text)
+	}
+	if len(p.More) >= maxParts {
+		return userError{fmt.Sprintf("A chain can have at most %d parts.", maxParts)}
 	}
 	for _, t := range p.Alt {
 		if utf8.RuneCountInString(t) > maxAlt {
@@ -54,9 +61,12 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 	case utf8.RuneCountInString(p.Options.Topic) > 50:
 		return userError{"A Threads topic can have at most 50 characters."}
 	}
-	files := p.Media
+	files := slices.Clone(p.Media)
+	for _, part := range p.More {
+		files = append(files, part.Media...)
+	}
 	if p.Options.Cover != 0 {
-		files = append(slices.Clone(files), p.Options.Cover)
+		files = append(files, p.Options.Cover)
 	}
 	for _, id := range files {
 		var n int
@@ -167,24 +177,32 @@ func (w *Web) resolvePost(rw http.ResponseWriter, r *http.Request) error {
 	return w.reply(rw, id)
 }
 
+// maxParts is Tapal's own limit. Threads names none.
+const maxParts = 25
+
 // checkLimits asks every platform that has not had this post yet.
 func (w *Web) checkLimits(p *post.Post) error {
-	files, err := w.Store.Files(w.MediaDir, p.Media)
-	if err != nil {
-		return err
-	}
 	for _, acc := range p.Acc {
 		var platform string
 		if err := w.Store.DB.QueryRow(`SELECT coalesce((SELECT platform FROM accounts WHERE id = ?
 			AND id NOT IN (SELECT account_id FROM targets WHERE post_id = ? AND status = ?)), '')`, acc, p.ID, store.Published).Scan(&platform); err != nil {
 			return err
 		}
-		text, own := p.Per[acc]
-		if !own {
-			text = p.Text
-		}
-		if why := media.Problem(platform, p, text, files); why != "" {
-			return userError{why}
+		for i, part := range p.Parts(acc, platform) {
+			files, err := w.Store.Files(w.MediaDir, part.Media)
+			if err != nil {
+				return err
+			}
+			q, where := *p, ""
+			if i > 0 {
+				q.Comment, where = "", fmt.Sprintf("Part %d: ", i+1)
+				if strings.TrimSpace(part.Text) == "" && len(files) == 0 {
+					return userError{fmt.Sprintf("Part %d is empty. Write something, or remove it.", i+1)}
+				}
+			}
+			if why := media.Problem(platform, &q, part.Text, files); why != "" {
+				return userError{where + why}
+			}
 		}
 		if !w.Live || platform == "" {
 			continue

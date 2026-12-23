@@ -42,7 +42,8 @@ func CleanMedia(s *Store, mediaDir string, now time.Time) error {
 		}
 		if _, err := s.DB.Exec(`DELETE FROM media WHERE file = ? AND id NOT IN (SELECT media_id FROM post_media
 			UNION SELECT json_extract(sent, '$.options.cover') FROM targets WHERE sent <> '' AND json_extract(sent, '$.options.cover') IS NOT NULL
-			UNION SELECT j.value FROM targets, json_each(targets.sent, '$.media') j WHERE targets.sent <> '')`, f.Name()); err != nil {
+			UNION SELECT j.value FROM targets, json_each(targets.sent, '$.media') j WHERE targets.sent <> ''
+			UNION SELECT j.value FROM targets, json_tree(targets.sent, '$.more') j WHERE targets.sent <> '' AND j.type = 'integer')`, f.Name()); err != nil {
 			return err
 		}
 		var n int

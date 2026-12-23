@@ -28,6 +28,8 @@ var (
 	ErrNoTarget  = errors.New("pick at least one place to post that has not had this post yet")
 	ErrPosted    = errors.New("this post has already gone out, so it cannot be stopped")
 	ErrNoComment = errors.New("Tapal cannot send this comment: add it on the platform yourself")
+	ErrPartOut   = errors.New("the first parts of this chain are out, so they stay as they are: open the post again and change only the parts after them")
+	ErrNoLink    = errors.New(NoLink)
 	ErrNotFound  = errors.New("this post no longer exists")
 	ErrOnly      = errors.New("this post goes to only one place, so it already is a separate version")
 	ErrEdited    = errors.New("this post was changed in another window: copy what you need, then close and open it again")
@@ -35,6 +37,9 @@ var (
 	ErrPast      = errors.New("on that day, the time of at least one post has already passed: pick a later day")
 	ErrSettled   = errors.New("this is already settled: close this window to see the result")
 )
+
+// NoLink is shown when a chain cannot go on.
+const NoLink = "Tapal got no link to the last part of this chain, so it cannot add the rest. Add it on the platform yourself."
 
 type Store struct{ DB *sql.DB }
 

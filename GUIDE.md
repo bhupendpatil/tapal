@@ -72,6 +72,16 @@ The post now shows under its day. When it has gone out, it says **Posted**.
 
 **LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.
 
+**Chains on Threads**
+
+A chain is one post in several parts, each under the one before it. Threads takes 500 characters in each part.
+
+- Tap **+ Add a part** under your text. Every part can have its own words, photos and videos.
+- Is your text too long? Choose **Split it into parts**. Tapal cuts it between paragraphs or sentences where it can. Read it once afterwards.
+- Other places get only the first text. To give them the whole text, use **Make a separate version for Threads** first, and split that one.
+- The first reply goes under the last part. The topic and who can reply belong to the first part.
+- If a part does not go out, Tapal stops there and tells you. The parts that are out stay as they are and are never sent again. You can fix the next part and send the rest, or leave it like that.
+
 **More Instagram, Threads and Facebook options**
 
 - **Who can reply on Threads:** anyone, people you follow, your followers, or people you mention.
@@ -167,6 +177,7 @@ Your own files are not changed.
 | **Failed** | The platform did not take it | Read the reason, fix it, schedule it again |
 | **Missed** | Tapal was not running, and it was over an hour late | Pick a new time |
 | **Check this** | It was sent, but no clear answer came back | **Look on the platform first**, then tell Tapal whether it is there |
+| **Partly posted** | Some parts of a chain are out, the rest is not | Fix the next part and send the rest, or leave it like that |
 | **Comment missing** | The post is out, its first comment is not | Try again, or add it yourself |
 
 Tapal never guesses. When it is unsure whether a post went out, it asks you, so nothing is posted twice.

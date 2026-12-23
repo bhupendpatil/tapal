@@ -22,6 +22,7 @@ const FILES = { fb: 10, ig: 20, th: 20, x: 20, li: 20, lp: 20 };
 function issue(id, v = w, strict = tried) {
   const kind = kindOf(id, v.options), t = kind === 'Story' ? '' : textOf(id, v), over = size(id, t) - ACC[id].limit, pdf = v.media.some(m => m.kind === 'pdf');
   const long = (id === 'x' || id === 'th') && size(id, v.comment || '') - ACC[id].limit;
+  if (over > 0 && chains(id) && v.acc.length === 1) return [`${over} characters too long for ${ACC[id].name}.`, 'Split it into parts', () => split(id, -1)];
   if (over > 0) return [`${over} characters too long for ${ACC[id].name}.`, v.acc.length > 1 && `Make a separate version for ${ACC[id].name}`, () => separate(id)];
   if (long > 0) return [`The first reply is ${long} characters too long for ${ACC[id].name}.`, 'Shorten it', () => { commenting = true; draw(); $('c-comment').focus(); }];
   if (kind && (v.media.length !== 1 || kind === 'Reel' && v.media[0].kind !== 'video' || pdf)) return [kind === 'Reel' ? 'A Reel needs one video, and nothing else.' : 'A Story needs one photo or one video.', 'Make it a normal post', () => { delete w.options.kind; changed(); }];
@@ -39,6 +40,26 @@ function issue(id, v = w, strict = tried) {
     : id === 'th' && /[.&]/.test(v.options?.topic || '') ? 'A Threads topic cannot contain a full stop or &.' : '';
   if (no) return [no, `Leave out ${ACC[id].name}`, () => toggle(id)];
   if (id === 'ig' && kind === 'Story' && (v.options.ai || v.options.paid)) return ['Tapal cannot put an AI or paid partnership label on an Instagram Story.', 'Turn it off', () => { delete w.options.ai; delete w.options.paid; changed(); }];
-  if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-file').click()];
+  if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-add').click()];
   if (strict && !t.trim() && !v.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
+  if (!chains(id) || !v.more) return;
+  if (v.more.length > 24) return ['A chain can have at most 25 parts.', 'Remove the last one', () => removePart(w.more.length - 1)];
+  for (const [i, p] of v.more.entries()) {
+    const n = i + 2, bad = issue(id, { acc: [id], per: {}, options: {}, text: p.text, media: p.media }, strict);
+    if (!bad) continue;
+    if (size(id, p.text) > ACC[id].limit) return [`Part ${n}: ${bad[0]}`, 'Split it', () => split(id, i)];
+    if (!p.text.trim() && !p.media.length) return [`Part ${n} is empty.`, 'Remove it', () => removePart(i)];
+    return [`Part ${n}: ${bad[0]}`, 'Go to it', () => $('part-' + i).focus()];
+  }
+}
+// Cuts a text into parts that fit: between paragraphs if possible, then sentences, lines and words.
+function pieces(id, text) {
+  const out = [];
+  for (text = text.trim(); size(id, text) > ACC[id].limit;) {
+    const most = text.slice(0, fitting(id, text)), ends = by => [...most.matchAll(by)].map(m => m.index + m[0].length).at(-1) || 0;
+    const cut = [/\n\s*\n/g, /[.!?…।]+\s+/g, /\n/g].map(ends).find(n => n > most.length / 3) || ends(/\s+/g) || most.length;
+    out.push(text.slice(0, cut).trim());
+    text = text.slice(cut).trim();
+  }
+  return [...out, text];
 }

@@ -67,6 +67,8 @@ var migrations = []string{
 	`ALTER TABLE accounts ADD COLUMN remote_id TEXT NOT NULL DEFAULT ''`, // the platform's id of the connected person or Page
 	`ALTER TABLE targets ADD COLUMN alerted TEXT NOT NULL DEFAULT '';
 	ALTER TABLE accounts ADD COLUMN alerted TEXT NOT NULL DEFAULT ''`, // what the last alert said, so nothing is told twice
+	`ALTER TABLE posts ADD COLUMN more TEXT NOT NULL DEFAULT '[]';
+	ALTER TABLE post_media ADD COLUMN part INTEGER NOT NULL DEFAULT 0`, // the texts of a chain after the first part, and where each file belongs
 }
 
 func (s *Store) migrate() error {

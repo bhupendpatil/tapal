@@ -313,3 +313,36 @@ func TestThreadsLogin(t *testing.T) {
 		t.Fatal("a login of nobody")
 	}
 }
+
+func TestThreadsChain(t *testing.T) {
+	r, f := threadsRig(t)
+	a := r.Media("a.png", "image", pictures.PngFile(20, 20))
+	lost := false
+	f.fail["POST /17/threads_publish"] = func() (int, string) {
+		if len(f.made) != 2 || lost {
+			return 0, ""
+		}
+		lost = true
+		f.out["102"]++ // part 2 goes out, and only the answer is lost
+		return 502, ""
+	}
+	p := &post.Post{Text: "One", Comment: "Link", More: []post.Part{{Text: "Two", Media: []int64{a}}, {Text: "Three"}}, Alt: map[int64]string{a: "A kettle"}, Options: post.Options{Topic: "Food", Replies: "followers", AI: true}}
+	r.Goes("th", p)
+	for range 8 {
+		r.Clock = r.Clock.Add(time.Minute)
+		r.Tick()
+	}
+	got := r.Target("th", p.ID)
+	if got.Status != store.Published || got.URL != "https://www.threads.com/@fern/post/9101" || got.Comment != store.Published || len(got.Sent.Parts()) != 3 {
+		t.Fatalf("%+v", got)
+	}
+	want := []map[string]string{
+		{"media_type": "TEXT", "text": "One", "topic_tag": "Food", "reply_control": "followers_only", "is_made_with_ai": "true"},
+		{"media_type": "IMAGE", "image_url": "FILE", "alt_text": "A kettle", "text": "Two", "reply_to_id": "9101", "is_made_with_ai": "true"},
+		{"media_type": "TEXT", "text": "Three", "reply_to_id": "9102", "is_made_with_ai": "true"},
+		{"media_type": "TEXT", "text": "Link", "reply_to_id": "9103"},
+	}
+	if fmt.Sprint(f.made) != fmt.Sprint(want) {
+		t.Fatalf("got  %v\nwant %v", f.made, want)
+	}
+}

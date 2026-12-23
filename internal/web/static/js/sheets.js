@@ -18,7 +18,7 @@ function menu(p) {
     p.status !== 'publishing' && pill('Delete', () => remove(p)), cancel());
 }
 async function remove(p, sure) {
-  const live = p.acc.some(id => sent(p, id) || p.targets[id].status === 'unknown');
+  const live = p.acc.some(id => sent(p, id) || p.targets[id].status === 'unknown' || partsOut(p, id));
   if (live && !sure) return sheet('Delete this from Tapal?', h('p', {}, 'Only Tapal forgets it. Anything already posted stays online.'), pill('Delete from Tapal', () => remove(p, true), 'primary'), cancel());
   $('sheet').close();
   try {
@@ -31,7 +31,7 @@ async function remove(p, sure) {
     });
   } catch (e) { tell(e); }
 }
-const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], alt: { ...p.alt }, comment: p.comment, options: { ...p.options }, per: { ...p.per }, date: slot(at(1, 9)) });
+const duplicate = p => compose({ acc: [...p.acc], text: p.text, media: [...p.media], more: p.more, alt: { ...p.alt }, comment: p.comment, options: { ...p.options }, per: { ...p.per }, date: slot(at(1, 9)) });
 function picker(get, set, days = 14) {
   const box = h('div', { class: 'days' }), time = h('input', { type: 'time', 'aria-label': 'Time', onchange: () => { const [a, b] = time.value.split(':'); if (b) { const d = new Date(get()); d.setHours(a, b); set(d); draw(); } } });
   const date = h('input', { type: 'date', min: key(now()), max: '2099-12-31', 'aria-label': 'Another date', onblur: () => { date.value = key(get()); }, onchange: () => { const d = new Date(date.value + 'T' + hm(get())); if (d.getFullYear() > 1999) { set(d); draw(); } } });
@@ -54,14 +54,26 @@ function check(p) {
       apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted })).state);
       const q = posts.find(x => x.id === p.id);
       if (q.status === 'unknown') return check(q);
-      if (q.status === 'failed') return compose(q, q);
+      if (q.status === 'failed') return open(q);
       focusPost(q);
       toast('Marked as posted.');
     } catch (e) { tell(e); }
   };
-  sheet(`Is this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
+  const part = chains(id) && p.more.length > 0 && `part ${partsOut(p, id) + 1}`;
+  sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
+}
+// A chain that stopped after some of its parts.
+function stopped(p) {
+  const id = begun(p), t = p.targets[id], n = partsOut(p, id);
+  sheet(`${n} of ${p.more.length + 1} parts are out`, shown({ ...p, acc: [id] }), h('p', {}, `The first ${n === 1 ? 'part is' : `${n} parts are`} on ${ACC[id].name}, and never sent again. ${t.error}`),
+    t.url && h('p', {}, h('a', { class: 'link', href: t.url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`)),
+    !/no link/.test(t.error) && pill('Fix it and send the rest', closing(() => compose(p, p)), 'primary'),
+    pill('Leave it like this', async () => {
+      $('sheet').close();
+      try { apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted: true })).state); focusPost(p); toast('Done. The rest is not sent.'); } catch (e) { tell(e); }
+    }), cancel());
 }
 function checkComment(p, id) {
   const answer = there => async () => {
@@ -76,6 +88,7 @@ function checkComment(p, id) {
 function open(p) {
   if (p.status === 'published' && badComments(p).length) return checkComment(p, badComments(p)[0]);
   if (p.status === 'unknown') return check(p);
+  if (halfway(p)) return stopped(p);
   if (p.status === 'publishing') return toast('This post is being sent right now.');
   if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), p.acc.filter(id => p.targets[id].error).map(id => h('p', {}, `${ACC[id].name}: ${p.targets[id].error}`)), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
   compose(p, p);

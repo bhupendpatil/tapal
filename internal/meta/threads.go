@@ -189,10 +189,13 @@ func (p ThreadsPublisher) build(ctx context.Context, login post.Login, j post.Jo
 	if j.Text != "" {
 		whole.Set("text", j.Text)
 	}
-	if topic := strings.TrimSpace(j.Options.Topic); topic != "" {
+	if j.RemoteID != "" {
+		whole.Set("reply_to_id", j.RemoteID) // the part of the chain before this one
+	}
+	if topic := strings.TrimSpace(j.Options.Topic); topic != "" && j.Part == 0 {
 		whole.Set("topic_tag", topic)
 	}
-	if who := repliers[j.Options.Replies]; who != "" {
+	if who := repliers[j.Options.Replies]; who != "" && j.Part == 0 {
 		whole.Set("reply_control", who)
 	}
 	if j.Options.AI {
