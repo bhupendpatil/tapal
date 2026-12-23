@@ -30,20 +30,21 @@ async function choosePage(page = '') {
     apply(r.state); settings(); toast(LOGIN.connected('lp'));
   } catch (e) { tell(e); }
 }
-const whichPage = (where, pages, pick) => sheet('Which Page?', h('p', {}, `Tapal posts to one ${where} Page.`), pages.map(p => pill(p.name, () => pick(p.id))), cancel());
-function facebook() {
-  const { who, expires } = ACC.fb, ended = expires && expires < Date.now(), forever = expires > Date.UTC(9000, 0);
+const whichPage = (where, pages, pick, what = 'Page') => sheet(`Which ${what}?`, h('p', {}, `Tapal posts to one ${where} ${what}.`), pages.map(p => pill(p.name, () => pick(p.id))), cancel());
+// Facebook and Instagram use the same token from .env.
+function meta(id) {
+  const { who, expires } = ACC[id], ended = expires && expires < Date.now(), forever = expires > Date.UTC(9000, 0), name = id === 'fb' ? 'Facebook' : 'Instagram', path = '/connect/' + name.toLowerCase();
   const connect = async page => {
     try {
-      const r = await api('POST', '/connect/facebook', { page });
-      if (r.pages) return whichPage('Facebook', r.pages, connect);
-      apply(r.state); settings(); toast(`Facebook is connected as ${ACC.fb.who}.`);
+      const r = await api('POST', path, { page });
+      if (r.pages) return whichPage(name, r.pages, connect, id === 'fb' ? 'Page' : 'account');
+      apply(r.state); settings(); toast(`${name} is connected as ${ACC[id].who}.`);
     } catch (e) { tell(e); }
   };
-  const forget = async () => { try { apply((await api('DELETE', '/connect/facebook')).state); settings(); toast('Facebook is disconnected. Nothing waits to go out there any more.'); } catch (e) { tell(e); } };
-  return [h('h3', {}, 'Facebook Page'),
+  const forget = async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
+  return [h('h3', {}, id === 'fb' ? 'Facebook Page' : name),
     h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} has ended. Put a new token in .env, restart Tapal and connect again.` : `Connected as ${who}.${forever ? '' : ` The token ends on ${fmt(new Date(expires), { day: 'numeric', month: 'long' })}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
-    pill(expires ? 'Connect again' : 'Connect Facebook', () => connect('')), expires > 0 && pill('Disconnect', forget)];
+    pill(expires ? 'Connect again' : `Connect ${name}`, () => connect('')), expires > 0 && pill('Disconnect', forget)];
 }
 const STATE = { ok: 'works', fix: 'needs a fix', off: 'not set up' };
 async function checkSetup() {
@@ -64,7 +65,7 @@ function settings() {
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
     times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
-    facebook(), linkedin('li'), linkedin('lp'),
+    meta('fb'), meta('ig'), linkedin('li'), linkedin('lp'),
     h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');

@@ -6,7 +6,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, LinkedIn profiles and LinkedIn Pages so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). Instagram and Threads come next.
+> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, Instagram, LinkedIn profiles and LinkedIn Pages so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). Threads comes next.
 
 [What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
@@ -108,7 +108,7 @@ systemctl enable --now tapal
 
 **5. Open `http://<the server's address>:8080`.** If it does not open, `journalctl -u tapal` says why.
 
-**Keep it on your home network.** Do not open this port to the internet: the connection is not encrypted. To reach Tapal from outside, use a private network such as Tailscale or WireGuard.
+**Keep it on your home network.** Do not open port 8080 to the internet: the connection is not encrypted. To reach Tapal from outside, use a private network such as Tailscale or WireGuard.
 
 ## Settings in `.env`
 
@@ -119,9 +119,10 @@ systemctl enable --now tapal
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
+| `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram fetches your pictures, and where Tapal waits for it. The [guide](GUIDE.md#a-public-address-for-pictures) shows how to make one |
 | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-linkedin) |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
-| `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
+| `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
 
 Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.
@@ -185,7 +186,8 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
-| `internal/facebook/`, `internal/linkedin/` | Connecting to a platform, and posting there. Each platform gets a folder like this |
+| `internal/facebook/`, `internal/linkedin/` | Connecting to a platform, and posting there. Instagram is in `facebook`, because it uses the same app and token |
+| `internal/public/` | The only part the internet may reach: it hands pictures to platforms that fetch them |
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |
 | `internal/web/` | The web server: login, and every request from the page |

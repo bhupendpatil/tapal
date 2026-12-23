@@ -22,32 +22,36 @@ import (
 
 // refused is an error that Facebook explained. The type is always the same, so only the numbers count.
 type refused struct {
+	from      string // Facebook or Instagram
 	status    int
 	code, sub int
 	reason    string
 }
 
 func (e refused) Error() string {
-	return fmt.Sprintf("Facebook answered %d, error %d/%d: %s", e.status, e.code, e.sub, e.reason)
+	return fmt.Sprintf("%s answered %d, error %d/%d: %s", e.from, e.status, e.code, e.sub, e.reason)
 }
 
 func (e refused) ended() bool { return e.code == 190 || e.code == 102 }
 
 // Unwrap sorts the answers where nothing was posted from the ones that leave it open.
 func (e refused) Unwrap() error {
+	if err := instagramSays(e.sub, e.reason); err != nil {
+		return err
+	}
 	switch c := e.code; {
 	case e.ended():
-		return store.LoginEnded("Facebook")
+		return store.LoginEnded(e.from)
 	case c == 3, c == 10, c >= 200 && c <= 299:
-		return post.Rejected{Reason: "Facebook did not allow this. Check the permissions of your token and what your system user may do on the Page. (" + e.reason + ")"}
+		return post.Rejected{Reason: e.from + " did not allow this. Check the permissions of your token and what your system user may do on the Page. (" + e.reason + ")"}
 	case c == 4, c == 17, c == 32, c == 341, c == 613, c == 80001, c == 80002:
-		return post.RetryLater{Reason: "Facebook takes no more from your app right now.", After: 30 * time.Minute}
+		return post.RetryLater{Reason: e.from + " takes no more from your app right now.", After: 30 * time.Minute}
 	case c == 368:
-		return post.Rejected{Reason: "Facebook has blocked this for now. Open Facebook to see why. (" + e.reason + ")"}
+		return post.Rejected{Reason: e.from + " has blocked this for now. Open it to see why. (" + e.reason + ")"}
 	case c == 389, c == 6000, c == 6001:
 		return post.RetryLater{Reason: "Facebook had trouble with the video: " + e.reason, After: 2 * time.Minute}
 	case c == 100, c == 324, c == 382, c == 1609005, c == 1363040, c >= 1363127 && c <= 1363129:
-		return post.Rejected{Reason: "Facebook refused this: " + e.reason}
+		return post.Rejected{Reason: e.from + " refused this: " + e.reason}
 	}
 	return nil // also 506, a copy: the post it copies may be this one, after an answer that got lost
 }
@@ -153,9 +157,9 @@ func (a *App) send(ctx context.Context, method, to string, head http.Header, bod
 		if r := []rune(text); len(r) > 300 {
 			text = string(r[:300]) + "…"
 		}
-		return refused{res.StatusCode, why.Error.Code, why.Error.Sub, text}
+		return refused{a.name, res.StatusCode, why.Error.Code, why.Error.Sub, text}
 	case res.StatusCode/100 != 2:
-		return refused{status: res.StatusCode, reason: "no reason given"}
+		return refused{from: a.name, status: res.StatusCode, reason: "no reason given"}
 	case method == "GET" && readErr != nil:
 		return readErr
 	}

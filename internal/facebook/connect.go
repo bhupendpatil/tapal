@@ -1,4 +1,4 @@
-// Package facebook posts to the user's own Facebook Page.
+// Package facebook posts to the user's own Facebook Page, and to the Instagram account connected to it.
 package facebook
 
 import (
@@ -20,12 +20,13 @@ const version = "v27.0"
 // App is the user's own Meta app, with the token of a system user in their business. See docs/api/meta.md.
 type App struct {
 	id, token string
+	name      string // Facebook or Instagram, for messages
 	API       string // address, so tests can use their own
 	http      *http.Client
 }
 
 func New(id, token string) *App {
-	return &App{id: id, token: token, API: "https://graph.facebook.com/" + version, http: post.NewClient()}
+	return &App{id: id, token: token, name: "Facebook", API: "https://graph.facebook.com/" + version, http: post.NewClient()}
 }
 
 var needed = []string{"pages_show_list", "pages_read_engagement", "pages_manage_posts", "pages_manage_engagement", "pages_read_user_content"}
@@ -33,7 +34,7 @@ var needed = []string{"pages_show_list", "pages_read_engagement", "pages_manage_
 // Pages lists the Pages that the token may post to, each with its own login.
 // shortcut: only the first 100 Pages; follow paging.next if someone has more
 func (a *App) Pages(ctx context.Context) ([]post.Login, error) {
-	ends, err := a.ends(ctx)
+	ends, err := a.ends(ctx, needed)
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +68,7 @@ func (a *App) Check(ctx context.Context, login post.Login) error {
 
 // ends asks when the token ends and what it may do. Meta does not say whether a system user may ask this
 // about itself, so a refusal is not a problem: a token that has ended is noticed when it is used.
-func (a *App) ends(ctx context.Context) (time.Time, error) {
+func (a *App) ends(ctx context.Context, needed []string) (time.Time, error) {
 	var got struct {
 		Data struct {
 			Expires int64 `json:"expires_at"`

@@ -47,7 +47,7 @@ func (p Publisher) noticed(login post.Login, err error) error {
 	var no refused
 	if errors.As(err, &no) && no.ended() {
 		if err := p.store.EndLogin(login); err != nil {
-			log.Printf("marking the Facebook login as ended: %v", err)
+			log.Printf("marking the %s login as ended: %v", p.app.name, err)
 		}
 	}
 	return err
@@ -388,5 +388,5 @@ func (p Publisher) Comment(ctx context.Context, j post.Job) error {
 		return err
 	}
 	var got struct{ ID string }
-	return post.SendError("Facebook", p.call(ctx, login, "POST", "/"+j.RemoteID+"/comments", url.Values{"message": {j.Comment}}, &got))
+	return post.SendError(p.app.name, p.call(ctx, login, "POST", "/"+j.RemoteID+"/comments", url.Values{"message": {j.Comment}}, &got))
 }

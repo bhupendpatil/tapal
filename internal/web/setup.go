@@ -28,10 +28,11 @@ type platform struct {
 
 func (w *Web) platforms() []platform {
 	fb := platform{account: "fb", name: "Facebook", title: "Facebook Page", keys: "FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN", connect: "Your keys are there. Go back and choose Connect Facebook."}
+	ig := platform{account: "ig", name: "Instagram", title: "Instagram", keys: fb.keys, connect: "Your keys are there. Go back and choose Connect Instagram."}
 	if w.Facebook != nil {
-		fb.check = w.Facebook.Check
+		fb.check, ig.check = w.Facebook.Check, w.Facebook.Instagram().Check
 	}
-	all := []platform{fb}
+	all := []platform{fb, ig}
 	for i, d := range []door{w.profile(), w.page()} {
 		title := []string{"LinkedIn profile", "LinkedIn Page"}[i]
 		p := platform{account: d.account, name: "LinkedIn", title: title, keys: d.keys,
@@ -91,6 +92,14 @@ func (w *Web) checkSetup(rw http.ResponseWriter, r *http.Request) error {
 		}
 		found = append(found, finding{p.title, state, say})
 	}
+	public := finding{"Public address", "off", "Instagram fetches pictures from the internet, so it needs an address for them. Put it in .env after TAPAL_MEDIA_URL. The guide shows how."}
+	if w.Links != nil {
+		public.State, public.Say = "ok", "It leads to Tapal's files and to nothing else. To be sure that it is open to everyone, open it on your phone with Wi-Fi and any VPN off: it should say that it works."
+		if err := w.Links.Check(r.Context()); err != nil {
+			public.State, public.Say = "fix", err.Error()
+		}
+	}
+	found = append(found, public)
 	if (w.LinkedIn != nil || w.LinkedInPage != nil) && time.Now().After(linkedin.Ends.AddDate(0, 0, -60)) {
 		found = append(found, finding{"Tapal's version", "fix", "LinkedIn stops taking posts from this version of Tapal on " + linkedin.Ends.Format("2 January 2006") + ". Update Tapal."})
 	}

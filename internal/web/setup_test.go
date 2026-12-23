@@ -13,6 +13,7 @@ import (
 	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
@@ -94,6 +95,13 @@ func TestSetupCheck(t *testing.T) {
 	over(2)
 	check("Your Facebook login has ended", "Your LinkedIn login has ended")
 
+	check(`"Public address","state":"off"`)
+	files := httptest.NewServer(http.NotFoundHandler())
+	defer files.Close()
+	if w.Links, err = public.New("https://" + files.Listener.Addr().String()); err != nil {
+		t.Fatal(err)
+	}
+	check(`"Public address","state":"fix"`, "could not open")
 	w.Facebook = nil
 	check("FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN are missing")
 }

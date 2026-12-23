@@ -272,6 +272,7 @@ Business or Creator accounts only. Always two steps: container, then publish. `{
 
 - Instagram direct upload: create the container with `upload_type=resumable`, then `POST https://rupload.facebook.com/ig-api-upload/v27.0/{container}` with headers `Authorization: OAuth TOKEN`, `offset`, `file_size` and the bytes. `C` [IG-RES]
 - It needs Facebook Login for Business (so options A to D, not Instagram Login). `C` [IG-RES] A plain system user token is `U`.
+- Its optional Reel parameters: `audio_name`, `caption`, `collaborators`, `cover_url`, `is_ai_generated`, `location_id`, `thumb_offset`, `user_tags`. Nothing is said about options for Stories and carousel items. The answer that creates the container has the upload address in `uri`. `C` [IG-RES], read again 2026-12-24
 - Resume from `video_status.uploading_phase.bytes_transferred`. `C` [IG-RES]
 - **Catch:** the direct upload page lists its optional Reel parameters and says "Other parameters are not supported". `share_to_feed` and `trial_params` are not on that list. `C` [IG-RES] So a Reel using "show in feed: off" or trial may have to go through the public link. Test.
 - Meta fetches the file when the container is made; it must be public "at the time of the attempt". `C` [IG-PUB] Keep it public until `FINISHED`.

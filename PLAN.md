@@ -310,7 +310,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 ## 9. Network and security
 
 - Everything runs locally. **No domain is needed.**
-- **Two ports.** Tailscale Serve gives the dashboard on 443, private. Tailscale Funnel makes only the media port public, on 8443, for Instagram and Threads. Funnel opens a whole port, so the setup checker fails if the public address ever answers `/login`.
+- **Two ports.** Tailscale Serve gives the dashboard on 443, private. Tailscale Funnel makes only the media port public, on 8443, for Instagram and Threads. Funnel opens a whole port, so the setup checker fails if the public address ever answers `/login`. Tailscale's pages disagree on whether Funnel works with its normal Mac app; on Linux it does.
 - Media files have random names and are public only while a post using them is being prepared or published.
 - Addresses for platform logins, which only the user's own browser visits:
 
@@ -335,7 +335,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-internal/instagram  internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/facebook
+internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/facebook
 ```
 
 Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
@@ -356,7 +356,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages and Facebook Pages are built and wait for their first real post. Every other platform exists only in mock mode.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages and Instagram are built and wait for their first real post. Every other platform exists only in mock mode.
 
 ### Phase 1b, in order
 
@@ -369,8 +369,15 @@ Left: nothing.
 1. **LinkedIn profile, built:** connecting, live mode with its own data folder, text with hashtags, pictures with alt text, PDFs, carousels, video, first comment, every documented refusal, warnings before the login ends. **Left:** the real tests 3 and 4 below, and one image post without any text, which some report LinkedIn refuses.
 2. **Facebook Page, built:** connecting with a system user token, text, photos with alt text, video, Reels and Stories, covers, first comment, looking for a post after an unclear answer, the documented refusals. **Left, all needing a real Page:** whether a system user token may list Pages, upload a video and ask when it ends; one photo as `attached_media`; a cover on a Reel that is already out; a comment under a Reel.
 3. **LinkedIn options, built:** who can see a post (profiles only), no reposts, video cover. **Left for the real tests:** whether LinkedIn shows the cover, and a first comment on a post that only connections can see, on which its pages say nothing.
-4. **Setup check and alerts, built:** a button in Settings that tests keys, logins and the alert address and warns 60 days before the LinkedIn version ends; a daily look at every login, which also keeps an idle Meta app alive; one message for everything new that needs the user, without what the posts say; a warning on a Reel whose cover was refused. The media link joins the check with Instagram.
+4. **Setup check and alerts, built:** a button in Settings that tests keys, logins and the alert address and warns 60 days before the LinkedIn version ends; a daily look at every login, which also keeps an idle Meta app alive; one message for everything new that needs the user, without what the posts say; a warning on a Reel whose cover was refused.
 5. **LinkedIn Page, built:** a second app with its own login, choosing between Pages, everything the profile has except connections only, waiting until files are ready, and looking for a post after an unclear answer. **Left:** LinkedIn's approval, applied for on 2026-12-23, and then a real Page. LinkedIn does not say whether its first tier (Development: 500 calls a day, 12 months) may make public posts, or whether it gives refresh tokens. If it does, they can replace connecting again every 60 days.
+
+### Phase 3, in order
+
+1. **Public address for files, built** (`internal/public`): a server of its own on `TAPAL_MEDIA_ADDR`, which knows only the files being fetched at that moment, under random names. Tested by the setup check, which also warns if the address opens the whole of Tapal.
+2. **Instagram, built:** connecting with the token used for Facebook, pictures with alt text, carousels with pictures and videos, Reels with covers, Stories, first comment, the documented refusals. The container is finished before the post is due, and its status says for certain whether it was published, so nothing goes out twice. **Left, all needing a real account:** whether a system user token may post and upload videos directly, and whether it needs the Instagram account assigned to it; `instagram_business_account` asked for in one request with the list of Pages; pictures fetched through Funnel.
+3. **Instagram options, next:** show a Reel in the feed, AI label, paid partnership label. The page on direct uploads does not list `share_to_feed`, so turning it off may need the public address for the video as well.
+4. **Threads:** login, text, pictures, video, carousels, topics, first reply, chains, renewing the login.
 
 ### Phase 0 checklist
 

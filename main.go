@@ -24,6 +24,7 @@ import (
 	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/schedule"
 	"github.com/bhupendpatil/tapal/internal/store"
 	"github.com/bhupendpatil/tapal/internal/web"
@@ -94,6 +95,13 @@ func serve(dir string) error {
 	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
 		fb = facebook.New(id, token)
 	}
+	var links *public.Links
+	if to := os.Getenv("TAPAL_MEDIA_URL"); to != "" {
+		var err error
+		if links, err = public.New(to); err != nil {
+			return err
+		}
+	}
 	var tell func(context.Context, string) error
 	if to := os.Getenv("TAPAL_ALERT_URL"); to != "" {
 		send, err := alert.To(to)
@@ -124,6 +132,12 @@ func serve(dir string) error {
 	if err != nil {
 		return err
 	}
+	var files net.Listener
+	if links != nil {
+		if files, err = net.Listen("tcp", cmp.Or(os.Getenv("TAPAL_MEDIA_ADDR"), "127.0.0.1:8081")); err != nil {
+			return err
+		}
+	}
 	db, err := store.Open(filepath.Join(dir, "tapal.db"))
 	if err != nil {
 		return err
@@ -146,6 +160,7 @@ func serve(dir string) error {
 		}
 		if fb != nil {
 			live["fb"] = facebook.NewPublisher(fb, db, vault)
+			live["ig"] = facebook.NewInstagram(fb, db, vault, links)
 		}
 		pub = live
 	}
@@ -159,7 +174,7 @@ func serve(dir string) error {
 	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
 		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
 		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
-		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Vault: vault, Alert: tell}
+		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Links: links, Vault: vault, Alert: tell}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
@@ -167,6 +182,17 @@ func serve(dir string) error {
 			stop()
 		}
 	}()
+	if files != nil {
+		// This one is open to the internet, so it does not wait long for anyone.
+		media := &http.Server{Handler: links, ReadTimeout: 10 * time.Second, IdleTimeout: time.Minute}
+		defer media.Close()
+		go func() {
+			if err := media.Serve(files); !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("public files: %v", err)
+				stop()
+			}
+		}()
+	}
 	go func() {
 		for {
 			if err := store.CleanMedia(db, filepath.Join(dir, "media"), time.Now()); err != nil {

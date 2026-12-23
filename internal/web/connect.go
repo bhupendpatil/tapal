@@ -177,44 +177,50 @@ func (w *Web) disconnect(account string) func(http.ResponseWriter, *http.Request
 	}
 }
 
-// connectPage connects the only Facebook Page there is, or the chosen one, or answers with the ones to choose from.
-func (w *Web) connectPage(rw http.ResponseWriter, r *http.Request) error {
-	var in struct{ Page string }
-	if err := readJSON(rw, r, &in); err != nil {
-		return err
-	}
-	if w.Facebook == nil {
-		return userError{"Add FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN to .env, then restart Tapal. The guide shows how to get them."}
-	}
-	if w.Vault == nil {
-		return noKey
-	}
-	pages, err := w.Facebook.Pages(r.Context())
-	if err != nil {
-		log.Printf("connecting Facebook: %v", err)
-		var no post.Rejected
-		var later post.RetryLater
-		switch err := post.SendError("Facebook", err); {
-		case errors.As(err, &no) && no == store.LoginEnded("Facebook"):
-			return userError{"Facebook does not accept the token in .env any more. Make a new one, put it in .env and restart Tapal."}
-		case errors.As(err, &no):
-			return userError{no.Reason}
-		case errors.As(err, &later):
-			return userError{later.Reason}
+// connectMeta connects the only Facebook Page or Instagram account there is, or the chosen one, or answers with the ones to choose from.
+func (w *Web) connectMeta(account string) func(http.ResponseWriter, *http.Request) error {
+	return func(rw http.ResponseWriter, r *http.Request) error {
+		var in struct{ Page string }
+		if err := readJSON(rw, r, &in); err != nil {
+			return err
 		}
-		return userError{"Facebook could not be connected. Try again. Tapal's log has the details."}
-	}
-	var choice []pageName
-	for _, p := range pages {
-		if p.ID == in.Page || in.Page == "" && len(pages) == 1 {
-			if err := w.Store.SaveLogin("fb", p, w.Vault); errors.Is(err, store.ErrOtherLogin) {
-				return otherPage
-			} else if err != nil {
-				return err
+		if w.Facebook == nil {
+			return userError{"Add FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN to .env, then restart Tapal. The guide shows how to get them."}
+		}
+		if w.Vault == nil {
+			return noKey
+		}
+		name, list, other := "Facebook", w.Facebook.Pages, otherPage
+		if account == "ig" {
+			name, list, other = "Instagram", w.Facebook.Instagram().Accounts, userError{"Another account is connected. Disconnect it first, so nothing goes out under the wrong name."}
+		}
+		logins, err := list(r.Context())
+		if err != nil {
+			log.Printf("connecting %s: %v", name, err)
+			var no post.Rejected
+			var later post.RetryLater
+			switch err := post.SendError(name, err); {
+			case errors.As(err, &no) && no == store.LoginEnded(name):
+				return userError{name + " does not accept the token in .env any more. Make a new one, put it in .env and restart Tapal."}
+			case errors.As(err, &no):
+				return userError{no.Reason}
+			case errors.As(err, &later):
+				return userError{later.Reason}
 			}
-			return w.reply(rw, 0)
+			return userError{name + " could not be connected. Try again. Tapal's log has the details."}
 		}
-		choice = append(choice, pageName{p.ID, p.Name})
+		var choice []pageName
+		for _, l := range logins {
+			if l.ID == in.Page || in.Page == "" && len(logins) == 1 {
+				if err := w.Store.SaveLogin(account, l, w.Vault); errors.Is(err, store.ErrOtherLogin) {
+					return other
+				} else if err != nil {
+					return err
+				}
+				return w.reply(rw, 0)
+			}
+			choice = append(choice, pageName{l.ID, l.Name})
+		}
+		return writeJSON(rw, map[string]any{"pages": choice})
 	}
-	return writeJSON(rw, map[string]any{"pages": choice})
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
 	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
@@ -46,6 +47,7 @@ type Web struct {
 	LinkedIn     *linkedin.App                       // nil without its keys
 	LinkedInPage *linkedin.App                       // the second app; nil without its keys
 	Facebook     *facebook.App                       // nil without its keys
+	Links        *public.Links                       // nil without TAPAL_MEDIA_URL
 	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
 	Alert        func(context.Context, string) error // nil without an address
 
@@ -122,8 +124,10 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("GET "+connectPath+"-page", w.private(w.connected(w.page)))
 	mux.HandleFunc("DELETE "+connectPath+"-page", w.private(w.disconnect("lp")))
 	mux.HandleFunc("POST "+connectPath+"-page/choose", w.private(w.choosePage))
-	mux.HandleFunc("POST /connect/facebook", w.private(w.connectPage))
+	mux.HandleFunc("POST /connect/facebook", w.private(w.connectMeta("fb")))
 	mux.HandleFunc("DELETE /connect/facebook", w.private(w.disconnect("fb")))
+	mux.HandleFunc("POST /connect/instagram", w.private(w.connectMeta("ig")))
+	mux.HandleFunc("DELETE /connect/instagram", w.private(w.disconnect("ig")))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 

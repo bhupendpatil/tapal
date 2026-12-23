@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only Facebook and LinkedIn can [post for real](#posting-for-real).
+**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only Facebook, Instagram and LinkedIn can [post for real](#posting-for-real).
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
@@ -13,6 +13,8 @@ Not installed yet? Start with the [README](README.md).
 - [Getting alerts on your phone](#getting-alerts-on-your-phone)
 - [What each platform takes](#what-each-platform-takes)
 - [Preparing Facebook](#preparing-facebook)
+- [Preparing Instagram](#preparing-instagram)
+- [A public address for pictures](#a-public-address-for-pictures)
 - [Preparing LinkedIn](#preparing-linkedin)
 - [Posting for real](#posting-for-real)
 - [Common questions](#common-questions)
@@ -233,6 +235,41 @@ This works the same for Tapal on a server.
 
 **To use another Page,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
+## Preparing Instagram
+
+Instagram uses the same Meta app and token as Facebook, so follow [Preparing Facebook](#preparing-facebook) first. These steps come from Meta's documentation and have not been tried with a real account yet.
+
+**You need** an Instagram **Business** or **Creator** account that is connected to your Facebook Page. Personal accounts cannot be used by apps.
+
+**Connect your account**
+
+1. In your Meta app, add these permissions too: `instagram_basic`, `instagram_content_publish` and `instagram_manage_comments`.
+2. In [business.facebook.com/settings](https://business.facebook.com/settings/), check that the Instagram account belongs to the same portfolio as your Page. If your system user can be given the Instagram account too, do that.
+3. Make a new token for the system user, with the old permissions and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
+4. Restart Tapal, open **Settings**, choose **Connect Facebook** again so it uses the new token, then **Connect Instagram**. With more than one account, Tapal asks which one.
+
+For pictures, you also need [a public address](#a-public-address-for-pictures). Videos without a cover of their own work without it.
+
+## A public address for pictures
+
+Instagram does not take pictures directly. It fetches them from an internet address. So Tapal has a second, separate door that shows nothing but the pictures Instagram is fetching right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
+
+Any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one for free, without a domain.
+
+**On a Linux server,** including a Proxmox container
+
+1. Install [Tailscale](https://tailscale.com/download) on the machine that runs Tapal, and log in. A Proxmox container first needs `/dev/net/tun`: in Proxmox, open the container, then **Resources**, **Add**, **Device Passthrough**, enter that path and restart the container.
+2. Run `sudo tailscale funnel --bg --https=8443 127.0.0.1:8081`. The first time, it shows a link where you allow Funnel.
+3. It prints an address, such as `https://tapal.example.ts.net:8443`. Put it in `.env` after `TAPAL_MEDIA_URL=` and restart Tapal.
+4. Open that address on your phone, with Wi-Fi and any VPN off. It should say **This address works.** A new address can take 10 minutes.
+5. In Tapal, open **Settings** and choose **Check setup**.
+
+Use port `8081` here, never `8080`: that would open all of Tapal to the internet. **Check setup** warns you if this happens.
+
+**On a Mac,** Tailscale's own pages disagree on whether its normal app can do this. If the command is refused, run Tapal on a Linux machine instead.
+
+**To turn it off,** run `sudo tailscale funnel --https=8443 off` and empty `TAPAL_MEDIA_URL`.
+
 ## Preparing LinkedIn
 
 To post to LinkedIn, you make your own LinkedIn app and connect your profile. These steps are for your **personal profile**. LinkedIn may move or rename a button.
@@ -307,7 +344,7 @@ Check everything before you send it. After a refusal you need a new app to apply
 
 ## Posting for real
 
-This works for your Facebook Page, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook) or [Preparing LinkedIn](#preparing-linkedin).
+This works for your Facebook Page, Instagram, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook), [Preparing Instagram](#preparing-instagram) or [Preparing LinkedIn](#preparing-linkedin).
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
@@ -328,6 +365,14 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 - If Facebook does not take the cover of a Reel, the Reel still goes out, with a cover that Facebook picks. Tap the post in Tapal to see this.
 - Facebook takes 30 Reels a day.
 
+**On Instagram**
+
+- A video on its own becomes a Reel, because Instagram has no other kind.
+- Instagram crops all pictures of a carousel to the shape of the first one.
+- After an unclear answer, Tapal finds out by itself whether the post went out.
+- Videos, Reels and Stories have no alt text, because Instagram does not take it.
+- Instagram limits how many posts apps may send in a day. After that, Tapal waits and tries again.
+
 **On LinkedIn**
 
 - Everyone can see the posts, unless you choose **Only my connections** under **More LinkedIn options**.
@@ -340,7 +385,7 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 ## Common questions
 
-**Can I post for real?** To your Facebook Page, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
+**Can I post for real?** To your Facebook Page, Instagram, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 
