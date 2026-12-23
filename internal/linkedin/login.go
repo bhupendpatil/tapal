@@ -1,4 +1,4 @@
-// Package linkedin posts to the user's own LinkedIn profile.
+// Package linkedin posts to the user's own LinkedIn profile and Page.
 package linkedin
 
 import (
@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,31 +17,40 @@ import (
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
-// App is the user's own developer app, for their profile. See docs/api/linkedin.md.
+// App is one of the user's own developer apps: one for their profile, or a second one, approved by LinkedIn, for their Page. See docs/api/linkedin.md.
 type App struct {
+	scope      string // what it asks permission for
+	needs      string // the one it cannot do without
+	page       bool
 	id, secret string
 	WWW, API   string // addresses, so tests can use their own
 	http       *http.Client
 }
 
 func New(id, secret string) *App {
-	return &App{id: id, secret: secret, WWW: "https://www.linkedin.com", API: "https://api.linkedin.com", http: post.NewClient()}
+	return &App{scope: "openid profile w_member_social", needs: "w_member_social", id: id, secret: secret, WWW: "https://www.linkedin.com", API: "https://api.linkedin.com", http: post.NewClient()}
+}
+
+func NewPage(id, secret string) *App {
+	l := New(id, secret)
+	l.page, l.needs, l.scope = true, "w_organization_social", "w_organization_social w_organization_social_feed r_organization_social rw_organization_admin"
+	return l
 }
 
 // LoginURL is where the user gives permission. Always ask for the same scopes: LinkedIn ends earlier logins when they change.
 func (l *App) LoginURL(back, state string) string {
 	return l.WWW + "/oauth/v2/authorization?" + url.Values{"response_type": {"code"}, "client_id": {l.id},
-		"redirect_uri": {back}, "state": {state}, "scope": {"openid profile w_member_social"}}.Encode()
+		"redirect_uri": {back}, "state": {state}, "scope": {l.scope}}.Encode()
 }
 
-// Finish swaps the code LinkedIn sent back for a login, and asks whose it is.
-func (l *App) Finish(ctx context.Context, back, code string) (post.Login, error) {
+// Finish swaps the code LinkedIn sent back for a login, and asks whose it is. For Pages it gives one for each.
+func (l *App) Finish(ctx context.Context, back, code string) ([]post.Login, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "client_id": {l.id}, "client_secret": {l.secret}, "redirect_uri": {back}}
 	req, err := http.NewRequestWithContext(ctx, "POST", l.WWW+"/oauth/v2/accessToken", strings.NewReader(form.Encode()))
 	if err != nil {
-		return post.Login{}, err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	var token struct {
@@ -49,44 +59,49 @@ func (l *App) Finish(ctx context.Context, back, code string) (post.Login, error)
 		Scope   string `json:"scope"`
 	}
 	if err := l.do(req, &token); err != nil {
-		return post.Login{}, err
+		return nil, err
 	}
 	if token.Token == "" || token.Seconds <= 0 {
-		return post.Login{}, errors.New("LinkedIn sent no login")
+		return nil, errors.New("LinkedIn sent no login")
 	}
-	if !strings.Contains(token.Scope, "w_member_social") {
-		return post.Login{}, fmt.Errorf("LinkedIn gave no permission to post, only %q", token.Scope)
+	if !slices.Contains(strings.FieldsFunc(token.Scope, func(r rune) bool { return r == ' ' || r == ',' }), l.needs) {
+		return nil, fmt.Errorf("LinkedIn gave no permission to post, only %q", token.Scope)
 	}
 	until := time.Now().Add(time.Duration(token.Seconds) * time.Second)
 
-	if req, err = http.NewRequestWithContext(ctx, "GET", l.API+"/v2/userinfo", nil); err != nil {
-		return post.Login{}, err
+	if l.page {
+		return l.pageLogins(ctx, token.Token, until)
 	}
-	req.Header.Set("Authorization", "Bearer "+token.Token)
 	var who struct{ Sub, Name string }
-	if err := l.do(req, &who); err != nil {
-		return post.Login{}, err
+	if err := l.get(ctx, token.Token, "/v2/userinfo", &who); err != nil {
+		return nil, err
 	}
 	if who.Sub == "" || who.Name == "" {
-		return post.Login{}, errors.New("LinkedIn did not say whose login this is")
+		return nil, errors.New("LinkedIn did not say whose login this is")
 	}
-	return post.Login{Token: token.Token, Expires: until, ID: "urn:li:person:" + who.Sub, Name: who.Name}, nil
+	return []post.Login{{Token: token.Token, Expires: until, ID: "urn:li:person:" + who.Sub, Name: who.Name}}, nil
 }
 
-// Check asks whose login this is, which works as long as the login does.
+// Check asks whether a login still works, and for a Page whether its owner may still post there.
 func (l *App) Check(ctx context.Context, login post.Login) error {
-	req, err := http.NewRequestWithContext(ctx, "GET", l.API+"/v2/userinfo", nil)
-	if err != nil {
-		return err
+	var pages []string
+	var err error
+	if l.page {
+		pages, err = l.pages(ctx, login.Token)
+	} else {
+		var who struct{ Sub string }
+		err = l.get(ctx, login.Token, "/v2/userinfo", &who)
 	}
-	req.Header.Set("Authorization", "Bearer "+login.Token)
-	var who struct{ Sub string }
-	err = l.do(req, &who)
 	var no answered
-	if errors.As(err, &no) && no.status == http.StatusUnauthorized {
+	switch {
+	case errors.As(err, &no) && no.status == http.StatusUnauthorized:
 		return store.LoginEnded("LinkedIn")
+	case err != nil:
+		return err
+	case l.page && !slices.Contains(pages, login.ID):
+		return post.Rejected{Reason: "Your LinkedIn account may not post to " + login.Name + " any more. Ask an admin of the Page."}
 	}
-	return err
+	return nil
 }
 
 // answered is an answer other than success while logging in or checking a login.

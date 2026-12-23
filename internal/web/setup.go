@@ -31,12 +31,17 @@ func (w *Web) platforms() []platform {
 	if w.Facebook != nil {
 		fb.check = w.Facebook.Check
 	}
-	li := platform{account: "li", name: "LinkedIn", title: "LinkedIn profile", keys: "LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET",
-		connect: "Your keys are there. Go back and choose Connect LinkedIn. Your LinkedIn app needs this redirect URL: " + w.Base + connectPath}
-	if w.LinkedIn != nil {
-		li.check = w.LinkedIn.Check
+	all := []platform{fb}
+	for i, d := range []door{w.profile(), w.page()} {
+		title := []string{"LinkedIn profile", "LinkedIn Page"}[i]
+		p := platform{account: d.account, name: "LinkedIn", title: title, keys: d.keys,
+			connect: "Your keys are there. Go back to connect it. This LinkedIn app needs this redirect URL: " + w.Base + d.path}
+		if d.app != nil {
+			p.check = d.app.Check
+		}
+		all = append(all, p)
 	}
-	return []platform{fb, li}
+	return all
 }
 
 // tryLogin asks the platform whether a login still works, and marks it as ended if not.
@@ -72,7 +77,7 @@ func (w *Web) CheckLogins(ctx context.Context) {
 			_, err = w.tryLogin(ctx, p)
 		}
 		if err != nil {
-			log.Printf("checking the %s login: %v", p.name, err)
+			log.Printf("checking the login of the %s: %v", p.title, err)
 		}
 	}
 }
@@ -86,7 +91,7 @@ func (w *Web) checkSetup(rw http.ResponseWriter, r *http.Request) error {
 		}
 		found = append(found, finding{p.title, state, say})
 	}
-	if w.LinkedIn != nil && time.Now().After(linkedin.Ends.AddDate(0, 0, -60)) {
+	if (w.LinkedIn != nil || w.LinkedInPage != nil) && time.Now().After(linkedin.Ends.AddDate(0, 0, -60)) {
 		found = append(found, finding{"Tapal's version", "fix", "LinkedIn stops taking posts from this version of Tapal on " + linkedin.Ends.Format("2 January 2006") + ". Update Tapal."})
 	}
 	alerts := finding{"Alerts", "off", "Tapal can send a message to your phone when a post fails. Put an address in .env after TAPAL_ALERT_URL. The guide shows how."}

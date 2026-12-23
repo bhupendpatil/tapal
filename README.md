@@ -6,7 +6,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ![The home page: a strip of two weeks, with the planned posts for each day below it](docs/images/home.png)
 
-> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real works only for LinkedIn profiles so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). Facebook comes next.
+> **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, LinkedIn profiles and LinkedIn Pages so far, and it is new, so [start with a small post](GUIDE.md#posting-for-real). Instagram and Threads come next.
 
 [What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
@@ -119,6 +119,7 @@ systemctl enable --now tapal
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
+| `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-linkedin) |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |

@@ -387,7 +387,7 @@ It also means recurring posts with identical text can be refused; warn.
 
 ### Page connection
 
-- [C ACL] `GET /rest/organizationAcls?q=roleAssignee&state=APPROVED`; elements carry `role` and `organization` (some samples say `organizationTarget`; accept both). Then `GET /rest/organizations/{id}` for `localizedName` (ORG; ADMINISTRATOR only).
+- [C ACL] `GET /rest/organizationAcls?q=roleAssignee&state=APPROVED`; elements carry `role` and `organization` (some samples say `organizationTarget`; accept both). `count=100` is Tapal's choice: the page gives no maximum. Then `GET /rest/organizations/{id}` for `localizedName` (ORG; ADMINISTRATOR only).
 - [C] Posting roles: ADMINISTRATOR, DIRECT_SPONSORED_CONTENT_POSTER, CONTENT_ADMIN (POSTS). The ACL page spells the last `CONTENT_ADMINISTRATOR`; accept both.
 - [C] Images, videos and documents owned by a Page need ADMIN or DSC permission (IMAGES, VIDEOS, DOCS), so a content admin may be able to post text but not media. AYR reports this for video [3P].
 

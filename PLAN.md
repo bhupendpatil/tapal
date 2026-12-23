@@ -356,7 +356,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
 | 7. More | YouTube, polls, link cards, then others | Per platform |
 
-**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles and Facebook Pages are built and wait for their first real post. Every other platform exists only in mock mode.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages and Facebook Pages are built and wait for their first real post. Every other platform exists only in mock mode.
 
 ### Phase 1b, in order
 
@@ -370,7 +370,7 @@ Left: nothing.
 2. **Facebook Page, built:** connecting with a system user token, text, photos with alt text, video, Reels and Stories, covers, first comment, looking for a post after an unclear answer, the documented refusals. **Left, all needing a real Page:** whether a system user token may list Pages, upload a video and ask when it ends; one photo as `attached_media`; a cover on a Reel that is already out; a comment under a Reel.
 3. **LinkedIn options, built:** who can see a post (profiles only), no reposts, video cover. **Left for the real tests:** whether LinkedIn shows the cover, and a first comment on a post that only connections can see, on which its pages say nothing.
 4. **Setup check and alerts, built:** a button in Settings that tests keys, logins and the alert address and warns 60 days before the LinkedIn version ends; a daily look at every login, which also keeps an idle Meta app alive; one message for everything new that needs the user, without what the posts say; a warning on a Reel whose cover was refused. The media link joins the check with Instagram.
-5. **LinkedIn Page**, wanted next to the profile. The user applies with a second app; the steps are in `GUIDE.md`. LinkedIn gives no review time, and does not say whether its first tier (Development: 500 calls a day, 12 months) may make public posts. The code can be built against a stand-in server before the answer comes.
+5. **LinkedIn Page, built:** a second app with its own login, choosing between Pages, everything the profile has except connections only, waiting until files are ready, and looking for a post after an unclear answer. **Left:** LinkedIn's approval, applied for on 2026-12-23, and then a real Page. LinkedIn does not say whether its first tier (Development: 500 calls a day, 12 months) may make public posts, or whether it gives refresh tokens. If it does, they can replace connecting again every 60 days.
 
 ### Phase 0 checklist
 

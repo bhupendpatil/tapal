@@ -2,7 +2,7 @@
 
 Not installed yet? Start with the [README](README.md).
 
-**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only Facebook Pages and LinkedIn profiles can [post for real](#posting-for-real).
+**Tapal starts in practice mode.** It shows **Practice** at the top, and nothing reaches a real platform. Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. So far, only Facebook and LinkedIn can [post for real](#posting-for-real).
 
 - [Your first post, in two minutes](#your-first-post-in-two-minutes)
 - [A simple weekly routine](#a-simple-weekly-routine)
@@ -288,20 +288,26 @@ If your server has its own `https://` address, put it in `.env` as `TAPAL_BASE_U
 
 **Apply for your company Page**
 
-Tapal cannot post to a LinkedIn Page yet. LinkedIn has to approve you first and does not say how long that takes, so you can apply now. It approves only registered organisations, for commercial use.
+To post to a LinkedIn Page, LinkedIn has to approve you first. It does not say how long that takes. It approves only registered organisations, for commercial use.
 
 1. Have these ready: the organisation's legal name and registered address, its website, a privacy policy on that website, and an email address at your own domain. LinkedIn refuses personal addresses such as Gmail.
 2. Make a **second app**, as in **Make the app** above, with the same Page. Fill in the privacy policy this time. The name and logo must not contain any part of LinkedIn's or Microsoft's.
 3. Confirm the Page for this app too, as in **Confirm the Page**.
 4. Open **Products** and request **Community Management API**. Add no other product to this app, or the request is greyed out.
-5. Fill in the form completely, and describe truthfully what you will do: plan and publish posts on your own organisation's Page. The use case that fits is **Page Management**.
+5. Fill in the form completely, and describe truthfully what you will do: plan and publish posts on your own organisation's Page. If the app is only for your own Page, the primary use case that fits is **Direct Advertiser** ("only owned and operated"), and the only other use case you need is **Page management**.
 6. Confirm your business email when LinkedIn asks.
 
 Check everything before you send it. After a refusal you need a new app to apply again. Your first app keeps working for your profile, whatever the answer is.
 
+**Connect your company Page,** once LinkedIn has approved the second app
+
+1. In the second app, open **Auth** and add `http://localhost:8080/connect/linkedin-page` as a redirect URL.
+2. Copy its keys into `.env` after `LINKEDIN_PAGE_CLIENT_ID=` and `LINKEDIN_PAGE_CLIENT_SECRET=`. Leave the keys of your first app where they are.
+3. Restart Tapal, open **Settings** and choose **Connect LinkedIn Page**. Log in as an admin of the Page. With more than one Page, Tapal asks which one.
+
 ## Posting for real
 
-This works for your Facebook Page and your LinkedIn profile. First follow [Preparing Facebook](#preparing-facebook) or [Preparing LinkedIn](#preparing-linkedin).
+This works for your Facebook Page, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook) or [Preparing LinkedIn](#preparing-linkedin).
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
@@ -327,13 +333,14 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 - Everyone can see the posts, unless you choose **Only my connections** under **More LinkedIn options**.
 - `#words` become hashtags. Naming people or companies with @ stays plain text.
 - LinkedIn may not let your app add the first comment. Tapal then tells you, and the post itself is fine.
+- On your LinkedIn Page, Tapal looks for a post by itself after an unclear answer.
 - LinkedIn does not let Tapal look up posts on your profile. If an answer gets lost, or LinkedIn says that you already have this post, it says **Check this**, and you look yourself.
 - LinkedIn refuses a copy of a recent post. To post it again, change the text.
 - A week before your login ends, Tapal shows it under **to fix**.
 
 ## Common questions
 
-**Can I post for real?** To your Facebook Page and LinkedIn profile, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
+**Can I post for real?** To your Facebook Page, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 

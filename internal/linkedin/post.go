@@ -31,7 +31,7 @@ const version = "202611"
 // Ends is when LinkedIn retires that version. Raise both together.
 var Ends = time.Date(2027, 11, 16, 0, 0, 0, 0, time.UTC)
 
-// Publisher posts to the user's own profile.
+// Publisher posts to the user's own profile or Page, depending on the app.
 type Publisher struct {
 	app   *App
 	store *store.Store
@@ -99,8 +99,17 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 	if have.Ready {
 		return nil
 	}
-	if have.Kind == "videos" {
-		err = p.videoReady(ctx, login, have.IDs[0])
+	if have.Kind == "videos" || p.app.page {
+		pause := 5 * time.Second
+		for _, id := range have.IDs {
+			if err = p.fileReady(ctx, login, have.Kind, id, pause); errors.Is(err, errMayNotLook) {
+				err = p.wait(ctx, time.Minute) // without an answer, only waiting is left
+				break
+			} else if err != nil {
+				break
+			}
+			pause = 0 // the others had as much time
+		}
 	} else {
 		// LinkedIn does not let a profile's login ask whether pictures are ready.
 		var size int64
@@ -195,29 +204,31 @@ func (p Publisher) start(ctx context.Context, login post.Login, kind string, ask
 	return err
 }
 
-// videoReady waits until LinkedIn has processed the video. Every look counts towards the 150 requests a day.
-func (p Publisher) videoReady(ctx context.Context, login post.Login, id string) error {
-	pause := 5 * time.Second
+// errMayNotLook is not documented for the video of a profile, and may happen to a content admin of a Page.
+var errMayNotLook = errors.New("LinkedIn does not let this login look at its files")
+
+// fileReady waits until LinkedIn has processed a file. Every look counts towards the requests of a day: 150 for a profile, 100 for a new Page app.
+func (p Publisher) fileReady(ctx context.Context, login post.Login, kind, id string, pause time.Duration) error {
 	for range 15 {
 		if err := p.wait(ctx, pause); err != nil {
 			return err
 		}
-		pause = min(2*pause, time.Minute)
+		pause = max(5*time.Second, min(2*pause, time.Minute))
 		var got struct{ Status, ProcessingFailureReason string }
-		_, err := p.call(ctx, login, "GET", "/rest/videos/"+url.QueryEscape(id), nil, &got)
+		_, err := p.call(ctx, login, "GET", "/rest/"+kind+"/"+url.QueryEscape(id), nil, &got)
 		var no refused
 		switch {
 		case errors.As(err, &no) && no.status == http.StatusForbidden:
-			return p.wait(ctx, time.Minute) // not documented for profiles: without an answer, only waiting is left
+			return errMayNotLook
 		case err != nil:
 			return err
 		case got.Status == "AVAILABLE":
 			return nil
 		case got.Status == "PROCESSING_FAILED":
-			return post.Rejected{Reason: "LinkedIn could not process this video. " + got.ProcessingFailureReason}
+			return post.Rejected{Reason: "LinkedIn could not process a file of this post. " + got.ProcessingFailureReason}
 		}
 	}
-	return errors.New("LinkedIn is still processing the video")
+	return errors.New("LinkedIn is still processing the files")
 }
 
 func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error) {
@@ -226,7 +237,7 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 		return post.Receipt{}, err
 	}
 	seenBy := "PUBLIC"
-	if j.Options.Connections {
+	if j.Options.Connections && !p.app.page { // a Page has no connections
 		seenBy = "CONNECTIONS"
 	}
 	body := map[string]any{
@@ -247,12 +258,16 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 	if err != nil {
 		return post.Receipt{}, post.SendError("LinkedIn", err)
 	}
-	id := head.Get("X-Restli-Id")
+	return receipt(head.Get("X-Restli-Id")), nil
+}
+
+// receipt links to what is out. Without a proper id there is nothing to link to or comment on.
+func receipt(id string) post.Receipt {
 	if !postID.MatchString(id) {
 		log.Printf("LinkedIn took the post, but named it %q", id)
-		return post.Receipt{}, nil
+		return post.Receipt{}
 	}
-	return post.Receipt{ID: id, URL: "https://www.linkedin.com/feed/update/" + id + "/"}, nil
+	return post.Receipt{ID: id, URL: "https://www.linkedin.com/feed/update/" + id + "/"}
 }
 
 var postID = regexp.MustCompile(`^urn:li:(share|ugcPost):[0-9]+$`)
@@ -278,9 +293,16 @@ func content(files uploaded, j post.Job) map[string]any {
 	return map[string]any{"multiImage": map[string]any{"images": images}}
 }
 
-// Check cannot work: reading a member's posts needs a permission that LinkedIn no longer gives out.
-func (p Publisher) Check(context.Context, post.Job) (post.Receipt, error) {
-	return post.Receipt{}, post.ErrCannotCheck
+// Check works for Pages only: reading a member's posts needs a permission that LinkedIn no longer gives out.
+func (p Publisher) Check(ctx context.Context, j post.Job) (post.Receipt, error) {
+	if !p.app.page {
+		return post.Receipt{}, post.ErrCannotCheck
+	}
+	login, err := p.store.Login(j.Account, p.vault)
+	if err != nil {
+		return post.Receipt{}, err
+	}
+	return p.find(ctx, login, j)
 }
 
 func (p Publisher) Comment(ctx context.Context, j post.Job) error {
@@ -301,6 +323,7 @@ func (p Publisher) Comment(ctx context.Context, j post.Job) error {
 type refused struct {
 	status int
 	reason string
+	page   bool
 }
 
 func (e refused) Error() string { return fmt.Sprintf("LinkedIn answered %d: %s", e.status, e.reason) }
@@ -313,11 +336,13 @@ func (e refused) Unwrap() error {
 	case e.status == http.StatusUpgradeRequired:
 		return post.Rejected{Reason: "This version of Tapal is too old for LinkedIn. Update Tapal."}
 	case e.status == http.StatusTooManyRequests:
-		return post.RetryLater{Reason: "LinkedIn takes no more from you right now. It allows about 150 requests a day.", After: 15 * time.Minute}
+		return post.RetryLater{Reason: "LinkedIn takes no more from you right now. It counts requests per day, and starts again at midnight UTC.", After: 15 * time.Minute}
 	case strings.Contains(e.reason, "MEDIA_ASSET_WAITING_UPLOAD"):
 		return post.RetryLater{Reason: "LinkedIn is still processing the files.", After: 2 * time.Minute}
 	case e.status == http.StatusUnprocessableEntity && strings.Contains(strings.ToLower(e.reason), "duplicate"):
 		return nil // the post it copies may be this one, after an answer that got lost, so the user looks
+	case e.status == http.StatusForbidden && e.page:
+		return post.Rejected{Reason: "LinkedIn did not allow this. Check that you are still an admin of the Page, then connect again in Settings. (" + e.reason + ")"}
 	case e.status == http.StatusForbidden:
 		return post.Rejected{Reason: "LinkedIn did not allow this. Check that your LinkedIn app still has \"Share on LinkedIn\", then connect again in Settings. (" + e.reason + ")"}
 	case e.status >= 400 && e.status < 500 && e.status != http.StatusRequestTimeout && e.status != http.StatusConflict:
@@ -345,6 +370,9 @@ func (p Publisher) call(ctx context.Context, login post.Login, method, path stri
 	req.Header.Set("LinkedIn-Version", version)
 	req.Header.Set("X-Restli-Protocol-Version", "2.0.0")
 	req.Header.Set("Content-Type", "application/json")
+	if strings.Contains(path, "?q=") {
+		req.Header.Set("X-RestLi-Method", "FINDER") // LinkedIn asks for it when searching
+	}
 	res, err := p.app.http.Do(req)
 	if err != nil {
 		return nil, post.WithoutURL(err)
@@ -365,7 +393,7 @@ func (p Publisher) call(ctx context.Context, login post.Login, method, path stri
 			log.Printf("marking the LinkedIn login as ended: %v", err)
 		}
 	}
-	return nil, refused{res.StatusCode, reason(answer)}
+	return nil, refused{res.StatusCode, reason(answer), p.app.page}
 }
 
 // reason is LinkedIn's own explanation, cut to a readable length.

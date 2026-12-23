@@ -54,6 +54,7 @@ type fakeLinkedIn struct {
 	files    [][]byte
 	final    map[string]any
 	cover    []byte
+	listed   string                          // the newest posts of the Page
 	statuses []string                        // of the video, one for each look
 	fail     map[string]func() (int, string) // by path; 0 answers as usual
 	upload   string                          // where files go instead
@@ -115,6 +116,14 @@ func (f *fakeLinkedIn) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	case r.RequestURI == "/rest/videos/urn%3Ali%3Avideo%3A9":
 		fmt.Fprintf(rw, `{"status":%q,"processingFailureReason":"Bad sound."}`, f.statuses[0])
 		f.statuses = f.statuses[1:]
+	case r.Method == "GET" && (strings.HasPrefix(r.RequestURI, "/rest/images/urn%3Ali%3Aimage%3A") || strings.HasPrefix(r.RequestURI, "/rest/documents/urn%3Ali%3Adocument%3A")):
+		fmt.Fprintf(rw, `{"status":%q}`, f.statuses[0])
+		f.statuses = f.statuses[1:]
+	case r.RequestURI == "/rest/posts?q=author&author=urn%3Ali%3Aorganization%3A5&count=25&sortBy=CREATED":
+		if r.Header.Get("X-RestLi-Method") != "FINDER" {
+			panic("searching needs its own header")
+		}
+		fmt.Fprintf(rw, `{"elements":[%s]}`, f.listed)
 	case r.RequestURI == "/rest/posts":
 		f.posts = append(f.posts, in)
 		rw.Header().Set("x-restli-id", "urn:li:share:77")
@@ -274,7 +283,7 @@ func TestLinkedInAnswers(t *testing.T) {
 		{409, `{}`, store.Unknown, "may or may not"},
 		{422, `{"message":"Content is a duplicate of urn:li:share:5"}`, store.Unknown, "urn:li:share:5"},
 		{426, `{"code":"NONEXISTENT_VERSION"}`, store.Failed, "Update Tapal"},
-		{429, `{}`, store.Scheduled, "150"},
+		{429, `{}`, store.Scheduled, "midnight UTC"},
 		{302, ``, store.Unknown, "may or may not"},
 		{500, `<html>`, store.Unknown, "may or may not"},
 		{503, `{}`, store.Unknown, "may or may not"},

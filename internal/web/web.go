@@ -36,22 +36,24 @@ const (
 )
 
 type Web struct {
-	Store    *store.Store
-	Password string
-	MediaDir string
-	Secure   bool
-	Live     bool                                // posts for real
-	Guide    string                              // GUIDE.md
-	Base     string                              // the address that platforms send the user back to
-	LinkedIn *linkedin.App                       // nil without its keys
-	Facebook *facebook.App                       // nil without its keys
-	Vault    cipher.AEAD                         // nil without TAPAL_SECRET_KEY
-	Alert    func(context.Context, string) error // nil without an address
+	Store        *store.Store
+	Password     string
+	MediaDir     string
+	Secure       bool
+	Live         bool                                // posts for real
+	Guide        string                              // GUIDE.md
+	Base         string                              // the address that platforms send the user back to
+	LinkedIn     *linkedin.App                       // nil without its keys
+	LinkedInPage *linkedin.App                       // the second app; nil without its keys
+	Facebook     *facebook.App                       // nil without its keys
+	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
+	Alert        func(context.Context, string) error // nil without an address
 
 	mu     sync.Mutex
 	wrong  int
 	window time.Time
 	try    loginTry
+	choice pageChoice
 }
 
 type Account struct {
@@ -113,9 +115,13 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
-	mux.HandleFunc("POST "+connectPath, w.private(w.connect))
-	mux.HandleFunc("GET "+connectPath, w.private(w.connected))
+	mux.HandleFunc("POST "+connectPath, w.private(w.connect(w.profile)))
+	mux.HandleFunc("GET "+connectPath, w.private(w.connected(w.profile)))
 	mux.HandleFunc("DELETE "+connectPath, w.private(w.disconnect("li")))
+	mux.HandleFunc("POST "+connectPath+"-page", w.private(w.connect(w.page)))
+	mux.HandleFunc("GET "+connectPath+"-page", w.private(w.connected(w.page)))
+	mux.HandleFunc("DELETE "+connectPath+"-page", w.private(w.disconnect("lp")))
+	mux.HandleFunc("POST "+connectPath+"-page/choose", w.private(w.choosePage))
 	mux.HandleFunc("POST /connect/facebook", w.private(w.connectPage))
 	mux.HandleFunc("DELETE /connect/facebook", w.private(w.disconnect("fb")))
 	mux.HandleFunc("POST /media", w.private(w.upload))

@@ -4,27 +4,39 @@
 // Browsers still use some old city names.
 const CITY = { Calcutta: 'Kolkata', Katmandu: 'Kathmandu', Saigon: 'Ho Chi Minh City', Rangoon: 'Yangon', Kiev: 'Kyiv' };
 const place = z => z.replace(/[^/]+$/, c => CITY[c] || c).replace(/_/g, ' ').replaceAll('/', ', ');
+// What LinkedIn sent the user back with, for the profile and for the Page.
 const LOGIN = {
-  connected: () => `LinkedIn is connected as ${ACC.li.who}.`,
+  connected: id => `${ACC[id].name} is connected as ${ACC[id].who}.`,
+  choose: null, // asks instead
   cancelled: () => 'LinkedIn was not connected, because you cancelled.',
   expired: () => 'That login took too long or was already used. Connect LinkedIn again.',
-  other: () => `That is a different LinkedIn account. Disconnect ${ACC.li.who} first.`,
+  other: id => `That is a different LinkedIn ${id === 'lp' ? 'Page' : 'account'}. Disconnect ${ACC[id].who} first.`,
+  none: () => 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.',
   failed: () => 'LinkedIn could not be connected. Try again. Tapal\'s log has the details.',
 };
-function linkedin() {
-  const { who, expires } = ACC.li, ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' });
-  const connect = async () => { try { location = (await api('POST', '/connect/linkedin')).url; } catch (e) { tell(e); } };
-  const forget = async () => { try { apply((await api('DELETE', '/connect/linkedin')).state); settings(); toast('LinkedIn is disconnected. Nothing waits to go out there any more.'); } catch (e) { tell(e); } };
-  return [h('h3', {}, 'LinkedIn profile'),
+const LINKEDIN = { li: '/connect/linkedin', lp: '/connect/linkedin-page' };
+function linkedin(id) {
+  const { who, expires } = ACC[id], ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' }), page = id === 'lp';
+  const connect = async () => { try { location = (await api('POST', LINKEDIN[id])).url; } catch (e) { tell(e); } };
+  const forget = async () => { try { apply((await api('DELETE', LINKEDIN[id])).state); settings(); toast(`${page ? 'Your LinkedIn Page' : 'LinkedIn'} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
+  return [h('h3', {}, page ? 'LinkedIn Page' : 'LinkedIn profile'),
     h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. Log in again by ${day}.`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
-    pill(expires ? 'Connect again' : 'Connect LinkedIn', connect), expires > 0 && pill('Disconnect', forget)];
+    pill(expires ? 'Connect again' : page ? 'Connect LinkedIn Page' : 'Connect LinkedIn', connect), expires > 0 && pill('Disconnect', forget)];
 }
+async function choosePage(page = '') {
+  try {
+    const r = await api('POST', LINKEDIN.lp + '/choose', { page });
+    if (r.pages) return whichPage('LinkedIn', r.pages, choosePage);
+    apply(r.state); settings(); toast(LOGIN.connected('lp'));
+  } catch (e) { tell(e); }
+}
+const whichPage = (where, pages, pick) => sheet('Which Page?', h('p', {}, `Tapal posts to one ${where} Page.`), pages.map(p => pill(p.name, () => pick(p.id))), cancel());
 function facebook() {
   const { who, expires } = ACC.fb, ended = expires && expires < Date.now(), forever = expires > Date.UTC(9000, 0);
   const connect = async page => {
     try {
       const r = await api('POST', '/connect/facebook', { page });
-      if (r.pages) return sheet('Which Page?', h('p', {}, 'Tapal posts to one Facebook Page.'), r.pages.map(p => pill(p.name, () => connect(p.id))), cancel());
+      if (r.pages) return whichPage('Facebook', r.pages, connect);
       apply(r.state); settings(); toast(`Facebook is connected as ${ACC.fb.who}.`);
     } catch (e) { tell(e); }
   };
@@ -52,7 +64,7 @@ function settings() {
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
     times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
-    facebook(), linkedin(),
+    facebook(), linkedin('li'), linkedin('lp'),
     h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');

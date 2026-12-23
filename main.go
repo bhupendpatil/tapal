@@ -86,6 +86,10 @@ func serve(dir string) error {
 	if id, secret := os.Getenv("LINKEDIN_CLIENT_ID"), os.Getenv("LINKEDIN_CLIENT_SECRET"); id != "" && secret != "" {
 		li = linkedin.New(id, secret)
 	}
+	var page *linkedin.App
+	if id, secret := os.Getenv("LINKEDIN_PAGE_CLIENT_ID"), os.Getenv("LINKEDIN_PAGE_CLIENT_SECRET"); id != "" && secret != "" {
+		page = linkedin.NewPage(id, secret)
+	}
 	var fb *facebook.App
 	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
 		fb = facebook.New(id, token)
@@ -108,7 +112,7 @@ func serve(dir string) error {
 			return err
 		}
 	}
-	if mode == "live" && (li == nil && fb == nil || vault == nil) {
+	if mode == "live" && (li == nil && page == nil && fb == nil || vault == nil) {
 		return errors.New("to post for real, fill in TAPAL_SECRET_KEY and the keys of a platform in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
@@ -137,6 +141,9 @@ func serve(dir string) error {
 		if li != nil {
 			live["li"] = linkedin.NewPublisher(li, db, vault)
 		}
+		if page != nil {
+			live["lp"] = linkedin.NewPublisher(page, db, vault)
+		}
 		if fb != nil {
 			live["fb"] = facebook.NewPublisher(fb, db, vault)
 		}
@@ -152,7 +159,7 @@ func serve(dir string) error {
 	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
 		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
 		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
-		Live:   mode == "live", Guide: guide, LinkedIn: li, Facebook: fb, Vault: vault, Alert: tell}
+		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Vault: vault, Alert: tell}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
