@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bhupendpatil/tapal/internal/facebook"
+	"github.com/bhupendpatil/tapal/internal/meta"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
@@ -32,7 +32,7 @@ func TestConnectFacebook(t *testing.T) {
 	}
 	c.login("correct horse")
 	c.want(c.do("POST", path, `{}`), 400, "FACEBOOK_APP_ID")
-	w.Facebook = facebook.New("77", "SYSTEM-TOKEN")
+	w.Facebook = meta.New("77", "SYSTEM-TOKEN")
 	w.Facebook.API = fake.URL
 	c.want(c.do("POST", path, `{}`), 400, "tapal key")
 	var err error
@@ -91,7 +91,7 @@ func TestConnectInstagram(t *testing.T) {
 		t.Fatal("open without a login:", rec.Code)
 	}
 	c.login("correct horse")
-	w.Facebook = facebook.New("77", "SYSTEM-TOKEN")
+	w.Facebook = meta.New("77", "SYSTEM-TOKEN")
 	w.Facebook.API = fake.URL
 	var err error
 	if w.Vault, err = store.NewVault(store.NewKey()); err != nil {

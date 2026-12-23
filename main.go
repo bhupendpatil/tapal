@@ -21,8 +21,8 @@ import (
 	_ "time/tzdata" // Windows and small containers have no time zones of their own
 
 	"github.com/bhupendpatil/tapal/internal/alert"
-	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
+	"github.com/bhupendpatil/tapal/internal/meta"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/schedule"
@@ -91,9 +91,9 @@ func serve(dir string) error {
 	if id, secret := os.Getenv("LINKEDIN_PAGE_CLIENT_ID"), os.Getenv("LINKEDIN_PAGE_CLIENT_SECRET"); id != "" && secret != "" {
 		page = linkedin.NewPage(id, secret)
 	}
-	var fb *facebook.App
+	var fb *meta.App
 	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
-		fb = facebook.New(id, token)
+		fb = meta.New(id, token)
 	}
 	var links *public.Links
 	if to := os.Getenv("TAPAL_MEDIA_URL"); to != "" {
@@ -159,8 +159,8 @@ func serve(dir string) error {
 			live["lp"] = linkedin.NewPublisher(page, db, vault)
 		}
 		if fb != nil {
-			live["fb"] = facebook.NewPublisher(fb, db, vault)
-			live["ig"] = facebook.NewInstagram(fb, db, vault, links)
+			live["fb"] = meta.NewPublisher(fb, db, vault)
+			live["ig"] = meta.NewInstagram(fb, db, vault, links)
 		}
 		pub = live
 	}

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
+	"github.com/bhupendpatil/tapal/internal/meta"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/store"
@@ -52,7 +52,7 @@ func TestSetupCheck(t *testing.T) {
 	}
 	check(`"Facebook Page","state":"off"`, `"LinkedIn profile","state":"off"`, `"Alerts","state":"off"`)
 
-	w.Facebook, w.LinkedIn = facebook.New("77", "SYSTEM"), linkedin.New("id", "s3cret")
+	w.Facebook, w.LinkedIn = meta.New("77", "SYSTEM"), linkedin.New("id", "s3cret")
 	w.Facebook.API, w.LinkedIn.API, w.Base = fake.URL, fake.URL, "http://localhost:8080"
 	check("tapal key")
 	var err error

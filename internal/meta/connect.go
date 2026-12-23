@@ -1,5 +1,5 @@
-// Package facebook posts to the user's own Facebook Page, and to the Instagram account connected to it.
-package facebook
+// Package meta posts to the user's own Facebook Page, and to the Instagram account connected to it.
+package meta
 
 import (
 	"context"

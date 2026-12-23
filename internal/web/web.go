@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/bhupendpatil/tapal/internal/facebook"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
+	"github.com/bhupendpatil/tapal/internal/meta"
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/store"
@@ -46,7 +46,7 @@ type Web struct {
 	Base         string                              // the address that platforms send the user back to
 	LinkedIn     *linkedin.App                       // nil without its keys
 	LinkedInPage *linkedin.App                       // the second app; nil without its keys
-	Facebook     *facebook.App                       // nil without its keys
+	Facebook     *meta.App                           // nil without its keys
 	Links        *public.Links                       // nil without TAPAL_MEDIA_URL
 	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
 	Alert        func(context.Context, string) error // nil without an address

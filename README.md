@@ -186,7 +186,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
-| `internal/facebook/`, `internal/linkedin/` | Connecting to a platform, and posting there. Instagram is in `facebook`, because it uses the same app and token |
+| `internal/meta/`, `internal/linkedin/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
 | `internal/public/` | The only part the internet may reach: it hands pictures to platforms that fetch them |
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |

@@ -335,7 +335,7 @@ Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and 
 The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
 
 ```
-internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/facebook
+internal/threads  internal/x    each a Publisher, as in internal/post/publisher.go; see internal/meta
 ```
 
 Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
