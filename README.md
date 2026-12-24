@@ -42,7 +42,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 **Yours**
 
 - Your posts and files stay on your machine. No account with us, no tracking
-- Works on Windows, macOS and Linux, and in the browser on your phone
+- Works on Windows, macOS and Linux, and on your phone, where you can [put it on the home screen](GUIDE.md#tapal-on-your-home-screen)
 - For one person, with one password
 
 ## Install
@@ -108,7 +108,7 @@ systemctl daemon-reload
 systemctl enable --now tapal
 ```
 
-**5. Open `http://<the server's address>:8080`.** If it does not open, `journalctl -u tapal` says why.
+**5. Open `http://<the server's address>:8080`.** If it does not open, `journalctl -u tapal` says why. Your phone, on the same Wi-Fi, opens the same address, and can [keep Tapal on its home screen](GUIDE.md#tapal-on-your-home-screen).
 
 **Keep it on your home network.** Do not open port 8080 to the internet: the connection is not encrypted. To reach Tapal from outside, use a private network such as Tailscale or WireGuard.
 
@@ -197,7 +197,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |
 | `internal/web/` | The web server: login, and every request from the page |
-| `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order |
+| `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order. `app/` has the icons, and the manifest that lets a phone install Tapal |
 | `internal/testkit/` | What the tests share: a pretend platform, a clock, test pictures |
 | `docs/api/` | What each platform's API allows, with sources |
 | `deploy/` | The service file for a server |

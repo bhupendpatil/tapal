@@ -87,5 +87,6 @@ func inline(s string) string {
 	s = codeMark.ReplaceAllString(html.EscapeString(s), "<code>$1</code>")
 	s = linkMark.ReplaceAllString(s, `<a href="$2">$1</a>`)
 	s = boldMark.ReplaceAllString(s, "<strong>$1</strong>")
-	return fileLink.ReplaceAllString(s, `href="https://github.com/bhupendpatil/tapal/blob/HEAD/$1`)
+	s = fileLink.ReplaceAllString(s, `href="https://github.com/bhupendpatil/tapal/blob/HEAD/$1`)
+	return strings.ReplaceAll(s, `<a href="http`, `<a target="_blank" rel="noopener" href="http`) // an installed app has no back button
 }

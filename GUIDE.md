@@ -10,6 +10,7 @@ Not installed yet? Start with the [README](README.md).
 - [Moving, copying and deleting](#moving-copying-and-deleting)
 - [Importing from folders](#importing-from-folders)
 - [When something needs you](#when-something-needs-you)
+- [Tapal on your home screen](#tapal-on-your-home-screen)
 - [Getting alerts on your phone](#getting-alerts-on-your-phone)
 - [What each platform takes](#what-each-platform-takes)
 - [Preparing Facebook](#preparing-facebook)
@@ -186,6 +187,45 @@ Your own files are not changed.
 Tapal never guesses. When it is unsure whether a post went out, it asks you, so nothing is posted twice.
 
 **Try it safely.** In practice mode, a post with `[fail]` in its text fails on purpose, and one with `[unknown]` ends as **Check this**.
+
+## Tapal on your home screen
+
+Tapal can have its own icon on your phone or computer, like an app. It is still the same Tapal: it has to be running, and your phone has to be able to reach it.
+
+**First, open Tapal in the phone's browser.** On the same Wi-Fi, that is `http://<the address of the machine running Tapal>:8080`. If it does not open, `TAPAL_ADDR` in `.env` has to be `0.0.0.0:8080`, as in the [README](README.md#run-it-on-a-server).
+
+**On an iPhone or iPad,** with Safari
+
+1. Tap the **Share** button. It can be behind the **...** button.
+2. Choose **Add to Home Screen**.
+3. If you see **Open as Web App**, leave it on.
+4. Tap **Add**, open Tapal from its new icon and log in. It can ask for the password even if Safari did not.
+
+**On Android,** with Chrome
+
+1. Tap the menu with the three dots.
+2. Choose **Install and create shortcut** or **Add to Home screen**, then **Install** if it is offered.
+
+Chrome opens Tapal in its own window only if the address starts with `https://`. With an `http://` address you get an icon that opens Tapal in Chrome, and everything works there too. Firefox on Android always does it that way.
+
+**To get an `https://` address,** which only your own devices can open
+
+1. Install [Tailscale](https://tailscale.com/download) on the machine that runs Tapal and on your phone, and log in to the same account on both.
+2. On the machine that runs Tapal, run `sudo tailscale serve --bg 8080`. On Windows, leave out `sudo`. It prints an address.
+3. Put that address in `.env` after `TAPAL_BASE_URL=` and restart Tapal.
+4. Use the new address on all your devices from then on, because logging in at the old `http://` one no longer works. It also reaches Tapal when you are not at home.
+
+Apps you made at LinkedIn, Threads or X then need the new address as their redirect URL. The part of this guide about each platform shows it.
+
+**On a computer**
+
+- **Chrome:** open the menu with the three dots, then **Cast, save, and share**, then **Install page as app**.
+- **Edge:** open the menu with the three dots, then **More tools**, **Apps**, and **Install this site as an app**.
+- **Safari on a Mac,** with macOS 14 or newer: in the menu bar, choose **File**, then **Add to Dock**.
+
+On the computer that runs Tapal, use `http://localhost:8080`, which browsers trust without `https://`. At another `http://` address, your browser may only offer a shortcut.
+
+**Connect your accounts in the normal browser,** not in the installed app. A platform may not find its way back to the app after you log in there. Once connected, they work in both.
 
 ## Getting alerts on your phone
 

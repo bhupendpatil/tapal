@@ -108,6 +108,7 @@ func (w *Web) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /style.css", file("style.css"))
 	mux.Handle("GET /js/", http.FileServerFS(files))
+	mux.Handle("GET /app/", http.FileServerFS(files)) // open without a login: browsers fetch the manifest without cookies
 	mux.HandleFunc("GET /login", file("login.html"))
 	mux.HandleFunc("GET /guide", func(rw http.ResponseWriter, r *http.Request) {
 		http.ServeContent(rw, r, "guide.html", time.Time{}, strings.NewReader(guide))

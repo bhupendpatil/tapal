@@ -156,7 +156,7 @@ UI rules:
 - Everything works on a phone, with a keyboard and with a screen reader. Dragging always has a non-drag alternative.
 - Light and dark mode follow the system setting.
 - Keyboard shortcuts for new post, save and schedule.
-- Can be installed on a phone like an app, through the private HTTPS address.
+- Can be put on a phone's home screen like an app. iPhones with iOS 26 do this over plain http too; Chrome on Android gives it its own window only over https. No service worker: installing does not need one, and a cache could show old data.
 - No loading screens: the page arrives with its posts already inside it.
 
 ## 5. How publishing works
@@ -347,7 +347,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | Phase | Work | Done when |
 |---|---|---|
 | 0. Access (user) | Create the developer apps; run the tests in the checklist below | Each post is visible to people with no role on the app |
-| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment, `README.md`, and `GUIDE.md` as a page inside Tapal. **Left:** automatic memory and start-up tests, a browser-tab icon, a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
+| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment, `README.md`, `GUIDE.md` as a page inside Tapal, automatic memory and start-up tests, and a browser-tab icon. **Left:** a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
 | 1b. Marketing core | Ideas, folder import and safer publishing, all in mock mode. **Done**, see the list below | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
 | 2. Facebook and LinkedIn | Token encryption, account connection, all their media types, alt text, first comment, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both; an ended login shows "Reconnect"; an alert arrives; a restore works |
 | 3. Instagram and Threads | Public media port and Funnel guide, carousels, Reels, Stories, topics, first comment and reply, chains, token refresh | Every media type is posted for real |
@@ -386,6 +386,10 @@ Left: nothing.
 2. **Costs, built:** every charge is written down just before X is asked and taken back only if X certainly charged nothing; a monthly limit that starts at $5; the price while writing. **Left:** comparing with X's bill, above all what counts as a link and whether uploads are free.
 3. **Chains on X:** the publisher can do them. `post.Chains` and `chains` in `base.js` say no until the real test of a two-part chain works.
 4. **Premium texts** of up to 25,000 characters: not built.
+
+### Phase 5, in order
+
+1. **Phone install, built:** icons, a manifest, and steps for each browser in the guide. **Left:** trying it on a real iPhone and a real Android phone.
 
 ### Phase 0 checklist
 

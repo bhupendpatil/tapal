@@ -23,6 +23,9 @@ func TestGuide(t *testing.T) {
 			t.Errorf("a link goes to #%s, which is not there", m[1])
 		}
 	}
+	if n := strings.Count(page, `href="http`); n == 0 || n != strings.Count(page, `<a target="_blank" rel="noopener" href="http`) {
+		t.Error("a link to another site does not open outside Tapal")
+	}
 	words := regexp.MustCompile(`(?s)<pre.*?</pre>`).ReplaceAllString(page, "")
 	for _, left := range []string{"**", "`", "](", "{{", "\n|", "<p>-"} {
 		if strings.Contains(words, left) {
