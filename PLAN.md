@@ -375,9 +375,9 @@ Left: nothing.
 ### Phase 3, in order
 
 1. **Public address for files, built** (`internal/public`): a server of its own on `TAPAL_MEDIA_ADDR`, which knows only the files being fetched at that moment, under random names. Tested by the setup check, which also warns if the address opens the whole of Tapal.
-2. **Instagram, built:** connecting with the token used for Facebook, pictures with alt text, carousels with pictures and videos, Reels with covers, Stories, first comment, the documented refusals. The container is finished before the post is due, and its status says for certain whether it was published, so nothing goes out twice. **Left, all needing a real account:** whether a system user token may post and upload videos directly, and whether it needs the Instagram account assigned to it; `instagram_business_account` asked for in one request with the list of Pages; pictures fetched through Funnel.
+2. **Instagram, built:** connecting with the token used for Facebook, pictures with alt text, carousels with pictures and videos, Reels with covers, Stories, first comment, the documented refusals. The container is finished before the post is due, and its status says for certain whether it was published, so nothing goes out twice. **Left, all needing a real account:** whether a system user token may post and upload videos directly, and whether it needs the Instagram account assigned to it; `instagram_business_account` asked for in one request with the list of Pages; pictures fetched through Funnel; whether its use case fits in one app with the one for Pages, and whether `ads_management` and `ads_read` are needed.
 3. **Instagram options, built:** Reels tab only, AI label, paid partnership label. A direct upload takes neither the first nor the last, so those Reels go through the public address. Meta does not say whether a Story can have the labels, so Tapal refuses them there. **Left for the real tests:** the labels on a carousel, where the paid label is only documented for posts in general, and whether both show. Naming the sponsor (`branded_content_sponsor_ids`) comes if someone asks.
-4. **Threads, built:** login through Threads' own page, renewed every week; text, pictures, videos and carousels with alt text, topics, who can reply, AI label, first reply, the documented refusals. The container says whether a post is out, and publishing it again returns the same post, so an unclear answer always gets settled. Threads sends nobody back to `localhost`, so without an https address the user copies the final address into Tapal. **Left, all needing a real account:** whether the app settings take `https://tapal.example/connect/threads`, whether a `*.ts.net` address works, how Hindi letters count, and which app the use case can be added to.
+4. **Threads, built:** login through Threads' own page, renewed every week; text, pictures, videos and carousels with alt text, topics, who can reply, AI label, first reply, the documented refusals. The container says whether a post is out, and publishing it again returns the same post, so an unclear answer always gets settled. Threads sends nobody back to `localhost`, so without an https address the user copies the final address into Tapal. **Left, all needing a real account:** whether the app settings take `https://tapal.example/connect/threads`, whether a `*.ts.net` address works, how Hindi letters count, and whether Meta's settings add a `/` to the redirect URL, which has to match exactly. Its use case can be added to the app for Pages. From 2027-03-22 only public profiles of adults can use the Threads API.
 5. **Chains, built for Threads:** a post in several parts, each with its own text and files, and a button that splits a long text. Every part goes through the same three steps as a post, so a part whose answer got lost is checked before anything else is sent. The parts that are out are locked on the server too. After a problem the user sends the rest or leaves it. X gets them in phase 4, if its test passes; `post.Chains` and `chains` in `base.js` decide who has them. **Left for the real test:** whether a part can follow the one before it within seconds.
 
 ### Phase 4, in order
@@ -396,9 +396,13 @@ Left: nothing.
 5. **Reminders, built:** two switches in Settings, both off at first. Answer comments: an hour after a post is out. Read your notes: at 9:00, or an hour before the first post if that is earlier. They go to the alert address, without post text, notes, idea names or links. Never sent twice, so one whose delivery is unclear is lost, and one that is three hours late is dropped. Notes also show while writing and on the home page on the day.
 6. **Queue, recurring posts and API:** not built. They come if they are missed.
 
+### Phase 6, in order
+
+1. **Guides for each platform, checked** on 2026-12-24 against the official pages: an overview, every step, and what to do when connecting fails. **Left:** following them with real accounts.
+
 ### Phase 0 checklist
 
-- **Meta:** app owned by the company's business portfolio, Page and Instagram account connected, user is an admin. Make a system user token. Going Live needs an icon, a privacy policy address and a data deletion address. For Threads, also invite the account as a Threads Tester and accept.
+- **Meta:** app owned by the company's business portfolio, Page and Instagram account connected, user is an admin. Make a system user token. Going Live needs an icon, category, contact email, a privacy page on any public address and a data deletion address, which can be the same page; perhaps also a terms address. For Threads, also invite the account as a Threads Tester and accept.
 - **LinkedIn:** one app with "Share on LinkedIn" and "Sign in with LinkedIn using OpenID Connect" for the profile. A second, new app with no other product to apply for the Community Management API: registered organisation, business email, privacy policy.
 - **X:** Web App type, credits bought, spending limit set in the Console.
 
@@ -411,7 +415,8 @@ Tests that decide what gets built, most important first:
 5. **Meta:** a system user token for a Page post, an Instagram post and a direct Instagram video upload. If it works, no login or redirect setup is needed. Also: a Facebook post created hidden and then made public.
 6. **Meta:** can the app go Live without a verified business? Meta's pages disagree.
 7. **Threads and Instagram:** a 1 GB video through Funnel.
-8. **Threads:** a login through a `*.ts.net` address, and how Hindi letters count towards 500.
+8. **Meta:** can an app that only posts be given to a system user? One page says only apps with ads access can.
+9. **Threads:** a login through a `*.ts.net` address, and how Hindi letters count towards 500.
 
 ## 12. Risks
 

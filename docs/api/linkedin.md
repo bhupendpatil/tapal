@@ -58,6 +58,15 @@ Source keys (each fact cites one):
 | MAKE | https://community.make.com/t/403-permissions-error-linkedin-repost-like-commenting/88270 |
 | DEVTO | https://dev.to/nicolasai/posting-to-linkedin-from-nodejs-7-api-quirks-that-burned-me-5885 |
 
+## Read again 2026-12-24, for the setup steps in the guide
+
+- [C] Create an app: App name, LinkedIn Page, Privacy policy URL, Upload a logo, terms, **Create app**. Which fields are optional is not said. https://www.linkedin.com/help/linkedin/answer/a1667239
+- [C] Verify: **Settings**, **Verify**, **Generate URL**, **Copy URL**, **I'm done**. The link lasts 30 days. https://www.linkedin.com/help/linkedin/answer/a1665329 Only a super admin can approve, and it cannot be undone. https://www.linkedin.com/help/linkedin/answer/a1669245
+- [C] HELPAPP: "API Products available to individual developers must have a default page associated with them". It does not say which products beyond the Member Data Portability API, so whether a default page is enough for posting is [U].
+- [C] A Page is free and cannot be made on Android. https://www.linkedin.com/help/linkedin/answer/a543852
+- [U] The words of the Community Management request form ("Direct Advertiser", "only owned and operated") are on no public page. CMREVIEW, CMOVER
+- [C] Unchanged: 202611 is the newest version and ends on 2027-11-16 (MIGR); Development tier limits and 12 months (INCR); tokens of 60 days (OAUTH). No page says how long a review takes.
+
 ---
 
 ## 1. Access

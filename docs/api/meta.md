@@ -6,6 +6,25 @@ Researched 2026-12-22. Written for the Go client.
 
 Every fact ends with its source key; the URLs are in section 10. For the `/documentation/` pages, adding `.md` to the URL gives clean Markdown, which is what I read.
 
+## Read again 2026-12-24, for the setup steps in the guide
+
+All `C` unless marked.
+
+- Creating an app: name and contact email, use case **Manage everything on your Page**, business portfolio (verified or not), requirements, **Go to dashboard**. https://developers.facebook.com/documentation/development/create-an-app
+- Compatible use cases can be added later and never removed. The page names Threads as compatible with the Pages use case. It does not mention Instagram. Same page.
+- Default permissions of the Pages use case: `business_management`, `pages_show_list`, `public_profile`. The rest with **Add**. [PAGE-APP] The first page also calls `pages_manage_engagement` a default. `C!`
+- Registering as a developer needs a phone number and an email address. https://developers.facebook.com/documentation/development/register
+- `instagram_basic`, `instagram_content_publish` and `instagram_manage_comments` come with the use case **Manage messaging & content on Instagram**. [UNI-START] Whether it fits next to the Pages use case: `U`.
+- `ads_management` and `ads_read`: [IG-PUB] says both are also needed when the Page role came through Business Manager, [IG-MEDIA] says one of them. `C!` A system user is that case. Tapal does not check for them.
+- System users: at standard access one regular and one admin per business. https://developers.facebook.com/docs/business-management-apis/system-users/overview The app must be in the same portfolio, and "Only apps with Ads Management API standard access and above can be installed". [SYS] Effect on a posting app: `U`.
+- Screen names (**System Users**, **Add**, **Assign assets**, **Manage app**, **Generate token**) come from the WhatsApp guide, which uses the same screen. https://developers.facebook.com/documentation/business-messaging/whatsapp/access-tokens
+- Publishing: [PAGE-APP] asks for an icon, a privacy policy URL, and a data deletion URL with instructions or a callback. The basic settings page also marks contact email, category, app purpose and **terms of service URL** as required for Live mode, and does not mark the privacy policy. `C!` The button is **Publish** in one page and **Go live** in [REL]. https://developers.facebook.com/documentation/development/create-an-app/app-dashboard/basic-settings
+- Privacy policy: "active, publicly available, easily accessible (including by our crawlers), and non-geoblocked URL", saying what data, how, why, and how to request deletion. No host is prescribed. https://developers.facebook.com/terms section 4
+- The data deletion URL "may be the relevant section in the application's Privacy Policy". Basic settings page.
+- Verification: basic settings says it is not required to go Live, [IG-APP] says it is. `C!` No page says how long it takes.
+- Terms 7.e.iii: Meta may end access to a permission not used for 28 days.
+- A private Instagram account becomes public when it turns professional. https://www.facebook.com/help/instagram/502981923235522
+
 ## 0. Decisions this forces
 
 1. **Pin `v27.0`.** Released 2026-11-04. `C` [CHG]

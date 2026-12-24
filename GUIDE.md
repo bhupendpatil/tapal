@@ -15,12 +15,14 @@ Not installed yet? Start with the [README](README.md).
 - [Getting alerts on your phone](#getting-alerts-on-your-phone)
 - [Reminders](#reminders)
 - [What each platform takes](#what-each-platform-takes)
+- [Connecting your accounts](#connecting-your-accounts)
 - [Preparing Facebook](#preparing-facebook)
 - [Preparing Instagram](#preparing-instagram)
 - [Preparing Threads](#preparing-threads)
 - [A public address for files](#a-public-address-for-files)
 - [Preparing X](#preparing-x)
 - [Preparing LinkedIn](#preparing-linkedin)
+- [If connecting does not work](#if-connecting-does-not-work)
 - [Posting for real](#posting-for-real)
 - [Common questions](#common-questions)
 
@@ -253,11 +255,20 @@ Tapal can send you a message when a post fails, is missed or needs a look, when 
 **With ntfy,** a free app that needs no account:
 
 1. Install **ntfy** on your phone from [ntfy.sh](https://ntfy.sh).
-2. In the app, subscribe to a topic with a long name that nobody can guess, such as `tapal-` and twenty random letters. Anyone who knows the name can read the messages.
+2. In the app, subscribe to a topic with a long name that nobody can guess, such as `tapal-` and twenty random letters. Use only letters, numbers, `-` and `_`, 64 at most. Anyone who knows the name can read the messages.
 3. In `.env`, put `https://ntfy.sh/` and that name after `TAPAL_ALERT_URL=`.
 4. Restart Tapal, open **Settings** and choose **Check setup**. A test message arrives on your phone.
 
-**With Discord or Slack,** make a webhook there and put its address after `TAPAL_ALERT_URL=` instead. Treat it like a password. Any other service that takes plain text works too.
+**With Slack:**
+
+1. Open [api.slack.com/apps](https://api.slack.com/apps), choose **Create New App** and follow the steps.
+2. Open **Incoming Webhooks** and turn on **Activate Incoming Webhooks**.
+3. Choose **Add New Webhook to Workspace**, pick a channel and choose **Authorize**.
+4. Copy the address, which starts with `https://hooks.slack.com/`, into `.env` after `TAPAL_ALERT_URL=`. Restart Tapal, open **Settings** and choose **Check setup**.
+
+**With Discord,** make a webhook in the settings of your own server, and use its address in the same way. You need the permission to manage webhooks there.
+
+Treat a webhook address like a password. Any other service that takes plain text works too.
 
 Tapal can only send alerts while it is running. If the computer is off, you hear about missed posts once it is back.
 
@@ -283,7 +294,7 @@ Tapal checks these before it schedules, and says what is wrong.
 | | Text | Files in one post | Good to know |
 |---|---|---|---|
 | Facebook | 63,206 | 10 photos, or 1 video | Reels from 3 to 90 seconds. A MOV video only as a Reel or Story |
-| Instagram | 2,200 | 20 photos and videos | Always needs one. Up to 30 hashtags. Photos from 4:5 (tall) to 1.91:1 (wide) |
+| Instagram | 2,200 | 20 photos and videos | Always needs one. Up to 30 hashtags and 20 @ names. Photos from 4:5 (tall) to 1.91:1 (wide) |
 | Threads | 500 | 20 photos and videos | Up to 5 links. Videos up to 5 minutes |
 | X | 280 | 20 photos, or 1 video or GIF | A link counts as 23 characters |
 | LinkedIn | 3,000 | 20 photos, or 1 video or PDF | PDFs up to 100 MB, with a title |
@@ -292,40 +303,95 @@ Tapal checks these before it schedules, and says what is wrong.
 
 **Too tall for Instagram?** Many phone photos are 3:4. Crop them to 4:5, such as 1080 x 1350.
 
-**Videos:** use MP4. Tapal checks videos but does not convert them. One file can be up to 1 GB.
+**Videos:** use MP4. Tapal checks videos but does not convert them. One file can be up to 1 GB, and some platforms take less:
+
+| | Largest video | Longest video |
+|---|---|---|
+| Instagram | 300 MB, as a Story 100 MB | 15 minutes, as a Story 60 seconds |
+| Facebook | Not stated by Meta | 90 seconds as a Reel, 60 seconds as a Story |
+| Threads | 1 GB | 5 minutes |
+| X | 512 MB | 20 minutes |
+| LinkedIn | 500 MB | 30 minutes |
 
 Platforms change their rules, so these can become out of date.
 
+## Connecting your accounts
+
+Tapal has no app of its own at the platforms. You make one at each platform you use, and it belongs to you. It takes some patience, but you do it once. Start with one platform.
+
+| | What you need first | Cost | Effort | How long a login lasts |
+|---|---|---|---|---|
+| [Facebook](#preparing-facebook) | A Page, a business portfolio, a public privacy page | Meta names no charge | High | Without end, or 60 days |
+| [Instagram](#preparing-instagram) | Facebook ready, a Business or Creator account, a public address for pictures | Meta names no charge | Medium, after Facebook | The same as Facebook |
+| [Threads](#preparing-threads) | A Threads account, a public privacy page, a public address for photos and videos | Meta names no charge | Medium | 60 days, renewed by Tapal |
+| [X](#preparing-x) | An X account, a phone number, a way to pay | $0.015 for each post, $0.20 with a link | Low | About 6 months, renewed by Tapal |
+| [LinkedIn profile](#preparing-linkedin) | A LinkedIn Page, a logo | LinkedIn names no charge | Low | 60 days, then you connect again |
+| [LinkedIn Page](#preparing-linkedin) | A registered organisation, with a website and an email address at its own domain | LinkedIn names no charge | High: LinkedIn has to approve you | 60 days, then you connect again |
+
+These steps come from the platforms' own pages, read on 24 December 2026. Most have not been tried with real accounts yet, and a platform can move or rename a button.
+
+**Do this once, before the first platform**
+
+1. In the Tapal folder, run `./tapal key` (on Windows `.\tapal.exe key`). It prints one line that starts with `TAPAL_SECRET_KEY=`.
+2. Put that line in `.env`, in place of the empty one. Tapal locks your logins with this key. If you lose or change it, you connect everything again.
+3. Restart Tapal.
+
+If Tapal runs on a server, `.env` in this guide means `/etc/tapal.env` there, and `systemctl restart tapal` restarts it.
+
+**Keys, secrets and tokens are like passwords.** Never put them in a chat, a screenshot or Git.
+
 ## Preparing Facebook
 
-To post to your Facebook Page, you make your own Meta app and a **token** for it. A token is a long password that lets Tapal post. Meta may move or rename a button. These steps come from Meta's documentation and have not been tried with a real Page yet.
+To post to your Facebook Page, you make your own Meta app and a **token** for it. A token is a long password that lets Tapal post. First do the steps in [Connecting your accounts](#connecting-your-accounts).
 
-**You need** a Facebook account that manages your Page, and a **business portfolio** that owns the Page. You see yours at [business.facebook.com/settings](https://business.facebook.com/settings/). Facebook does not let apps post to a personal profile, only to Pages.
+**You need**
+
+- A Facebook account that manages your Page. Apps can post only to Pages, not to a personal profile.
+- A **business portfolio** that owns the Page. You see yours at [business.facebook.com/settings](https://business.facebook.com/settings/). If you have none, you can make one there or in step 4 below, and then add your Page to it.
+- A phone number and an email address, to register as a developer. Meta sends a code to both.
 
 **Make the app**
 
 1. Open [developers.facebook.com/apps/creation](https://developers.facebook.com/apps/creation/) and log in. The first time, Meta asks you to register as a developer.
-2. **App name:** any name of your own, such as `My post planner`. Choose **Next**.
-3. **Use cases:** choose **Manage everything on your Page**. Choose **Next**.
-4. **Business:** choose the portfolio that owns your Page. Go on to the end and choose **Go to dashboard**.
-5. Open the use case and add these permissions: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_content` and `business_management`.
+2. Enter a name of your own, such as `My post planner`, and your email address. Choose **Next**.
+3. **Use cases:** choose **Manage everything on your Page**, then **Next**.
+4. **Business:** choose the portfolio that owns your Page. It does not have to be verified for this step. Choose **Next** until you see **Go to dashboard**, and choose that.
+5. Open **Use cases** and customize the one you chose. Choose **Add** next to each of these permissions, if it is not there already: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_content` and `business_management`.
 6. Copy the **App ID** into `.env` after `FACEBOOK_APP_ID=`.
 
-**Publish the app.** Until you do, only people with a role on your app can see its posts. Meta asks for an icon, a privacy policy address and a data deletion address. Then choose **Publish** in the left menu.
+**Make a privacy page.** Meta wants one before you publish the app. You do not need a website of your own: Meta asks for a public address that opens without a login, in every country, also for Meta's own programs. It does not say where the page has to be. The page has to say which data your app uses, how, why, and how to get it deleted. Write what is true for you, for example:
+
+```
+My post planner is a private tool. Only I use it.
+It stores the login of my own Page, and the posts,
+photos and videos I write, on my own computer.
+It uses them only to publish my posts and to check
+that they went out. It collects no data of visitors.
+To have data deleted, write to me@example.com.
+```
+
+**Publish the app.** Until you do, only people with a role on your app can see its posts.
+
+1. In your app, open **Settings**, then **Basic**. Fill in the icon (a square of 512 to 1024 pixels, under 5 MB), the category, the contact email and the address of your privacy page. For data deletion, you can use the same address if the page says how to ask for it. If Meta insists on a terms of service address, that needs a public page too.
+2. Choose **Publish** in the left menu, then the button at the bottom right, **Publish** or **Go live**.
+
+An app that only you use needs no **App Review**. Meta's pages disagree on whether your business has to be verified before you can publish. If Meta asks for it, follow its steps. It does not say how long that takes.
 
 **Make the token**
 
-1. Open [business.facebook.com/settings](https://business.facebook.com/settings/), then **System users**, and add one. A system user is not a person: it stands for Tapal.
-2. Choose **Assign assets**. Give it your app, and your Page with full control.
-3. Choose **Generate token** and pick your app.
-4. For the end date, choose never if Meta offers it. Otherwise you make a new token every 60 days.
-5. Tick the same permissions as above, then copy the token.
-6. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`. Treat it like a password: never put it in a chat, a screenshot or Git.
+1. Open [business.facebook.com/settings](https://business.facebook.com/settings/), then **System users**, and choose **Add**. A system user is not a person: it stands for Tapal. Give it a name and the role **Employee**. Meta may allow you only one.
+2. Select it and choose **Assign assets**. Give it your app, with **Manage app**, and your Page, with full control.
+3. Reload the page, choose **Generate token** and pick your app.
+4. For the expiration, choose never if Meta offers it. Otherwise you make a new token every 60 days.
+5. Tick the same permissions as above, choose **Generate token** and copy it. If you want Instagram too, first add [its permissions](#preparing-instagram), so that you make only one token.
+6. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`.
+
+One of Meta's pages says that only apps with access to its advertising API can be given to a system user. It does not say whether that counts for an app like yours. If your app is missing from the list, first check that it belongs to the same portfolio.
 
 **Connect your Page**
 
-1. If `TAPAL_SECRET_KEY` in `.env` is still empty, run `./tapal key` (on Windows `.\tapal.exe key`) and put the line it prints there.
-2. Restart Tapal, open **Settings** and choose **Connect Facebook**. With more than one Page, Tapal asks which one.
+1. Restart Tapal, open **Settings** and choose **Connect Facebook**. With more than one Page, Tapal asks which one.
+2. Did you make a new token later? Put it in `.env`, restart Tapal and choose **Connect again**.
 
 This works the same for Tapal on a server.
 
@@ -333,39 +399,44 @@ This works the same for Tapal on a server.
 
 ## Preparing Instagram
 
-Instagram uses the same Meta app and token as Facebook, so follow [Preparing Facebook](#preparing-facebook) first. These steps come from Meta's documentation and have not been tried with a real account yet.
+Instagram uses the same Meta app and token as Facebook, so follow [Preparing Facebook](#preparing-facebook) first.
 
-**You need** an Instagram **Business** or **Creator** account that is connected to your Facebook Page. Personal accounts cannot be used by apps.
+**You need** an Instagram **Business** or **Creator** account that is connected to your Facebook Page. Apps cannot use personal accounts. To change yours, open your profile in the Instagram app, go to the settings, look for **Account type and tools**, and choose **Switch to professional account**. A private account becomes public when you do this. Connecting a Page is optional for Instagram, but Tapal needs it.
 
 **Connect your account**
 
-1. In your Meta app, add these permissions too: `instagram_basic`, `instagram_content_publish` and `instagram_manage_comments`.
-2. In [business.facebook.com/settings](https://business.facebook.com/settings/), check that the Instagram account belongs to the same portfolio as your Page. If your system user can be given the Instagram account too, do that.
-3. Make a new token for the system user, with the old permissions and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
-4. Restart Tapal, open **Settings**, choose **Connect Facebook** again so it uses the new token, then **Connect Instagram**. With more than one account, Tapal asks which one.
+1. In your Meta app, open **Use cases** and add **Manage messaging & content on Instagram**. Meta shows only use cases that fit your app, and does not say whether this one fits next to the one for Pages. A use case cannot be removed later.
+2. Add these permissions: `instagram_basic`, `instagram_content_publish` and `instagram_manage_comments`. Meta also asks for `ads_management` and `ads_read` when a business portfolio gives access to the Page, as it does here. Tapal never makes ads and does not check for these two, so go on without them if Meta does not offer them.
+3. In [business.facebook.com/settings](https://business.facebook.com/settings/), check that the Instagram account belongs to the same portfolio as your Page. If your system user can be given the Instagram account too, do that.
+4. Make a new token for the system user, with the permissions for Facebook and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
+5. Restart Tapal and open **Settings**. Under Facebook, choose **Connect Facebook**, or **Connect again** if it is there, so that it uses the new token. Then choose **Connect Instagram**. With more than one account, Tapal asks which one.
 
 For pictures, you also need [a public address](#a-public-address-for-files). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
 
+If Meta asks your Page for two-factor login or for a **Page Publishing Authorization**, finish that first. Instagram refuses posts until then.
+
 ## Preparing Threads
 
-Threads has its own keys and login, inside a Meta app. These steps come from Meta's documentation and have not been tried with a real account yet.
+Threads has its own keys and login, inside a Meta app. First do the steps in [Connecting your accounts](#connecting-your-accounts).
+
+**You need** a Threads account, best a public one. Meta says that from 22 March 2027, only public profiles of people over 18 can use apps like this.
 
 **Make the app ready**
 
-1. Open [developers.facebook.com/apps](https://developers.facebook.com/apps/). Open the app you made for Facebook if it lets you add the use case **Access the Threads API**. Otherwise make a new app with that use case.
-2. Open **Use cases**, then the Threads one, and add these permissions: `threads_basic`, `threads_content_publish`, `threads_manage_replies` and `threads_read_replies`.
+1. Open [developers.facebook.com/apps](https://developers.facebook.com/apps/). If you made an app for Facebook, open it and add the use case **Access the Threads API**. Otherwise [make a new app](https://developers.facebook.com/apps/creation/) with that use case. A use case cannot be removed later.
+2. Open **Use cases**, then the Threads one, and choose **Add** next to these permissions: `threads_content_publish`, `threads_manage_replies` and `threads_read_replies`. `threads_basic` is there already.
 3. Open **Settings** there. Copy the **Threads app ID** and **Threads app secret** into `.env`, after `THREADS_APP_ID=` and `THREADS_APP_SECRET=`. They differ from the keys of the app itself.
-4. Under **Client OAuth Settings**, add the redirect URL `https://tapal.example/connect/threads`, exactly like this. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/threads` instead. If Meta also asks for a deauthorize and a data deletion URL, use the same address.
-5. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**.
-6. In Threads, open your account settings, then **Website permissions**, and accept the invitation.
-
-As with Facebook, publish the app before you post for real, or others may not see your posts.
+4. Under **Client OAuth Settings**, add the redirect URL `https://tapal.example/connect/threads`, exactly like this. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/threads` instead.
+5. If Meta also wants a **Deauthorize callback URL**, use the same address. For **Data Deletion Requests URL**, use your [privacy page](#preparing-facebook). Choose **Save**, then look at the redirect URL again: Meta may have added a `/` at the end, and Tapal needs it without.
+6. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**.
+7. In Threads, open your [account settings](https://www.threads.com/settings/account), then **Website permissions**, and accept the invitation.
+8. Publish the app, as in [Preparing Facebook](#preparing-facebook), or others may not see your posts. As long as only you use it, as a tester, it needs no App Review.
 
 **Connect your account**
 
 1. Restart Tapal, open **Settings** and choose **Connect Threads**.
 2. Open the link, log in and allow everything it asks for.
-3. You land on a page that does not open. That is meant to happen: Threads does not send people back to `localhost`, so you carry the answer over yourself. Copy the whole address of that page into Tapal and choose **Connect**. The address `tapal.example` belongs to nobody, so no one else gets it.
+3. You land on a page that does not open. That is meant to happen: Threads does not send people back to `localhost`, so you carry the answer over yourself. Copy the whole address of that page into Tapal and choose **Connect**, within 10 minutes of starting. The address `tapal.example` belongs to nobody, so no one else gets it.
 
 With an `https://` address of its own, Tapal skips the last step.
 
@@ -377,49 +448,52 @@ Text works right away. For photos and videos you also need [a public address](#a
 
 Instagram does not take pictures directly, and Threads takes no files directly. They fetch them from an internet address. So Tapal has a second, separate door that shows nothing but the files being fetched right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
 
-Any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one for free, without a domain.
+Any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one on every Tailscale plan, also the free one, and without a domain. Tailscale still calls it a beta.
+
+**The name of your machine becomes public** when it gets an `https://` address, in a list of all such addresses. If the name says something about you, change it in Tailscale first.
 
 **On a Linux server,** including a Proxmox container
 
-1. Install [Tailscale](https://tailscale.com/download) on the machine that runs Tapal, and log in. A Proxmox container first needs `/dev/net/tun`: in Proxmox, open the container, then **Resources**, **Add**, **Device Passthrough**, enter that path and restart the container.
-2. Run `sudo tailscale funnel --bg --https=8443 127.0.0.1:8081`. The first time, it shows a link where you allow Funnel.
-3. It prints an address, such as `https://tapal.example.ts.net:8443`. Put it in `.env` after `TAPAL_MEDIA_URL=` and restart Tapal.
-4. Open that address on your phone, with Wi-Fi and any VPN off. It should say **This address works.** A new address can take 10 minutes.
-5. In Tapal, open **Settings** and choose **Check setup**.
+1. A Proxmox container first needs `/dev/net/tun`. In Proxmox, open the container, then **Resources**, **Add**, **Device Passthrough**, enter that path as the **Device Path** and choose **Add**. Shut the container down and start it again. Your Proxmox has no such menu? [Tailscale's page](https://tailscale.com/kb/1130/lxc-unprivileged) shows the older way.
+2. Install [Tailscale](https://tailscale.com/download) on the machine that runs Tapal, and log in.
+3. Run `sudo tailscale funnel --bg --https=8443 127.0.0.1:8081`. As root, leave out `sudo`. The first time, it shows a link where you allow Funnel.
+4. It prints an address, such as `https://tapal.example.ts.net:8443`. Put it in `.env` after `TAPAL_MEDIA_URL=` and restart Tapal.
+5. Open that address on your phone, with Wi-Fi and any VPN off. It should say **This address works.** A new address can take 10 minutes.
+6. In Tapal, open **Settings** and choose **Check setup**.
+
+It keeps working after a restart of the machine.
 
 Use port `8081` here, never `8080`: that would open all of Tapal to the internet. **Check setup** warns you if this happens.
 
 **On a Mac,** Tailscale's own pages disagree on whether its normal app can do this. If the command is refused, run Tapal on a Linux machine instead.
 
-**To turn it off,** run `sudo tailscale funnel --https=8443 off` and empty `TAPAL_MEDIA_URL`.
+**To turn it off,** run the same command with `off` at the end: `sudo tailscale funnel --bg --https=8443 127.0.0.1:8081 off`. Then empty `TAPAL_MEDIA_URL` and restart Tapal.
 
 ## Preparing X
 
-To post to X, you make your own X app and connect your account. X may move or rename a button. These steps come from X's documentation and have not been tried with a real account yet.
+To post to X, you make your own X app and connect your account. First do the steps in [Connecting your accounts](#connecting-your-accounts).
 
-**X charges for each post,** and you pay in advance by buying credits. A post costs $0.015, or $0.20 if it has a link. Each alt text costs $0.005. X can change these prices, and its console shows the current ones.
+**X charges for each post,** and you pay in advance by buying credits. A post costs $0.015, or $0.20 if it has a link. Each alt text costs $0.005. X can change these prices, and its console shows the current ones. X also gives some new accounts [free credits](https://docs.x.com/x-api/getting-started/free-credits) after their first purchase, which end after 3 months.
 
 **Make the app**
 
-1. Open [console.x.com](https://console.x.com) and log in with your X account.
-2. Choose **Create App**. Give it a name of your own, such as `My post planner`, a description and a use case. Describe truthfully what you will do: plan and publish posts on your own account.
-3. As the type of app, choose **Web App**.
-4. Add the callback URL. X sends you back there after you log in, and it has to match exactly. For Tapal on your own computer, it is `http://127.0.0.1:8080/connect/x`, with `127.0.0.1` and not `localhost`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/x` instead.
-5. Copy the **OAuth 2.0 Client ID** into `.env` after `X_CLIENT_ID=`.
-6. Copy the **Client Secret** after `X_CLIENT_SECRET=`. X shows it only once. Treat it like a password: never put it in a chat, a screenshot or Git.
+1. Open [console.x.com](https://console.x.com), log in with your X account and accept the developer agreement.
+2. Choose **Create App**, or **New App**: X's pages use both names. Give it a name of your own, such as `My post planner`, a description and a use case. Describe truthfully what you will do: plan and publish posts on your own account.
+3. In the app's authentication settings, choose **Web App** as the type of app.
+4. Add the callback URL there. X sends you back to it after you log in, and it has to match exactly. For Tapal on your own computer, it is `http://127.0.0.1:8080/connect/x`, with `127.0.0.1` and not `localhost`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/x` instead.
+5. Of the keys that X shows, you need only the **Client ID** and **Client Secret** of OAuth 2.0. Put them in `.env` after `X_CLIENT_ID=` and `X_CLIENT_SECRET=`. X shows a secret only once, perhaps already when you make the app, so copy it straight away.
 
 **Buy credits and set a limit**
 
-1. In the console, buy credits. X asks for a verified phone number first.
+1. In the console, buy credits. X asks for a verified phone number first. Credits you buy do not expire.
 2. Set a **Spending limit** there too. X then stops when it is reached.
 
 Tapal has a monthly limit of its own in **Settings**, which starts at $5. The limit in the console is a second safety net.
 
 **Connect your account**
 
-1. If `TAPAL_SECRET_KEY` in `.env` is still empty, run `./tapal key` (on Windows `.\tapal.exe key`) and put the line it prints there.
-2. Restart Tapal and open `http://127.0.0.1:8080`, or your own `https://` address. Tapal may ask for your password again, because your browser sees `127.0.0.1` and `localhost` as two different places.
-3. Open **Settings**, choose **Connect X** and allow everything it asks for. You come back to Tapal, and it shows your name.
+1. Restart Tapal and open `http://127.0.0.1:8080`, or your own `https://` address. Tapal may ask for your password again, because your browser sees `127.0.0.1` and `localhost` as two different places.
+2. Open **Settings**, choose **Connect X** and allow everything it asks for. You come back to Tapal, and it shows your name. This costs about $0.01.
 
 Your login lasts about 6 months, and Tapal renews it by itself while it is running.
 
@@ -430,29 +504,30 @@ Your login lasts about 6 months, and Tapal renews it by itself while it is runni
 
 **After restoring a backup,** connect X again. Each login of X works only once, and the one in the backup has been used since. Tapal has also forgotten what X cost since the backup, so compare with the console of X and lower your limit for the rest of the month.
 
-**First replies.** X may refuse them on this kind of access. Tapal then tells you, and the post itself is fine. Add the reply yourself.
+**First replies.** X lets apps reply only to people who mentioned or quoted you first. It does not say whether you may reply to your own post. If X refuses, Tapal tells you, and the post itself is fine. Add the reply yourself.
 
 **To use another X account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
 ## Preparing LinkedIn
 
-To post to LinkedIn, you make your own LinkedIn app and connect your profile. These steps are for your **personal profile**. LinkedIn may move or rename a button.
+To post to LinkedIn, you make your own LinkedIn app and connect your profile. First do the steps in [Connecting your accounts](#connecting-your-accounts). The steps here are for your **personal profile**. A company Page needs more: see **Apply for your company Page** below.
 
-**You need** a LinkedIn account, a LinkedIn Page and a square logo. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free: **For Business**, then **Create a Company Page**.
+**You need** a LinkedIn account, a LinkedIn Page and a square logo. LinkedIn asks for a Page even when you only post to your profile. If you have none, make one for free on a computer: **For Business**, then **Create a Company Page**. LinkedIn's Android app cannot do it.
 
 **Make the app**
 
 1. Open [linkedin.com/developers/apps/new](https://www.linkedin.com/developers/apps/new) and log in.
 2. **App name:** any name of your own, such as `My post planner`. Do not put "LinkedIn" in it.
-3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page. The note about a default Page for individual developers is not about posting.
-4. **Privacy policy URL:** the address of your privacy policy. You can leave it empty.
+3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page. If LinkedIn offers a default Page for individual developers, choose your own instead: LinkedIn does not say whether posting works with the default one.
+4. **Privacy policy URL:** the address of your privacy policy. LinkedIn does not say that you must have one here, so try leaving it empty if you have none.
 5. Upload the logo, accept the terms and choose **Create app**.
 
 **Confirm the Page**
 
 1. In the app, open **Settings** and choose **Verify**.
 2. Choose **Generate URL**, then **Copy URL**.
-3. Open that address and approve it. Only a super admin of the Page can do this, within 30 days. If that is someone else, send them the address.
+3. Open that address and approve it. Only a super admin of the Page can do this, within 30 days, and it cannot be undone. If that is someone else, send them the address.
+4. Choose **I'm done**.
 
 **Turn on posting**
 
@@ -463,17 +538,15 @@ To post to LinkedIn, you make your own LinkedIn app and connect your profile. Th
 
 **Add the return address and copy the keys**
 
-1. Open **Auth** and find the redirect URLs.
+1. Open the **Auth** tab and find the redirect URLs.
 2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. LinkedIn sends you back there after you log in. For Tapal on a server, see below.
 3. Copy the **Client ID** into `.env` after `LINKEDIN_CLIENT_ID=`.
-4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`. Treat it like a password: never put it in a chat, a screenshot or Git.
+4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`.
 
 **Connect your profile**
 
-1. In the Tapal folder, run `./tapal key` (on Windows `.\tapal.exe key`). It prints one line starting with `TAPAL_SECRET_KEY=`.
-2. Put that line in `.env`, in place of the empty one. Tapal locks your logins with this key. If you lose or change it, connect again.
-3. Restart Tapal and open `http://localhost:8080`.
-4. Open **Settings**, choose **Connect LinkedIn** and allow it on LinkedIn's page. You come back to Tapal, and it shows your name.
+1. Restart Tapal and open `http://localhost:8080`.
+2. Open **Settings**, choose **Connect LinkedIn** and allow it on LinkedIn's page. You come back to Tapal, and it shows your name.
 
 LinkedIn logins last 60 days, so you will connect again about every two months. **Settings** shows the date.
 
@@ -495,26 +568,47 @@ To post to a LinkedIn Page, LinkedIn has to approve you first. It does not say h
 2. Make a **second app**, as in **Make the app** above, with the same Page. Fill in the privacy policy this time. The name and logo must not contain any part of LinkedIn's or Microsoft's.
 3. Confirm the Page for this app too, as in **Confirm the Page**.
 4. Open **Products** and request **Community Management API**. Add no other product to this app, or the request is greyed out.
-5. Fill in the form completely, and describe truthfully what you will do: plan and publish posts on your own organisation's Page. If the app is only for your own Page, the primary use case that fits is **Direct Advertiser** ("only owned and operated"), and the only other use case you need is **Page management**.
+5. Fill in the form completely, and describe truthfully what you will do: plan and publish posts on your own organisation's Page. If the app is only for your own Page, the primary use case that fits is **Direct Advertiser** ("only owned and operated"), and the only other use case you need is **Page management**. LinkedIn's public pages do not show this form, so its words can differ.
 6. Confirm your business email when LinkedIn asks.
 
-Check everything before you send it. After a refusal you need a new app to apply again. Your first app keeps working for your profile, whatever the answer is.
+Check everything before you send it. After a refusal you need a new app to apply again. An approval first gives you the **Development tier**: 500 requests a day, and LinkedIn wants you to finish within 12 months. The next tier needs a second review, with a screen recording. LinkedIn does not say whether you can keep posting without it. Your first app keeps working for your profile, whatever the answer is.
 
 **Connect your company Page,** once LinkedIn has approved the second app
 
-1. In the second app, open **Auth** and add `http://localhost:8080/connect/linkedin-page` as a redirect URL.
+1. In the second app, open **Auth** and add `http://localhost:8080/connect/linkedin-page` as a redirect URL. With an `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/linkedin-page` instead.
 2. Copy its keys into `.env` after `LINKEDIN_PAGE_CLIENT_ID=` and `LINKEDIN_PAGE_CLIENT_SECRET=`. Leave the keys of your first app where they are.
 3. Restart Tapal, open **Settings** and choose **Connect LinkedIn Page**. Log in as an admin of the Page. With more than one Page, Tapal asks which one.
 
+## If connecting does not work
+
+Start with **Settings**, then **Check setup**. It tests every key and login, and says what to do. More details are in Tapal's log: the window where it runs, or `journalctl -u tapal` on a server.
+
+| You see | What to do |
+|---|---|
+| **Add … to .env, then restart Tapal** | A key is missing. Fill in every name it lists, save the file and restart |
+| **Run "tapal key"…** | Do the steps in [Connecting your accounts](#connecting-your-accounts) |
+| **Open Tapal at … to connect** | Open Tapal at exactly that address and connect there |
+| The platform complains about a **redirect** or **callback** URL | The address in your app is not exactly the one Tapal uses. **Check setup** shows it for Threads, X and LinkedIn until they are connected. Look for `localhost` against `127.0.0.1`, `http` against `https`, a `/` too many, and another number than `8080` if you changed `TAPAL_ADDR` |
+| **That login took too long or was already used** | Connect again, and finish within 10 minutes |
+| **… did not give every permission** | Connect again and leave everything switched on. If it happens again, a permission or product is missing in your app |
+| **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal |
+| **The token is missing permissions** | Add the ones it names to your Meta app, make a new token with all of them, put it in `.env`, restart and connect again |
+| **This token cannot post to any Page** | Give the system user your Page with full control, then make a new token |
+| **This token cannot post to any Instagram account** | Check that the account is Business or Creator, and connected to that Page |
+| **Your X credits or your spending limit at X are used up** | Buy credits or raise the limit at [console.x.com](https://console.x.com) |
+| **Your X app may not post yet** | Check at [console.x.com](https://console.x.com) that the app is set up and has credits |
+| **Tapal could not open its public address** | Wait 10 minutes if it is new. Then check that Tailscale runs, and that `TAPAL_MEDIA_URL` is the address it printed |
+| Your posts are out, but others cannot see them | Your Meta app is not published yet: see [Preparing Facebook](#preparing-facebook) |
+
 ## Posting for real
 
-This works for your Facebook Page, Instagram, Threads, X, your LinkedIn profile and your LinkedIn Page. First follow [Preparing Facebook](#preparing-facebook), [Preparing Instagram](#preparing-instagram), [Preparing Threads](#preparing-threads), [Preparing X](#preparing-x) or [Preparing LinkedIn](#preparing-linkedin).
+This works for your Facebook Page, Instagram, Threads, X, your LinkedIn profile and your LinkedIn Page. First [prepare the ones you use](#connecting-your-accounts). Tapal does not start this way without `TAPAL_SECRET_KEY` and the keys of at least one platform.
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
 3. In `.env`, change `TAPAL_DATA_DIR` to a new folder, `./data-live`. Practice posts stay behind in the old one, so they can never go out by accident.
 4. Start Tapal. **Practice** is gone from the top. From now on, **Post now** and **Schedule** really post.
-5. Open **Settings** and connect your accounts again, because this folder is new.
+5. Open **Settings** and connect your accounts, also if you did so in practice mode, because this folder is new. Connecting X costs about $0.01 each time.
 
 To go back to practising, change both lines back.
 
@@ -568,6 +662,10 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 **Can my team use it?** Tapal is made for one person, with one password. Anyone who has it can do everything.
 
 **Does the browser have to stay open?** No, only Tapal itself has to keep running.
+
+**Do I need a website or a domain?** Not for Tapal. Meta wants a public privacy page, which can be a single page anywhere: see [Preparing Facebook](#preparing-facebook). LinkedIn wants your organisation's website before you can post to a company Page.
+
+**What does it cost?** Tapal is free. X charges for each post, and the others name no charge: see [Connecting your accounts](#connecting-your-accounts).
 
 **The page does not open.** Check that Tapal is still running and look at its last message. If the address is in use, close the other copy or change `TAPAL_ADDR`.
 

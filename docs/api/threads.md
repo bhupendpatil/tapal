@@ -40,6 +40,14 @@ Source keys (official pages; add `.md` for raw markdown; index: https://develope
 | GERR | https://developers.facebook.com/docs/graph-api/guides/error-handling |
 | IGERR | https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes |
 
+## Read again 2026-12-24
+
+- [C] **"Starting March 22, 2027, only public 18+ profiles will be able to use the Threads API."** OVER. Not in the changelog. What happens to a private profile that is already connected is not said.
+- [C] The use case can be added to an app that has **Manage everything on your Page**, and never removed. https://developers.facebook.com/documentation/development/create-an-app
+- [C] Fields in the use case's Settings: Client OAuth Settings, Deauthorize callback URL, Data Deletion Requests URL, then **Save**. Not said to be mandatory there, but publishing needs a data deletion URL. APP
+- [C] `threads_basic` is there by default, the others are added. APP
+- [C] Limits, scopes, token life and the 90-day rule are unchanged. POSTS, OVER, LONG
+
 ---
 
 ## 1. Host, login, tokens, access

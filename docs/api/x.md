@@ -2,6 +2,13 @@
 
 Read again on 2026-12-24: login, prices, reply rule and chunked upload are unchanged, and nothing in the changelog up to 2026-12-21 touches posting. The pages say nothing about a port on `http://127.0.0.1`, about what comes back when someone cancels, or about replying to your own post.
 
+Read for the guide's setup steps on 2026-12-24:
+- [C] The button is **Create App** in APPS and **New App** in https://docs.x.com/x-api/getting-started/getting-access. The form asks for a name, a description and a use case. Credentials are shown once.
+- [C] Purchased credits do not expire. https://docs.x.com/developer-terms/ppu-agreement Free credits: $20 after a card and a first purchase, up to $50 more for auto-recharge, ending after 3 months. https://docs.x.com/x-api/getting-started/free-credits
+- [C] A callback that does not match gives code 415, "Callback URL not approved for this client application." APPS
+- [C] `client-forbidden`: "App not enrolled or lacks required access". ERR
+- [C] Media limits: MEDIA and MBEST still say 512 MB, LOG 2026-09-01 still says 8 GB. Unresolved.
+
 Marks: **[C]** confirmed in X's own docs or OpenAPI spec. **[3P]** third-party only. **[I]** my inference. **[U]** not confirmed.
 Nothing was tested against the live API. Spec used: https://docs.x.com/openapi.json, version 2.175.
 Refused or blocked at source: devcommunity.x.com (403), help.x.com (403), the old developer.x.com alt-text page (402). Facts resting on them are marked.
