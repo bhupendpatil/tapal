@@ -1,0 +1,2 @@
+# Windows would otherwise get other line endings, which gofmt refuses.
+* text=auto eol=lf

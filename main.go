@@ -2,7 +2,7 @@
 package main
 
 import (
-	"bufio"
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/cipher"
@@ -15,10 +15,12 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // Windows and small containers have no time zones of their own
+	"unicode/utf8"
 
 	"github.com/bhupendpatil/tapal/internal/alert"
 	"github.com/bhupendpatil/tapal/internal/linkedin"
@@ -42,6 +44,11 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) == 2 && os.Args[1] == "version" { // first, so that a broken .env does not hide it
+		info, _ := debug.ReadBuildInfo()
+		fmt.Println(version(info))
+		return nil
+	}
 	if err := loadEnv(".env"); err != nil {
 		return err
 	}
@@ -69,7 +76,7 @@ func run() error {
 		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", dir)
 		return nil
 	}
-	return errors.New("usage: tapal | tapal key | tapal backup <new file.zip> | tapal restore <file.zip> [keep-schedule]")
+	return errors.New("usage: tapal | tapal version | tapal key | tapal backup <new file.zip> | tapal restore <file.zip> [keep-schedule]")
 }
 
 func serve(dir string) error {
@@ -231,19 +238,28 @@ func serve(dir string) error {
 	return srv.Shutdown(end)
 }
 
+// version comes from the Git tag, which Go puts into the program by itself.
+func version(info *debug.BuildInfo) string {
+	if info == nil || info.Main.Version == "" || info.Main.Version == "(devel)" {
+		return "tapal, built without a version"
+	}
+	return "tapal " + info.Main.Version
+}
+
 // loadEnv reads KEY=value lines. Variables that are already set win.
 func loadEnv(path string) error {
-	f, err := os.Open(path)
+	b, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	defer f.Close()
-	lines := bufio.NewScanner(f)
-	for lines.Scan() {
-		key, val, ok := strings.Cut(strings.TrimSpace(lines.Text()), "=")
+	if !utf8.Valid(b) || bytes.IndexByte(b, 0) >= 0 { // older Windows programs, and > in PowerShell
+		return fmt.Errorf("%s is not saved as UTF-8: in Notepad, choose Save as, and UTF-8 as the encoding", path)
+	}
+	for line := range strings.Lines(strings.TrimPrefix(string(b), "\ufeff")) { // Notepad can add this mark
+		key, val, ok := strings.Cut(strings.TrimSpace(line), "=")
 		if !ok || strings.HasPrefix(key, "#") {
 			continue
 		}
@@ -257,5 +273,5 @@ func loadEnv(path string) error {
 			}
 		}
 	}
-	return lines.Err()
+	return nil
 }

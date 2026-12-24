@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"log"
 	"math"
+	"mime"
 	"net/http"
 	"strconv"
 	"strings"
@@ -101,10 +102,19 @@ type XCosts struct {
 	Cap   int64 `json:"cap"`
 }
 
+var fileTypes = map[string]string{
+	".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json",
+	".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+}
+
 func (w *Web) Handler() http.Handler {
 	files, err := fs.Sub(embedded, "static")
 	if err != nil {
 		panic(err)
+	}
+	// Go asks Windows for these, where any program can have changed them. Browsers refuse a page with wrong ones.
+	for ext, kind := range fileTypes {
+		mime.AddExtensionType(ext, kind)
 	}
 	file := func(name string) http.HandlerFunc {
 		return func(rw http.ResponseWriter, r *http.Request) { http.ServeFileFS(rw, r, files, name) }

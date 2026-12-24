@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"image/png"
+	"mime"
 	"net/http"
 	"regexp"
 	"strings"
@@ -75,5 +76,20 @@ func TestCanBeInstalledWithoutLogin(t *testing.T) {
 		if regexp.MustCompile(`viewport-fit\s*=\s*cover`).MatchString(page) {
 			t.Errorf("%s goes under the notch", path)
 		}
+	}
+}
+
+func TestFileTypesDoNotDependOnTheComputer(t *testing.T) {
+	for _, ext := range []string{".css", ".js", ".svg", ".json", ".png"} {
+		mime.AddExtensionType(ext, "text/plain")
+	}
+	c, _ := newClient(t)
+	for path, want := range map[string]string{"/style.css": "text/css", "/app/icon.svg": "image/svg+xml", "/app/manifest.json": "application/json", "/app/icon-apple-180.png": "image/png"} {
+		if got := c.do("GET", path, "").Header().Get("Content-Type"); !strings.HasPrefix(got, want) {
+			t.Errorf("%s: %s", path, got)
+		}
+	}
+	if got := mime.TypeByExtension(".js"); !strings.HasPrefix(got, "text/javascript") {
+		t.Error(got)
 	}
 }
