@@ -347,7 +347,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | Phase | Work | Done when |
 |---|---|---|
 | 0. Access (user) | Create the developer apps; run the tests in the checklist below | Each post is visible to people with no role on the app |
-| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment, `README.md`, `GUIDE.md` as a page inside Tapal, automatic memory and start-up tests, and a browser-tab icon. **Left:** a run in a CT | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
+| 1. Core and UI | **Done:** home, composer, login, scheduler, autosave, uploads, previews, undo, duplicate, mock mode, backup, `systemd` unit, alt text, first comment, `README.md`, `GUIDE.md` as a page inside Tapal, automatic memory and start-up tests, and a browser-tab icon. The run in a Proxmox CT on 2026-12-24 passed. | The user has tried and approved the screens; mock posts publish on time in a CT and survive a restart; speed targets pass |
 | 1b. Marketing core | Ideas, folder import and safer publishing, all in mock mode. **Done**, see the list below | A real month imports with every post right or listed as unsure; it goes out in mock mode; killing Tapal at each step never posts twice or shows something untrue |
 | 2. Facebook and LinkedIn | Token encryption, account connection, all their media types, alt text, first comment, setup checker, alerts. LinkedIn Page once approved | Real scheduled posts appear on both; an ended login shows "Reconnect"; an alert arrives; a restore works |
 | 3. Instagram and Threads | Public media port and Funnel guide, carousels, Reels, Stories, topics, first comment and reply, chains, token refresh | Every media type is posted for real |
@@ -399,6 +399,8 @@ Left: nothing.
 ### Phase 6, in order
 
 1. **Guides for each platform, checked** on 2026-12-24 against the official pages: an overview, every step, and what to do when connecting fails. **Left:** following them with real accounts.
+2. **Downloads, built:** `go run ./release` makes one file each for Windows, macOS and Linux, on Intel or AMD and on ARM, with checksums and the licences of everything inside. The version comes from the Git tag. GitHub tests every push on all three systems, and a tag such as `v0.1.0` also makes a draft release, which the owner publishes by hand. **Left:** the first run on GitHub, which is also the first on Windows. The programs are not signed, because that costs money every year, so Windows and macOS warn at the first start.
+3. **Easy first start, built:** without settings, Tapal asks for a password and writes `.env` next to the program. Settings that exist already are used as before. The server steps were followed in Debian 13 and Ubuntu 26.04 containers, and in a real Proxmox CT, where Tapal came back after a restart and sent the post that was waiting. **Left:** a real Windows computer, a downloaded copy on a Mac, and someone else who installs it with only the guide.
 
 ### Phase 0 checklist
 

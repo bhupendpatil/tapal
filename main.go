@@ -39,7 +39,9 @@ var guide string
 func main() {
 	log.SetFlags(log.LstdFlags)
 	if err := run(); err != nil {
-		log.Fatal(err)
+		log.Print(err)
+		holdWindow()
+		os.Exit(1)
 	}
 }
 
@@ -49,10 +51,24 @@ func run() error {
 		fmt.Println(version(info))
 		return nil
 	}
+	program, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if real, err := filepath.EvalSymlinks(program); err == nil {
+		program = real
+	}
+	if err := findSettings(program, os.Args[1:], keyboard(), os.Stdout); err != nil {
+		return err
+	}
 	if err := loadEnv(".env"); err != nil {
 		return err
 	}
 	dir := cmp.Or(os.Getenv("TAPAL_DATA_DIR"), "data")
+	full := dir // for the messages of backup and restore
+	if abs, err := filepath.Abs(dir); err == nil {
+		full = abs
+	}
 	switch args := os.Args[1:]; {
 	case len(args) == 1 && args[0] == "key":
 		fmt.Println("TAPAL_SECRET_KEY=" + store.NewKey())
@@ -63,17 +79,17 @@ func run() error {
 		if err := store.Backup(dir, args[1]); err != nil {
 			return err
 		}
-		log.Printf("saved %s from the folder %s. Keep a copy of your .env as well: it is not inside.", args[1], dir)
+		log.Printf("saved %s from the folder %s. Keep a copy of your .env as well: it is not inside.", args[1], full)
 		return nil
 	case len(args) == 2 && args[0] == "restore", len(args) == 3 && args[0] == "restore" && args[2] == "keep-schedule":
 		if err := store.Restore(dir, args[1], time.Now(), len(args) == 3); err != nil {
 			return err
 		}
 		if len(args) == 2 {
-			log.Printf("Posts still to come are now drafts, so none goes out twice. If nothing was posted since this backup, restore it with: tapal restore %s keep-schedule", args[1])
+			log.Printf("Posts still to come are now drafts, so none goes out twice. If nothing was posted since this backup, you can keep them scheduled: move the folder %s away again, then run this command with keep-schedule at the end", full)
 		}
 		log.Print("If you post to X: what it cost since this backup is not counted any more. Compare with console.x.com, and lower your limit in Settings for the rest of this month.")
-		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", dir)
+		log.Printf("restored into %s. Start Tapal, then check any posts marked \"Check this\".", full)
 		return nil
 	}
 	return errors.New("usage: tapal | tapal version | tapal key | tapal backup <new file.zip> | tapal restore <file.zip> [keep-schedule]")
@@ -82,9 +98,9 @@ func run() error {
 func serve(dir string) error {
 	password := os.Getenv("TAPAL_PASSWORD")
 	if len(password) < 8 {
-		return errors.New("set TAPAL_PASSWORD in .env to at least 8 characters")
+		return errNoPassword
 	}
-	mode, says := "mock", "mock mode: nothing is really posted"
+	mode, says := "mock", "practice mode: nothing is really posted"
 	switch os.Getenv("TAPAL_MOCK") {
 	case "true":
 	case "false":
@@ -143,9 +159,10 @@ func serve(dir string) error {
 	}
 
 	// Taking the port first stops a second copy from touching posts the first one is sending.
-	ln, err := net.Listen("tcp", cmp.Or(os.Getenv("TAPAL_ADDR"), "127.0.0.1:8080"))
+	addr := cmp.Or(os.Getenv("TAPAL_ADDR"), "127.0.0.1:8080")
+	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return err
+		return fmt.Errorf("Tapal cannot use the address %s. Is it running already, in another window? If not, another program has this address: change 8080 to 8090 after TAPAL_ADDR in .env, and open Tapal with that number. The README shows how to open .env. (%w)", addr, err)
 	}
 	var files net.Listener
 	if links != nil {

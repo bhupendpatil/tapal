@@ -128,7 +128,7 @@ Tap **Posted log** at the bottom of the home page to download a list of everythi
 - Each line is one post on one platform, with its date, time, idea, kind, text, files, link and first comment.
 - It shows what was really sent, even if you changed the post in Tapal afterwards.
 - A chain that stopped halfway is in it, with the parts that are out. Posts that failed or were missed are not. One that says **Check this** comes in once you tell Tapal that it is there.
-- Times are in the time zone from **Settings**.
+- Times are in the time zone from **Settings**, or that of the computer running Tapal if none is saved there.
 - Deleting a post in Tapal also takes it out of the log. Download the log first if you want to keep a record.
 - In practice mode, the file name and every line say that these are practice posts.
 - A text that starts with a sign such as `=`, `+`, `-` or `@` gets a `'` in front, so that no program runs it as a formula.
@@ -213,7 +213,9 @@ Tapal never guesses. When it is unsure whether a post went out, it asks you, so 
 
 Tapal can have its own icon on your phone or computer, like an app. It is still the same Tapal: it has to be running, and your phone has to be able to reach it.
 
-**First, open Tapal in the phone's browser.** On the same Wi-Fi, that is `http://<the address of the machine running Tapal>:8080`. If it does not open, `TAPAL_ADDR` in `.env` has to be `0.0.0.0:8080`, as in the [README](README.md#run-it-on-a-server).
+**First, open Tapal in the phone's browser.** On the same Wi-Fi, that is `http://<the address of the machine running Tapal>:8080`. If it does not open, `TAPAL_ADDR` in [`.env`](README.md#settings-in-env) has to be `0.0.0.0:8080`. Then restart Tapal. If your computer asks whether Tapal may use the network, allow it for private networks.
+
+To find the address of a machine: on Windows, run `ipconfig` in PowerShell and look for **IPv4 Address**. On a Mac, open **System Settings**, **Wi-Fi**, then **Details** next to your network. On a Linux server, run `hostname -I`.
 
 **On an iPhone or iPad,** with Safari
 
@@ -232,7 +234,7 @@ Chrome opens Tapal in its own window only if the address starts with `https://`.
 **To get an `https://` address,** which only your own devices can open
 
 1. Install [Tailscale](https://tailscale.com/download) on the machine that runs Tapal and on your phone, and log in to the same account on both.
-2. On the machine that runs Tapal, run `sudo tailscale serve --bg 8080`. On Windows, leave out `sudo`. It prints an address.
+2. On the machine that runs Tapal, run `sudo tailscale serve --bg 8080`. On Windows, or as root on a server, leave out `sudo`. It prints an address. A Proxmox container first needs step 1 of [A public address for files](#a-public-address-for-files).
 3. Put that address in `.env` after `TAPAL_BASE_URL=` and restart Tapal.
 4. Use the new address on all your devices from then on, because logging in at the old `http://` one no longer works. It also reaches Tapal when you are not at home.
 
@@ -332,13 +334,17 @@ These steps come from the platforms' own pages, read on 24 December 2026. Most h
 
 **Do this once, before the first platform**
 
-1. In the Tapal folder, run `./tapal key` (on Windows `.\tapal.exe key`). It prints one line that starts with `TAPAL_SECRET_KEY=`.
-2. Put that line in `.env`, in place of the empty one. Tapal locks your logins with this key. If you lose or change it, you connect everything again.
-3. Restart Tapal.
+1. Open [`.env`](README.md#settings-in-env), the file with Tapal's settings, and look at the line `TAPAL_SECRET_KEY=`. Tapal locks your logins with this key. If something follows the `=`, you are ready. Keep it: if you lose or change it, you connect everything again.
+2. If the line is empty, run `./tapal key` in the Tapal folder (on Windows `.\tapal.exe key`), put the line it prints in its place, and restart Tapal.
 
 If Tapal runs on a server, `.env` in this guide means `/etc/tapal.env` there, and `systemctl restart tapal` restarts it.
 
 **Keys, secrets and tokens are like passwords.** Never put them in a chat, a screenshot or Git.
+
+**Two things to know first**
+
+- Accounts belong to the data folder. If you connect them in practice mode, you connect them again when you start [posting for real](#posting-for-real).
+- If you changed `8080` in `TAPAL_ADDR`, use your number in every address below.
 
 ## Preparing Facebook
 
@@ -347,7 +353,8 @@ To post to your Facebook Page, you make your own Meta app and a **token** for it
 **You need**
 
 - A Facebook account that manages your Page. Apps can post only to Pages, not to a personal profile.
-- A **business portfolio** that owns the Page. You see yours at [business.facebook.com/settings](https://business.facebook.com/settings/). If you have none, you can make one there or in step 4 below, and then add your Page to it.
+- A **business portfolio** that owns the Page. You see yours at [business.facebook.com/settings](https://business.facebook.com/settings/). If you have none, you can make one there or in step 4 below, and then add your Page to it, as [Meta's help page](https://www.facebook.com/business/help/720478807965744) shows.
+- A public privacy page and a square icon, before you publish the app. Both are explained below.
 - A phone number and an email address, to register as a developer. Meta sends a code to both.
 
 **Make the app**
@@ -356,10 +363,10 @@ To post to your Facebook Page, you make your own Meta app and a **token** for it
 2. Enter a name of your own, such as `My post planner`, and your email address. Choose **Next**.
 3. **Use cases:** choose **Manage everything on your Page**, then **Next**.
 4. **Business:** choose the portfolio that owns your Page. It does not have to be verified for this step. Choose **Next** until you see **Go to dashboard**, and choose that.
-5. Open **Use cases** and customize the one you chose. Choose **Add** next to each of these permissions, if it is not there already: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_content` and `business_management`.
+5. Open **Use cases** and choose **Customize the Manage everything on your Page use case**. Choose **Add** next to each of these permissions, if it is not there already: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_content` and `business_management`.
 6. Copy the **App ID** into `.env` after `FACEBOOK_APP_ID=`.
 
-**Make a privacy page.** Meta wants one before you publish the app. You do not need a website of your own: Meta asks for a public address that opens without a login, in every country, also for Meta's own programs. It does not say where the page has to be. The page has to say which data your app uses, how, why, and how to get it deleted. Write what is true for you, for example:
+**Make a privacy page.** Meta wants one before you publish the app. You do not need a website of your own: Meta asks for a public address that opens without a login, in every country, also for Meta's own programs. It does not say where the page has to be. A free page at Google Sites or a public GitHub repository should do, but we have not tried either with Meta. The page has to say which data your app uses, how, why, and how to get it deleted. Write what is true for you, for example:
 
 ```
 My post planner is a private tool. Only I use it.
@@ -370,7 +377,7 @@ that they went out. It collects no data of visitors.
 To have data deleted, write to me@example.com.
 ```
 
-**Publish the app.** Until you do, only people with a role on your app can see its posts.
+**Publish the app.** Until you do, only people with a role on your app, such as its administrators and testers, can see its posts.
 
 1. In your app, open **Settings**, then **Basic**. Fill in the icon (a square of 512 to 1024 pixels, under 5 MB), the category, the contact email and the address of your privacy page. For data deletion, you can use the same address if the page says how to ask for it. If Meta insists on a terms of service address, that needs a public page too.
 2. Choose **Publish** in the left menu, then the button at the bottom right, **Publish** or **Go live**.
@@ -408,7 +415,7 @@ Instagram uses the same Meta app and token as Facebook, so follow [Preparing Fac
 1. In your Meta app, open **Use cases** and add **Manage messaging & content on Instagram**. Meta shows only use cases that fit your app, and does not say whether this one fits next to the one for Pages. A use case cannot be removed later.
 2. Add these permissions: `instagram_basic`, `instagram_content_publish` and `instagram_manage_comments`. Meta also asks for `ads_management` and `ads_read` when a business portfolio gives access to the Page, as it does here. Tapal never makes ads and does not check for these two, so go on without them if Meta does not offer them.
 3. In [business.facebook.com/settings](https://business.facebook.com/settings/), check that the Instagram account belongs to the same portfolio as your Page. If your system user can be given the Instagram account too, do that.
-4. Make a new token for the system user, with the permissions for Facebook and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
+4. If your token does not have these permissions yet, make a new one for the system user, with those for Facebook and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
 5. Restart Tapal and open **Settings**. Under Facebook, choose **Connect Facebook**, or **Connect again** if it is there, so that it uses the new token. Then choose **Connect Instagram**. With more than one account, Tapal asks which one.
 
 For pictures, you also need [a public address](#a-public-address-for-files). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
@@ -499,8 +506,8 @@ Your login lasts about 6 months, and Tapal renews it by itself while it is runni
 
 **Tapal on a server.** X does not send people back to an address such as `http://192.168.1.20:8080`. There are two ways around that:
 
-- **With an SSH tunnel,** only while you connect. Leave `TAPAL_BASE_URL` empty. On your own computer, stop any Tapal that runs there, run `ssh -L 8080:127.0.0.1:8080 root@<the server's address>` and leave it open. Then open `http://127.0.0.1:8080`, which is now the Tapal on your server, and connect X there.
-- **With an `https://` address,** for example from Tailscale Serve, which only your own devices can open. On the server, run `sudo tailscale serve --bg 8080`. Put the address it prints in `.env` after `TAPAL_BASE_URL=`, restart Tapal and use that address from then on. Your other apps, such as the one for LinkedIn, then need their redirect URL changed too.
+- **With an SSH tunnel,** only while you connect. Your server has to let you log in with `ssh` as root, or as another user. New Debian servers often refuse root with a password, and then you need an SSH key, or the other way. Leave `TAPAL_BASE_URL` empty. On your own computer, stop any Tapal that runs there, run `ssh -L 8080:127.0.0.1:8080 root@<the server's address>` and leave it open. Then open `http://127.0.0.1:8080`, which is now the Tapal on your server, and connect X there.
+- **With an `https://` address,** for example from Tailscale Serve, which only your own devices can open. On the server, run `sudo tailscale serve --bg 8080`. As root, leave out `sudo`. A Proxmox container first needs step 1 of [A public address for files](#a-public-address-for-files). Put the address it prints in `.env` after `TAPAL_BASE_URL=`, restart Tapal and use that address from then on. Your other apps, such as the one for LinkedIn, then need their redirect URL changed too.
 
 **After restoring a backup,** connect X again. Each login of X works only once, and the one in the backup has been used since. Tapal has also forgotten what X cost since the backup, so compare with the console of X and lower your limit for the rest of the month.
 
@@ -526,7 +533,7 @@ To post to LinkedIn, you make your own LinkedIn app and connect your profile. Fi
 
 1. In the app, open **Settings** and choose **Verify**.
 2. Choose **Generate URL**, then **Copy URL**.
-3. Open that address and approve it. Only a super admin of the Page can do this, within 30 days, and it cannot be undone. If that is someone else, send them the address.
+3. Open that address and approve it. Only a super admin of the Page, the kind of admin with every right, can do this, within 30 days, and it cannot be undone. If that is someone else, send them the address.
 4. Choose **I'm done**.
 
 **Turn on posting**
@@ -539,7 +546,7 @@ To post to LinkedIn, you make your own LinkedIn app and connect your profile. Fi
 **Add the return address and copy the keys**
 
 1. Open the **Auth** tab and find the redirect URLs.
-2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. LinkedIn sends you back there after you log in. For Tapal on a server, see below.
+2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. This is the **redirect URL**: LinkedIn sends you back there after you log in. For Tapal on a server, see below.
 3. Copy the **Client ID** into `.env` after `LINKEDIN_CLIENT_ID=`.
 4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`.
 
@@ -552,9 +559,9 @@ LinkedIn logins last 60 days, so you will connect again about every two months. 
 
 **Tapal on a server.** LinkedIn sends your browser back to `localhost`, so the server has to answer there while you connect. This has not been tried on many setups yet.
 
-1. On your own computer, stop any Tapal that runs there. Then run `ssh -L 8080:localhost:8080 root@<the server's address>` and leave it open.
-2. Open `http://localhost:8080`. This is now the Tapal on your server. Connect LinkedIn there.
-3. Close the first window. Tapal on the server stays connected.
+1. On your own computer, stop any Tapal that runs there. Then run `ssh -L 8080:localhost:8080 root@<the server's address>` and leave it open. If the server refuses you, see the notes on `ssh` under [Preparing X](#preparing-x).
+2. Open `http://localhost:8080`. This is now the Tapal on your server. Connect LinkedIn there. A company Page works the same way.
+3. Close the window with the `ssh` command. Tapal on the server stays connected.
 
 If your server has its own `https://` address, put it in `.env` as `TAPAL_BASE_URL` instead, and add that address followed by `/connect/linkedin` as a redirect URL in your LinkedIn app.
 
@@ -661,15 +668,17 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 **Can my team use it?** Tapal is made for one person, with one password. Anyone who has it can do everything.
 
-**Does the browser have to stay open?** No, only Tapal itself has to keep running.
+**Does the browser have to stay open?** No, only Tapal itself has to keep running, in its own window. It can [start by itself](README.md#start-it-by-itself) when you log in to your computer.
 
 **Do I need a website or a domain?** Not for Tapal. Meta wants a public privacy page, which can be a single page anywhere: see [Preparing Facebook](#preparing-facebook). LinkedIn wants your organisation's website before you can post to a company Page.
 
 **What does it cost?** Tapal is free. X charges for each post, and the others name no charge: see [Connecting your accounts](#connecting-your-accounts).
 
-**The page does not open.** Check that Tapal is still running and look at its last message. If the address is in use, close the other copy or change `TAPAL_ADDR`.
+**The page does not open.** Check that Tapal is still running and look at its last message. If it cannot use the address, Tapal may be running already in another window. Otherwise change `TAPAL_ADDR` in [`.env`](README.md#settings-in-env).
 
-**I forgot my password.** It is `TAPAL_PASSWORD` in `.env`. You can change it there and restart Tapal.
+**I forgot my password.** It is `TAPAL_PASSWORD` in `.env`, a file in the `tapal` folder. The [README](README.md#settings-in-env) shows how to open it. You can change it there and restart Tapal.
+
+**My posts are gone after an update, and Tapal asked for a new password.** You started it from a new folder. Your posts are still in the old one. Stop Tapal, and [move the new program](README.md#update) into your old folder.
 
 **It says there were too many wrong tries.** Wait a minute, then try again.
 

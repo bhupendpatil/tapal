@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func TestBackupAndRestore(t *testing.T) {
 	soon := r.Add(time.Hour, false, "fb")
 	out := filepath.Join(t.TempDir(), "b.zip")
 	r.Must(store.Backup(dir, out)) // while the store is open, as when Tapal is running
-	if err := store.Backup(dir, out); err == nil {
+	if err := store.Backup(dir, out); err == nil || !strings.Contains(err.Error(), "choose another name") {
 		t.Fatal("an existing backup was overwritten")
 	}
 	if err := store.Restore(dir, out, r.Clock, false); err == nil {

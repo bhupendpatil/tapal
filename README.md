@@ -51,72 +51,153 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ## Install
 
-You need [Go](https://go.dev/dl/) 1.27.5 or newer, and [Git](https://git-scm.com/downloads). There are no ready-made downloads yet.
+Nothing else is needed: no other programs, no account and no domain. Pick your computer: [Windows](#windows), [Mac](#mac) or [Linux](#linux). For a machine that is always on, see [Run it on a server](#run-it-on-a-server).
 
-**1. Get Tapal and build it**
+### Windows
 
-Mac and Linux:
+1. **Download** [tapal-windows-amd64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-windows-amd64.zip). Only for a computer with an ARM processor, such as a Snapdragon laptop, take [tapal-windows-arm64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-windows-arm64.zip).
+2. **Unpack it.** Right-click the zip and choose **Extract All**. Do not start Tapal from inside the zip. The new folder has a folder named `tapal` in it.
+3. **Move that `tapal` folder** to a place where it can stay, such as `C:\Users\<your name>`. Your posts will be kept in it. Do not use a folder that OneDrive syncs.
+4. **Double-click `tapal`** in that folder. Windows does not know Tapal, because it is not signed. If it shows a blue warning, choose **More info**, then **Run anyway**.
+5. **Choose a password** in the black window that opens, and press Enter.
+6. **Open <http://localhost:8080>** in your browser and log in.
+
+If Windows blocks Tapal without a way to go on, **Smart App Control** is on. It cannot make an exception for one program. You can turn it off under **Windows Security**, **App & browser control**, but that lowers the protection of the whole computer. Running Tapal [on a server](#run-it-on-a-server) avoids this.
+
+### Mac
+
+1. **Download** [tapal-macos-arm64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-macos-arm64.zip) for a Mac with an Apple chip, or [tapal-macos-amd64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-macos-amd64.zip) for one with an Intel processor. The Apple menu, **About This Mac**, says which one you have.
+2. **Unpack it** with a double-click, if your browser has not done that already.
+3. **Move the `tapal` folder** that comes out to your home folder. In Finder, **Go**, **Home** opens it. Your posts will be kept in it. Do not use a folder that iCloud syncs.
+4. **Double-click `tapal`** in that folder. Your Mac says that it cannot check Tapal, because it is not registered with Apple. Choose **Done**, not **Move to Trash**.
+5. **Allow it.** Open **System Settings**, **Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour after step 4. Confirm it, with your Mac's password if it asks.
+6. **Choose a password** for Tapal in the window that opens, and press Enter.
+7. **Open <http://localhost:8080>** in your browser and log in.
+
+### Linux
+
+On a PC. For ARM, replace `amd64` with `arm64`.
+
+```sh
+cd ~
+curl -fLO https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-linux-amd64.tar.gz
+tar -xzf tapal-linux-amd64.tar.gz
+cd tapal
+./tapal
+```
+
+Choose a password, then open <http://localhost:8080> and log in.
+
+### After that
+
+- **Leave the window open.** Tapal runs in it. To stop Tapal, press `Ctrl+C` there. Your posts are kept.
+- **To start it again,** double-click `tapal` again, or run `./tapal`. Everything it keeps is in the `tapal` folder.
+- **Tapal has to be running when a post is due.** If your computer sleeps or is switched off at that time, the post waits. More than an hour late, it is marked as missed instead of being sent. For a schedule you can rely on, use a machine that is always on.
+
+Next: [make your first post](GUIDE.md#your-first-post-in-two-minutes). The guide is also in Tapal itself, at the bottom of the page.
+
+### Start it by itself
+
+Tapal then starts each time you log in to your computer. The computer still has to stay awake.
+
+**On Windows**
+
+1. Right-click `tapal` in its folder and choose **Create shortcut**. On Windows 11, choose **Show more options** first.
+2. Right-click the **Start** button, choose **Run**, type `shell:startup` and press Enter. A folder opens.
+3. Move the shortcut into it. To undo this, delete it there.
+
+**On a Mac**
+
+1. Start Tapal once by hand, as above.
+2. Open **System Settings**, **General**, **Login Items & Extensions**.
+3. Use the add button below the list of items that open at login, and pick `tapal` in its folder.
+
+### Check a download
+
+Only if you want to be sure that a file is whole and the one that was published. Print its checksum:
+
+- **Windows,** in PowerShell: `Get-FileHash $HOME\Downloads\tapal-windows-amd64.zip`
+- **Mac,** in Terminal: `shasum -a 256 ~/Downloads/tapal-macos-arm64.zip`. If the zip is gone, your browser may have moved it to the Trash after unpacking it.
+- **Linux:** `sha256sum tapal-linux-amd64.tar.gz`
+
+Then open [checksums.txt](https://github.com/bhupendpatil/tapal/releases/latest/download/checksums.txt). The line with the name of your file has to show the same letters and digits. Capital letters make no difference.
+
+### Build it yourself
+
+You need [Go](https://go.dev/dl/) 1.27.5 or newer, and [Git](https://git-scm.com/downloads).
 
 ```sh
 git clone https://github.com/bhupendpatil/tapal.git
 cd tapal
 go build .
-cp .env.example .env
 ```
 
-Windows (PowerShell):
-
-```powershell
-git clone https://github.com/bhupendpatil/tapal.git
-cd tapal
-go build .
-copy .env.example .env
-```
-
-**2. Choose a password.** Open `.env` in a text editor and fill in `TAPAL_PASSWORD`, with at least 8 characters. Leave the rest as it is.
-
-**3. Start it** from the same folder: `./tapal` on Mac and Linux, `.\tapal.exe` on Windows.
-
-**4. Open <http://localhost:8080>** and log in with your password.
-
-To stop Tapal, press `Ctrl+C` in its window. Your posts are kept.
-
-**Tapal has to be running when a post is due.** If your computer sleeps or is switched off at that time, the post waits. More than an hour late, it is marked as missed instead of being sent. For a schedule you can rely on, use a machine that is always on.
-
-Next: [make your first post](GUIDE.md#your-first-post-in-two-minutes).
+Then run `./tapal`, or `.\tapal.exe` on Windows. It asks for a password the first time.
 
 ## Run it on a server
 
-For Debian or Ubuntu with systemd, including a Proxmox container (CT). This setup has not been tried on many machines yet, so please report what goes wrong.
+For Debian or Ubuntu with systemd, including a Proxmox container (CT). Do all of this on the server, as root. In Proxmox, open the container and choose **Console**.
 
-**1. Build it for the server** on your own computer. Use `arm64` instead of `amd64` for a Raspberry Pi or another ARM machine.
+**1. Download and unpack it.** First two small tools, if they are not there yet:
 
 ```sh
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o dist/tapal .
+apt update && apt install -y curl nano
 ```
 
-In a new PowerShell window, run `$env:CGO_ENABLED=0; $env:GOOS="linux"; $env:GOARCH="amd64"` first, then `go build -o dist/tapal .`
-
-**2. Let other devices reach it.** In `.env`, set `TAPAL_ADDR=0.0.0.0:8080`.
-
-**3. Copy three files to the server:** `dist/tapal`, `.env` and `deploy/tapal.service`.
-
-**4. On the server, as root,** in the folder with those files:
+When that has finished:
 
 ```sh
-install -m 755 tapal /usr/local/bin/tapal
-install -m 600 .env /etc/tapal.env
-install -m 644 tapal.service /etc/systemd/system/tapal.service
+cd /root
+file=tapal-linux-$(dpkg --print-architecture).tar.gz
+curl -fLO https://github.com/bhupendpatil/tapal/releases/latest/download/$file
+curl -fLO https://github.com/bhupendpatil/tapal/releases/latest/download/checksums.txt
+sha256sum -c --ignore-missing checksums.txt
+tar -xzf $file
+```
+
+The check has to say `OK` after the name of the file.
+
+**2. Put the files in their places.** The third line lets other devices on your network reach Tapal, and the fourth makes the key that locks your platform logins.
+
+```sh
+install -m 755 tapal/tapal /usr/local/bin/tapal
+install -m 600 tapal/.env.example /etc/tapal.env
+sed -i 's|^TAPAL_ADDR=.*|TAPAL_ADDR=0.0.0.0:8080|' /etc/tapal.env
+sed -i "s|^TAPAL_SECRET_KEY=.*|$(tapal key)|" /etc/tapal.env
+install -m 644 tapal/tapal.service /etc/systemd/system/tapal.service
 useradd --system --shell /usr/sbin/nologin tapal
+```
+
+Only do this the first time: it replaces the settings in `/etc/tapal.env`.
+
+**3. Choose a password.** Open the settings:
+
+```sh
+nano /etc/tapal.env
+```
+
+Type a password after `TAPAL_PASSWORD=`, with at least 8 characters and without quotes or backslashes. Save with `Ctrl+O` and Enter, and close with `Ctrl+X`.
+
+**4. Start it,** now and each time the server starts. This can take two minutes if the server waits for its network:
+
+```sh
 systemctl daemon-reload
 systemctl enable --now tapal
 ```
 
-**5. Open `http://<the server's address>:8080`.** If it does not open, `journalctl -u tapal` says why. Your phone, on the same Wi-Fi, opens the same address, and can [keep Tapal on its home screen](GUIDE.md#tapal-on-your-home-screen).
+**5. Open `http://<the server's address>:8080`.** `hostname -I` prints the address. If the page does not open, `journalctl -u tapal` says why. Your phone, on the same Wi-Fi, opens the same address, and can [keep Tapal on its home screen](GUIDE.md#tapal-on-your-home-screen).
 
 **Keep it on your home network.** Do not open port 8080 to the internet: the connection is not encrypted. To reach Tapal from outside, use a private network such as Tailscale or WireGuard.
 
 ## Settings in `.env`
+
+`.env` is a text file in the `tapal` folder. Tapal makes it when you choose your password. To change it:
+
+- **Windows:** right-click it, choose **Open with** and pick **Notepad**.
+- **Mac:** Finder hides files that start with a dot. Open **Terminal** and run `open -e ~/tapal/.env`, if the folder is in your home folder.
+- **Server:** the file is `/etc/tapal.env`. Run `nano /etc/tapal.env`
+
+Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with `Ctrl+C` and start it again, or run `systemctl restart tapal` on a server. Never share this file or add it to Git.
 
 | Name | What it does |
 |---|---|
@@ -126,24 +207,26 @@ systemctl enable --now tapal
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
 | `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram and Threads fetch your files, and where Tapal waits for it. The [guide](GUIDE.md#a-public-address-for-files) shows how to make one |
+| `TAPAL_ALERT_URL` | Where Tapal sends a message when a post fails or a login ends. Empty is off. The [guide](GUIDE.md#getting-alerts-on-your-phone) shows how |
 | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-linkedin) |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `FACEBOOK_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` | Keys of your own X app. X charges for each post. The [guide](GUIDE.md#preparing-x) shows how to get them |
-| `TAPAL_SECRET_KEY` | Locks your platform logins. `tapal key` prints one. Keep it with your backups: without it, you connect your accounts again |
-
-Restart Tapal after a change. On a server the file is `/etc/tapal.env`. Never share this file or add it to Git.
+| `TAPAL_SECRET_KEY` | Locks your platform logins. Tapal fills it in at the first start, and `tapal key` prints a new one. Keep it with your backups: without it, you connect your accounts again |
 
 ## Back up
 
 A backup is one zip with your posts and files. Tapal can keep running.
 
+1. Open a second window in the `tapal` folder. On Windows, right-click an empty spot in the folder and choose **Open in Terminal**. On Windows 10, hold Shift while you right-click, and choose **Open PowerShell window here**. On a Mac, open **Terminal** and run `cd ~/tapal`
+2. Run this. On Windows, use `.\tapal.exe` instead of `./tapal`, here and below.
+
 ```sh
 ./tapal backup my-backup.zip
 ```
 
-On Windows, use `.\tapal.exe` instead of `./tapal`, here and below. On a server, as root:
+The zip is then in the `tapal` folder. On a server, as root:
 
 ```sh
 cd /var/lib/tapal && runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal backup my-backup.zip
@@ -157,12 +240,10 @@ Each backup needs a new file name. Keep it on another machine, together with a c
 
 1. Stop Tapal.
 2. Rename your data folder, for example from `data` to `data-old`. Tapal never restores over existing posts.
-3. Run `./tapal restore my-backup.zip`
-4. Start Tapal. Posts still to come are now drafts, so nothing goes out twice. Schedule them again, and look at anything marked **Check this**.
+3. Run `./tapal restore my-backup.zip`. Only if nothing has been posted since the backup, add `keep-schedule` at the end, and what was scheduled stays scheduled.
+4. Start Tapal. Without `keep-schedule`, posts still to come are now drafts, so nothing goes out twice. Schedule them again, and look at anything marked **Check this**.
 
 If you post to X, Tapal has forgotten what it cost since the backup. Compare with the console of X, and lower your limit in **Settings** for the rest of the month.
-
-If nothing has been posted since the backup, `./tapal restore my-backup.zip keep-schedule` keeps the schedule.
 
 On a server, as root, with the zip in `/var/lib/tapal`:
 
@@ -177,11 +258,23 @@ systemctl start tapal
 
 ## Update
 
-1. Make a backup.
-2. In the `tapal` folder, run `git pull`, then `go build .`
-3. Stop Tapal and start it again. It updates your data by itself.
+**On your computer**
 
-On a server, build it as in step 1 of [Run it on a server](#run-it-on-a-server), copy it over, then run `install -m 755 tapal /usr/local/bin/tapal` and `systemctl restart tapal`.
+1. Make a [backup](#back-up) and copy it out of the `tapal` folder. Then stop Tapal.
+2. Download the new version and unpack it, but leave the new folder in your downloads. **Never replace your old `tapal` folder with it: your posts are in the old one.**
+3. Move only the program, `tapal` or `tapal.exe`, from the new folder into your old one, and let it replace the old program. Your posts and `.env` stay where they are.
+4. Start Tapal from your old folder. It updates your data by itself. Windows or your Mac may ask again whether you trust it.
+
+If Tapal asks you to choose a password again, you started it from the new folder. Your posts are safe in the old one.
+
+**If you built it yourself,** run `git pull` and `go build .` in step 2 and 3 instead.
+
+**On a server,** make a backup, download and unpack as in step 1 of [Run it on a server](#run-it-on-a-server), then:
+
+```sh
+install -m 755 tapal/tapal /usr/local/bin/tapal
+systemctl restart tapal
+```
 
 An older Tapal cannot open data from a newer one, so keep that backup until you are happy.
 
@@ -191,7 +284,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 
 | Where | What is in it |
 |---|---|
-| `main.go` | Starting up, `.env`, commands |
+| `main.go`, `first.go` | Starting up, the first start, `.env`, commands |
 | `internal/post/` | What a post is, and what every platform has to offer (`Publisher`) |
 | `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
@@ -205,16 +298,17 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/testkit/` | What the tests share: a pretend platform, a clock, test pictures |
 | `docs/api/` | What each platform's API allows, with sources |
 | `deploy/` | The service file for a server |
+| `release/`, `.github/workflows/` | Making the downloads, and the tests that GitHub runs on Windows, macOS and Linux |
 
 Tests sit next to the code: `posts.go` has `posts_test.go`.
 
 ## Help and changes
 
-**Found a problem?** Open an issue with what you did, what happened and what you expected. Leave out passwords and keys.
+**Found a problem?** Open an issue with what you did, what happened, what you expected, and what `tapal version` prints. Leave out passwords and keys.
 
 **Changing the code?**
 
-1. Run it with `go run .` and open <http://localhost:8080>. Practice mode never posts anything.
+1. Run it with `go run .` and open <http://localhost:8080>. It asks for a password the first time. Practice mode never posts anything.
 2. Read the part of [PLAN.md](PLAN.md) about what you are changing. It explains the reasons behind the rules.
 3. Add a test for new behaviour, then run `gofmt -l .`, `go vet ./...` and `go test ./...`. They should all pass, and `gofmt` should list nothing.
 4. If you change what the user sees, change [GUIDE.md](GUIDE.md) too. It is also the guide page inside Tapal.

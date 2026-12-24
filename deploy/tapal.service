@@ -1,11 +1,6 @@
-# Tapal on Debian or Ubuntu, including a Proxmox CT. As root:
-#
-#   install -m 755 tapal /usr/local/bin/tapal
-#   install -m 600 .env /etc/tapal.env
-#   install -m 644 tapal.service /etc/systemd/system/tapal.service
-#   useradd --system --shell /usr/sbin/nologin tapal
-#   systemctl daemon-reload && systemctl enable --now tapal
-#   journalctl -u tapal
+# Tapal on Debian or Ubuntu, including a Proxmox CT. The README shows how to install it.
+# This file goes to /etc/systemd/system/tapal.service, and the settings to /etc/tapal.env.
+# To see what Tapal says: journalctl -u tapal
 #
 # Back up while it runs (keep /etc/tapal.env somewhere safe too):
 #   cd /var/lib/tapal && runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal backup backup.zip

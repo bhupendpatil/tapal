@@ -62,4 +62,9 @@ jobs:
       - name: Make the draft
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Tapal $GITHUB_REF_NAME" --generate-notes dist/tapal-*.zip dist/tapal-*.tar.gz dist/checksums.txt
+        run: |
+          if gh release list --json tagName --jq '.[].tagName' | grep -qxF "$GITHUB_REF_NAME"; then
+            echo "::error::There is a release or a draft for $GITHUB_REF_NAME already. Delete it on GitHub, then run this again."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Tapal $GITHUB_REF_NAME" --generate-notes dist/tapal-*.zip dist/tapal-*.tar.gz dist/checksums.txt

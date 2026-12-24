@@ -37,6 +37,9 @@ func Backup(dir, out string) (err error) {
 	}
 
 	f, err := os.OpenFile(out, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("%s is there already: choose another name", out)
+	}
 	if err != nil {
 		return err
 	}
