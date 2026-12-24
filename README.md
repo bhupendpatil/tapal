@@ -21,6 +21,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - Photos, videos, GIFs and PDFs, plus Reels, Stories and LinkedIn swipe carousels
 - Chains on Threads, with a button that splits a long text
 - Alt text, first comments and replies, video covers, Threads topics, who can reply on Threads and X, AI and paid partnership labels, and who can see a LinkedIn post
+- Saved texts, such as hashtags or your address, to add with two taps
 - Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 
 **Planning**

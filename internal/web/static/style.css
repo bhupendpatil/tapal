@@ -136,7 +136,7 @@ dialog::backdrop { background: #2d1b1680; }
 #c-comment-box label { font-weight: 800; }
 #c-comment-box p { margin-top: .4rem; color: var(--muted); font-size: .9rem; }
 #c-comment { margin-top: .5rem; }
-#alt, #c-comment, #i-notes { display: block; width: 100%; min-height: 7rem; padding: .9rem 1.1rem; border: 2px solid var(--muted); border-radius: var(--r-s); background: var(--bg); color: var(--ink); font: inherit; }
+#alt, #c-comment, #i-notes, #t-text { display: block; width: 100%; min-height: 7rem; padding: .9rem 1.1rem; border: 2px solid var(--muted); border-radius: var(--r-s); background: var(--bg); color: var(--ink); font: inherit; }
 #sheet > .pic { width: 100%; height: auto; max-height: 14rem; object-fit: contain; }
 #c-count { margin-left: auto; }
 .left { color: var(--muted); font-size: .9rem; }
@@ -161,7 +161,7 @@ dialog::backdrop { background: #2d1b1680; }
 .field { display: grid; gap: .4rem; font-weight: 700; }
 .field select, .field input, .usual input { min-height: 2.75rem; padding: 0 1rem; border: 2px solid var(--soft); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
 .field select, .field input { width: 100%; }
-#i-notes { font-weight: 500; }
+#i-notes, #t-text { font-weight: 500; }
 #sheet form { display: grid; gap: 1rem; }
 .usual { display: grid; gap: .4rem; }
 .usual label { display: flex; align-items: center; gap: .75rem; font-weight: 700; }
@@ -174,7 +174,7 @@ dialog::backdrop { background: #2d1b1680; }
 .acc:disabled { cursor: default; }
 .rows button:not(.more), .pick { min-width: 0; display: flex; align-items: center; gap: .75rem; width: 100%; padding: .65rem .85rem; border-radius: var(--r-s); background: var(--card); text-align: left; cursor: pointer; }
 .rows button:hover, .pick:hover { background: var(--soft); }
-.rows button > span:nth-child(2), .pick > span:nth-child(2) { flex: 1; min-width: 0; }
+.rows button > span:nth-child(2), .rows button > span:only-child, .pick > span:nth-child(2) { flex: 1; min-width: 0; }
 .rows b, .pick b { display: block; }
 .rows small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .pick small { display: block; color: var(--muted); }

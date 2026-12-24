@@ -266,7 +266,7 @@ SQLite in the data folder, with media beside it. This is the target; `internal/s
 | `costs` | X charges by date; only ever added to |
 | `media` | random file name, original name, type, size, width, height, length |
 | `slots` | account, weekday, time |
-| `snippets` | saved hashtag groups and signatures |
+| `snippets` | saved texts: a unique name, and hashtags, an address or a signature |
 | `settings` | mock or live, time zone, X cap |
 | `sessions` | hashed login session, expiry |
 
@@ -390,6 +390,7 @@ Left: nothing.
 ### Phase 5, in order
 
 1. **Phone install, built:** icons, a manifest, and steps for each browser in the guide. **Left:** trying it on a real iPhone and a real Android phone.
+2. **Saved texts, built:** hashtags, an address or a signature under a name, put in at the cursor with two taps. One kind only, and nothing is added by itself. Posts hold plain text, so changing a saved text changes no post.
 
 ### Phase 0 checklist
 

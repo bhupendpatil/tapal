@@ -70,6 +70,8 @@ The post now shows under its day. When it has gone out, it says **Posted**.
 
 **First comment.** Tap **+ First comment** to add a link or more details right after the post goes out. On Threads and X it is a reply.
 
+**Saved texts.** Keep hashtags, your address or a signature under a name, and tap **+ Saved text** to put one into a post, where you were last typing. To save words you already wrote, select them first and tap the same button. Tap **⋯** next to a saved text to change or delete it, or use **Manage saved texts** in **Settings**. Changing a saved text does not change posts that already have it.
+
 **Kind,** for Facebook and Instagram: a normal post, a **Reel** (one video) or a **Story** (one photo or video, without your text).
 
 **LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.

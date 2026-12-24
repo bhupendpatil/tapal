@@ -83,6 +83,7 @@ type State struct {
 	Media    []Media         `json:"media"`
 	Ideas    []store.IdeaRow `json:"ideas"`
 	Posts    []*post.Post    `json:"posts"`
+	Snippets []store.Snippet `json:"snippets"`
 	X        XCosts          `json:"x"`
 }
 
@@ -126,6 +127,8 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /ideas/{id}/move", w.private(w.moveIdea))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
+	mux.HandleFunc("POST /snippets", w.private(w.saveSnippet))
+	mux.HandleFunc("DELETE /snippets/{id}", w.private(w.deleteSnippet))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
 	mux.HandleFunc("POST /settings/x-limit", w.private(w.saveXLimit))
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
@@ -172,7 +175,7 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 		http.Error(rw, u.msg, http.StatusBadRequest)
 		return
 	}
-	for _, known := range []error{store.ErrBusy, store.ErrCheck, store.ErrNoTarget, store.ErrNotFound, store.ErrSettled, store.ErrPosted, store.ErrPartOut, store.ErrNoLink, store.ErrNoComment, store.ErrOnly, store.ErrPast, store.ErrStale, store.ErrEdited} {
+	for _, known := range []error{store.ErrBusy, store.ErrCheck, store.ErrNoTarget, store.ErrNotFound, store.ErrSettled, store.ErrPosted, store.ErrPartOut, store.ErrNoLink, store.ErrNoComment, store.ErrOnly, store.ErrPast, store.ErrStale, store.ErrEdited, store.ErrTaken, store.ErrNoSnippet} {
 		if errors.Is(err, known) {
 			msg := known.Error()
 			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)
@@ -220,6 +223,9 @@ func (w *Web) state() (*State, error) {
 		return nil, err
 	}
 	if st.Ideas, err = w.Store.Ideas(); err != nil {
+		return nil, err
+	}
+	if st.Snippets, err = w.Store.Snippets(); err != nil {
 		return nil, err
 	}
 	if st.X.Spent, st.X.Cap, err = w.Store.Costs(time.Now()); err != nil {

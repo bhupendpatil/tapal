@@ -35,6 +35,8 @@ var (
 	ErrEdited    = errors.New("this post was changed in another window: copy what you need, then close and open it again")
 	ErrStale     = errors.New("these posts have changed meanwhile: close this window and try again")
 	ErrPast      = errors.New("on that day, the time of at least one post has already passed: pick a later day")
+	ErrTaken     = errors.New("another saved text already has this name: pick a different one")
+	ErrNoSnippet = errors.New("this saved text no longer exists")
 	ErrSettled   = errors.New("this is already settled: close this window to see the result")
 )
 

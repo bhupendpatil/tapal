@@ -71,6 +71,7 @@ var migrations = []string{
 	ALTER TABLE post_media ADD COLUMN part INTEGER NOT NULL DEFAULT 0`, // the texts of a chain after the first part, and where each file belongs
 	`CREATE TABLE costs (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, what TEXT NOT NULL, post_id INTEGER NOT NULL, amount INTEGER NOT NULL) STRICT;
 	CREATE INDEX costs_at ON costs (at)`, // what X charged; only ever added to, also when a post is deleted
+	`CREATE TABLE snippets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, text TEXT NOT NULL) STRICT`, // shortcut: capitals count as the same name only for A to Z, compare in Go if that confuses someone
 }
 
 func (s *Store) migrate() error {

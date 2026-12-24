@@ -1,13 +1,14 @@
 'use strict';
 // What the page knows, talking to the server, and the message bar.
 
-let posts = [], ideas = new Map(), files = new Map(), xCosts = { spent: 0, cap: 0 }, seen = '';
-function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, x }) {
-  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, x]); // the day, so "Today" is right after midnight
+let posts = [], ideas = new Map(), files = new Map(), snippets = [], xCosts = { spent: 0, cap: 0 }, seen = '';
+function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x }) {
+  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x]); // the day, so "Today" is right after midnight
   if (text === seen) return;
   seen = text;
   live = real;
   xCosts = x;
+  snippets = texts;
   $('practice').hidden = live;
   zone = home || hereZone();
   for (const a of accounts) if (ACC[a.id]) { ACC[a.id].who = a.name; ACC[a.id].usual = a.usual; ACC[a.id].expires = a.expires; }
