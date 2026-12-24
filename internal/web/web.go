@@ -118,6 +118,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /logout", w.logout)
 	mux.HandleFunc("GET /{$}", w.private(w.home))
 	mux.HandleFunc("GET /state", w.private(func(rw http.ResponseWriter, r *http.Request) error { return w.reply(rw, 0) }))
+	mux.HandleFunc("GET /log.csv", w.private(w.postedLog))
 	mux.HandleFunc("POST /posts", w.private(w.savePost))
 	mux.HandleFunc("POST /import", w.private(w.readFolder))
 	mux.HandleFunc("POST /ideas", w.private(w.addIdea))

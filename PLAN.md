@@ -391,6 +391,8 @@ Left: nothing.
 
 1. **Phone install, built:** icons, a manifest, and steps for each browser in the guide. **Left:** trying it on a real iPhone and a real Android phone.
 2. **Saved texts, built:** hashtags, an address or a signature under a name, put in at the cursor with two taps. One kind only, and nothing is added by itself. Posts hold plain text, so changing a saved text changes no post.
+3. **Posted log, built:** a CSV file at `/log.csv`, made from each target's `sent` copy, so later edits do not change it. Chains that stopped halfway are in it. Deleting a post takes it out. Answering "Yes, it is there" now keeps a copy of what was sent too. **Left:** opening it once in the real Excel and Google Sheets.
+4. **Duplicate warning, built:** same text, same platform, 30 days either way, with spaces and capitals evened out; of a chain, the first part. It never blocks. "Schedule all" schedules and then lists the repeats.
 
 ### Phase 0 checklist
 

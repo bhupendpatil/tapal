@@ -58,6 +58,27 @@ function issue(id, v = w, strict = tried) {
     return [`Part ${n}: ${bad[0]}`, 'Go to it', () => $('part-' + i).focus()];
   }
 }
+// Says where the same text went out or is planned within 30 days of this post. It only warns.
+// Of a chain, the first part counts: platforms compare one post at a time, and a last part such as "Follow for more" may come back.
+const REPEAT = 30 * 864e5;
+const wordsOn = (id, text, o) => kindOf(id, o) === 'Story' ? '' : text.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+function repeats(v = w) {
+  const found = new Map();
+  for (const id of v.acc) {
+    const mine = wordsOn(id, textOf(id, v), v.options);
+    let near;
+    for (const p of mine ? posts : []) {
+      const t = p.targets[id], out = t?.sent, date = out ? out.at : p.date, far = Math.abs(date - v.date);
+      if (!t || p.id === v.id || p.status === 'draft' || !out && ['failed', 'missed'].includes(t.status) || far > REPEAT || far >= near?.far) continue;
+      if (wordsOn(id, out ? out.text : textOf(id, p), out ? out.options : p.options) !== mine) continue;
+      near = { far, says: [out || t.status === 'published' ? 'already went out on' : t.status === 'unknown' ? 'may already be on' : 'is already planned for', when(date)] };
+    }
+    if (near) found.set(near.says.join(), [...near.says, [...(found.get(near.says.join())?.[2] || []), ACC[id].name]]);
+  }
+  const list = [...found.values()];
+  return list.map(([what, date, names]) => `The same text ${what} ${new Intl.ListFormat('en').format(names)} (${date}).`).join(' ')
+    + (list.length ? ` ${list.some(l => l[2].includes('X')) ? 'X refuses' : 'Platforms can refuse or hide'} repeats, so change a few words.` : '');
+}
 // Cuts a text into parts that fit: between paragraphs if possible, then sentences, lines and words.
 function pieces(id, text) {
   const out = [];

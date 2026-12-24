@@ -25,7 +25,7 @@
   <section id="month" aria-label="Month" hidden></section>
   <nav id="strip" aria-label="Next two weeks"></nav>
   <div id="feed"></div>
-  <form method="post" action="/logout"><a class="link" href="/guide">Guide</a> <button id="settings" class="link" type="button">Settings</button> <button class="link">Log out</button></form>
+  <form method="post" action="/logout"><a class="link" href="/guide">Guide</a> <a class="link" href="/log.csv">Posted log</a> <button id="settings" class="link" type="button">Settings</button> <button class="link">Log out</button></form>
 </main>
 
 <dialog id="composer" aria-label="Write a post">
@@ -44,7 +44,8 @@
       <div class="write">
         <div id="c-acc" role="group" aria-label="Post to"></div>
         <div id="c-issue" class="issue" tabindex="-1" hidden></div>
-        <textarea id="c-text" aria-label="Post text" placeholder="What do you want to post?"></textarea>
+        <p id="c-same" role="status"></p>
+        <textarea id="c-text" aria-label="Post text" aria-describedby="c-same" placeholder="What do you want to post?"></textarea>
         <ul id="c-media" aria-label="Attached files"></ul>
         <div class="tools">
           <button id="c-add" class="pill" type="button">+ Photo, video or PDF</button>

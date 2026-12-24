@@ -58,19 +58,22 @@ function ideaSheet(id) {
     pill('Edit name and notes', () => editIdea(id)), list.some(movable) && pill('Move to another day', () => ideaDay(id)), pill('Copy to another day', () => ideaDay(id, true)), cancel());
 }
 // Checks each draft as the composer would. Whatever is not ready stays a draft, with the reason.
+// A text that repeats is scheduled all the same, and the user is told.
 async function scheduleAll(id) {
   if (busy) return;
   busy = true;
-  const left = [];
+  const left = [], same = [];
   let n = 0;
   try {
     for (const p of ofIdea(id).filter(p => p.status === 'draft')) {
       const bad = p.acc.length ? p.acc.map(a => issue(a, p, true)).find(Boolean)?.[0] : 'No place to post is picked.';
       const why = p.date < now() ? 'Its time has already passed.' : bad;
-      try { if (why) throw new Error(why); await save(p); n++; } catch (e) { left.push([p, e.message]); }
+      try { if (why) throw new Error(why); const again = repeats(p), q = await save(p); n++; if (again) same.push([q, again]); } catch (e) { left.push([p, e.message]); }
     }
   } finally { busy = false; }
-  if (!left.length) { $('sheet').close(); return toast(`Scheduled ${n} ${n === 1 ? 'post' : 'posts'}.`); }
-  sheet(n ? `Scheduled ${n}. ${left.length} still to fix` : 'Nothing was scheduled',
-    left.map(([p, why]) => h('div', { class: 'todo' }, h('strong', {}, `${p.acc.map(a => ACC[a].name).join(', ') || 'No place'}, ${when(p.date)}`), h('p', {}, why), pill('Fix it', closing(() => compose(p, p))))), cancel());
+  const done = `Scheduled ${n} ${n === 1 ? 'post' : 'posts'}`;
+  if (!left.length && !same.length) { $('sheet').close(); return toast(done + '.'); }
+  const row = label => ([p, why]) => h('div', { class: 'todo' }, h('strong', {}, `${p.acc.map(a => ACC[a].name).join(', ') || 'No place'}, ${when(p.date)}`), h('p', {}, why), pill(label, closing(() => compose(p, p))));
+  sheet(!n ? 'Nothing was scheduled' : left.length ? `Scheduled ${n}. ${left.length} still to fix` : done,
+    left.map(row('Fix it')), same.length > 0 && h('p', {}, `${same.length === 1 ? 'This one is' : 'These are'} scheduled, but the text repeats:`), same.map(row('Change it')), cancel());
 }

@@ -8,6 +8,7 @@ Not installed yet? Start with the [README](README.md).
 - [A simple weekly routine](#a-simple-weekly-routine)
 - [Writing a post](#writing-a-post)
 - [Moving, copying and deleting](#moving-copying-and-deleting)
+- [The posted log](#the-posted-log)
 - [Importing from folders](#importing-from-folders)
 - [When something needs you](#when-something-needs-you)
 - [Tapal on your home screen](#tapal-on-your-home-screen)
@@ -99,6 +100,8 @@ Tapal cannot put the two labels on an Instagram Story, so it stops you there ins
 
 **Video cover, PDF title, Threads topic.** These show up when they apply. Threads and X do not take a video cover.
 
+**Same text twice.** Tapal warns you when the same text already went out on the same platform, or is planned there, within 30 days before or after your post. Platforms can refuse or hide repeats, and X refuses them. You can still schedule it. Small differences in spaces and capital letters do not count, and the same text on two platforms is fine. Of a chain, Tapal compares the first part.
+
 **X costs money.** X charges for each post made through an app: about $0.015, or $0.20 with a link. A first reply is charged like a post of its own, and alt text costs $0.005 for each picture. Connecting costs about $0.01. X does not say what it takes for a link, so Tapal counts any word with a dot in the middle, such as youtu.be. Tapal shows an estimate as you write, and warns you if it is more than you have left this month.
 
 **A monthly limit for X.** It starts at $5, and you can change it in **Settings**, under **X costs**. A post that would go over the limit is stopped, and Tapal tells you. With a limit of 0, nothing goes out on X. You also see there what you spent this month. That is Tapal's own estimate: the console of X has the real figure.
@@ -109,11 +112,24 @@ Tap **⋯** on a post to move, duplicate or delete it. On a computer you can als
 
 Posts from one idea share a card. Tap it to see them all, and to:
 
-- **Schedule all drafts.** What is not ready stays a draft, and Tapal says why.
+- **Schedule all drafts.** What is not ready stays a draft, and Tapal says why. It also tells you if a text repeats an earlier one.
 - **Move to another day** or **Copy to another day.** Posts keep their times and their distance from each other. Copies are drafts.
 - **Edit name and notes.** Notes are for you and are never posted.
 
 Nothing can be scheduled in the past. Deleting a post in Tapal does not remove it from the platform.
+
+## The posted log
+
+Tap **Posted log** at the bottom of the home page to download a list of everything that went out, newest first. It is a CSV file, which opens in Excel, Google Sheets and similar programs.
+
+- Each line is one post on one platform, with its date, time, idea, kind, text, files, link and first comment.
+- It shows what was really sent, even if you changed the post in Tapal afterwards.
+- A chain that stopped halfway is in it, with the parts that are out. Posts that failed or were missed are not. One that says **Check this** comes in once you tell Tapal that it is there.
+- Times are in the time zone from **Settings**.
+- Deleting a post in Tapal also takes it out of the log. Download the log first if you want to keep a record.
+- In practice mode, the file name and every line say that these are practice posts.
+- A text that starts with a sign such as `=`, `+`, `-` or `@` gets a `'` in front, so that no program runs it as a formula.
+- If Excel puts everything in one column, open an empty sheet and choose **Data**, then **From Text/CSV**.
 
 ## Importing from folders
 

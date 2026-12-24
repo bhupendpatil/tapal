@@ -265,10 +265,12 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 			why = fmt.Sprintf("Only the first %d of %d parts went out.", len(out), len(parts))
 		case !wasPosted:
 			to, why = Failed, "You checked, and it was not there."
-		case len(parts) > 1 && len(out) < len(parts):
+		case len(out) < len(parts):
 			sent := t.Sent.With(parts[len(out)], p.Alt, p.Date, p.Options)
 			if len(out)+1 < len(parts) {
 				to, why = Failed, NoLink
+			} else {
+				sent.Comment = p.Comment
 			}
 			copy, err := json.Marshal(sent)
 			if err != nil {

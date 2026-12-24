@@ -8,7 +8,7 @@ import (
 
 func TestLogin(t *testing.T) {
 	c, w := newClient(t)
-	for _, p := range [][2]string{{"GET", "/state"}, {"POST", "/posts"}, {"DELETE", "/posts/1"}, {"POST", "/posts/1/resolve"}, {"POST", "/media"}, {"GET", "/media/x.jpg"}} {
+	for _, p := range [][2]string{{"GET", "/state"}, {"GET", "/log.csv"}, {"POST", "/posts"}, {"DELETE", "/posts/1"}, {"POST", "/posts/1/resolve"}, {"POST", "/media"}, {"GET", "/media/x.jpg"}} {
 		c.want(c.do(p[0], p[1], "{}"), 401, "log in")
 	}
 	if loc := c.login("wrong").Header().Get("Location"); loc != "/login?wrong" || c.cookie != nil {

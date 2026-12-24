@@ -239,6 +239,8 @@ function look() {
   const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.'];
   $('c-issue').hidden = !bad;
   $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], bad[2])].filter(Boolean) : []));
+  const again = repeats();
+  if ($('c-same').textContent !== again) { $('c-same').textContent = again; $('c-same').className = again && 'issue'; } // read aloud only when it changes
   $('c-cost').hidden = !w.acc.includes('x');
   const cost = xCost(textOf('x'), w.comment, w.media.filter(m => m.kind === 'image' && altOf(w, m).trim()).length), { spent, cap } = xCosts;
   const month = d => d.toLocaleDateString('sv-SE', { timeZone: zone }).slice(0, 7), over = cost > cap ? `Your limit is ${usd(cap)} for a whole month, so it would be stopped. You can raise it in Settings.`

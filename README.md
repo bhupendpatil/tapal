@@ -28,6 +28,8 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 - Two weeks at a glance, a month view, and dragging posts to another day
 - Usual posting times for each platform
+- A warning when the same text already went out on a platform, or is planned there
+- A log of everything that went out, for Excel or Google Sheets
 - Ideas: posts that belong together, to schedule, move or copy at once
 - Import a whole month from [folders on your computer](GUIDE.md#importing-from-folders)
 
