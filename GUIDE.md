@@ -13,6 +13,7 @@ Not installed yet? Start with the [README](README.md).
 - [When something needs you](#when-something-needs-you)
 - [Tapal on your home screen](#tapal-on-your-home-screen)
 - [Getting alerts on your phone](#getting-alerts-on-your-phone)
+- [Reminders](#reminders)
 - [What each platform takes](#what-each-platform-takes)
 - [Preparing Facebook](#preparing-facebook)
 - [Preparing Instagram](#preparing-instagram)
@@ -114,7 +115,7 @@ Posts from one idea share a card. Tap it to see them all, and to:
 
 - **Schedule all drafts.** What is not ready stays a draft, and Tapal says why. It also tells you if a text repeats an earlier one.
 - **Move to another day** or **Copy to another day.** Posts keep their times and their distance from each other. Copies are drafts.
-- **Edit name and notes.** Notes are for you and are never posted.
+- **Edit name and notes.** Notes are for you and are never posted. They show again while you write, and on the day itself.
 
 Nothing can be scheduled in the past. Deleting a post in Tapal does not remove it from the platform.
 
@@ -224,7 +225,7 @@ Tapal can have its own icon on your phone or computer, like an app. It is still 
 1. Tap the menu with the three dots.
 2. Choose **Install and create shortcut** or **Add to Home screen**, then **Install** if it is offered.
 
-Chrome opens Tapal in its own window only if the address starts with `https://`. With an `http://` address you get an icon that opens Tapal in Chrome, and everything works there too. Firefox on Android always does it that way.
+Chrome opens Tapal in its own window only if the address starts with `https://`. With an `http://` address you get an icon that opens Tapal in Chrome, and everything works there too.
 
 **To get an `https://` address,** which only your own devices can open
 
@@ -261,6 +262,19 @@ Tapal can send you a message when a post fails, is missed or needs a look, when 
 Tapal can only send alerts while it is running. If the computer is off, you hear about missed posts once it is back.
 
 **Check setup** also tests your platform keys and logins, and says what to do about each problem. Tapal looks at your logins by itself once a day.
+
+## Reminders
+
+Tapal can send two kinds of reminders to the same address as your alerts. Both are off until you turn them on in **Settings**, under **Reminders**. If there is no address yet, [set one up first](#getting-alerts-on-your-phone).
+
+- **Answer comments.** An hour after a post is out, a message says on which platforms. Posts that went out together share one message. Stories have no comments, so they are left out.
+- **Read your notes.** When an idea with notes has scheduled posts that day, a message comes at 9:00 in your time zone, or an hour before the first post if that is earlier. If you schedule such a post later that morning, it comes straight away.
+
+A reminder never says what is in a post or a note, and it has no link to the post, because it may pass through someone else's server.
+
+Each reminder comes once. One that is more than three hours late is dropped, so there is no pile of old ones after Tapal was off.
+
+Your notes also show in Tapal itself: under **Before posting** when you open a post or its idea, and on the home page on the day.
 
 ## What each platform takes
 

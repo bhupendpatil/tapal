@@ -259,15 +259,15 @@ SQLite in the data folder, with media beside it. This is the target; `internal/s
 | Table | Holds |
 |---|---|
 | `accounts` | platform, name, platform ID, encrypted tokens, expiry, scopes, usual time |
-| `ideas` | name, notes, the folder it was imported from |
+| `ideas` | name, notes, the folder it was imported from, the last day its notes were told |
 | `posts` | idea, text, texts of the later chain parts, first comment, options, scheduled time, draft flag, revision |
 | `post_media` | post, chain part, file, order, role (attachment or cover), alt text. One place, so cleaning up can never delete a cover |
-| `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, comment status, copy of what was sent (for a chain, as far as it is out) |
+| `targets` | post, account, kind (post, Reel, Story), status, error, tries, platform's post ID, link, prepare state and IDs, attempt time, comment status, copy of what was sent (for a chain, as far as it is out), whether its reminder was sent |
 | `costs` | X charges by date; only ever added to |
 | `media` | random file name, original name, type, size, width, height, length |
 | `slots` | account, weekday, time |
 | `snippets` | saved texts: a unique name, and hashtags, an address or a signature |
-| `settings` | mock or live, time zone, X cap |
+| `settings` | mock or live, time zone, X cap, since when each reminder is on |
 | `sessions` | hashed login session, expiry |
 
 Accounts have real IDs, so two accounts on one platform are possible later. Targets are changed in place, never deleted and made again. The `posts` table is never rebuilt, because that would delete its targets.
@@ -393,6 +393,8 @@ Left: nothing.
 2. **Saved texts, built:** hashtags, an address or a signature under a name, put in at the cursor with two taps. One kind only, and nothing is added by itself. Posts hold plain text, so changing a saved text changes no post.
 3. **Posted log, built:** a CSV file at `/log.csv`, made from each target's `sent` copy, so later edits do not change it. Chains that stopped halfway are in it. Deleting a post takes it out. Answering "Yes, it is there" now keeps a copy of what was sent too. **Left:** opening it once in the real Excel and Google Sheets.
 4. **Duplicate warning, built:** same text, same platform, 30 days either way, with spaces and capitals evened out; of a chain, the first part. It never blocks. "Schedule all" schedules and then lists the repeats.
+5. **Reminders, built:** two switches in Settings, both off at first. Answer comments: an hour after a post is out. Read your notes: at 9:00, or an hour before the first post if that is earlier. They go to the alert address, without post text, notes, idea names or links. Never sent twice, so one whose delivery is unclear is lost, and one that is three hours late is dropped. Notes also show while writing and on the home page on the day.
+6. **Queue, recurring posts and API:** not built. They come if they are missed.
 
 ### Phase 0 checklist
 

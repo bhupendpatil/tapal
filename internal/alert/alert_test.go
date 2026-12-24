@@ -1,11 +1,14 @@
 package alert
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/bhupendpatil/tapal/internal/post"
 )
 
 type fakeNet func(*http.Request) (*http.Response, error)
@@ -42,16 +45,27 @@ func TestTo(t *testing.T) {
 	}
 	http.DefaultTransport = old
 
-	srv := httptest.NewServer(http.NotFoundHandler())
-	send, err := To(srv.URL + "/secret")
+	// Only an error that is a RetryLater promises that nothing arrived.
+	var later post.RetryLater
+	busy := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) { rw.WriteHeader(502) }))
+	defer busy.Close()
+	send, err := To(busy.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := send(t.Context(), "x"); err == nil || !strings.Contains(err.Error(), "404") {
+	if err := send(t.Context(), "x"); err == nil || errors.As(err, &later) {
+		t.Error(err)
+	}
+
+	srv := httptest.NewServer(http.NotFoundHandler())
+	if send, err = To(srv.URL + "/secret"); err != nil {
+		t.Fatal(err)
+	}
+	if err := send(t.Context(), "x"); err == nil || !strings.Contains(err.Error(), "404") || !errors.As(err, &later) {
 		t.Error(err)
 	}
 	srv.Close()
-	if err := send(t.Context(), "x"); err == nil || strings.Contains(err.Error(), "secret") {
+	if err := send(t.Context(), "x"); err == nil || strings.Contains(err.Error(), "secret") || !errors.As(err, &later) {
 		t.Error(err)
 	}
 }

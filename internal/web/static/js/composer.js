@@ -17,6 +17,10 @@ function compose(from = {}, post = null) {
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   $('c-more').open = !!(w.options.connections || w.options.noReposts);
   $('c-meta').open = !!(w.options.reelsOnly || w.options.ai || w.options.paid || w.options.replies);
+  const notes = ideas.get(w.idea)?.notes;
+  $('c-notes').hidden = !notes;
+  $('c-notes').open = true;
+  $('c-notes').querySelector('p').textContent = notes || '';
   $('c-saved').textContent = '';
   drawWhen();
   mode('write');

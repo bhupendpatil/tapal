@@ -256,8 +256,13 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 			return ErrSettled
 		}
 		var platform string
-		if err := tx.QueryRow(`SELECT platform FROM accounts WHERE id = ?`, account).Scan(&platform); err != nil {
+		var attempt int64
+		if err := tx.QueryRow(`SELECT a.platform, t.attempt_at FROM targets t JOIN accounts a ON a.id = t.account_id WHERE t.post_id = ? AND a.id = ?`, id, account).Scan(&platform, &attempt); err != nil {
 			return err
+		}
+		at := p.Date
+		if attempt > 0 {
+			at = time.UnixMilli(attempt)
 		}
 		parts, to, why := p.Parts(account, platform), Published, ""
 		switch {
@@ -266,7 +271,7 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		case !wasPosted:
 			to, why = Failed, "You checked, and it was not there."
 		case len(out) < len(parts):
-			sent := t.Sent.With(parts[len(out)], p.Alt, p.Date, p.Options)
+			sent := t.Sent.With(parts[len(out)], p.Alt, at, p.Options)
 			if len(out)+1 < len(parts) {
 				to, why = Failed, NoLink
 			} else {

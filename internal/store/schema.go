@@ -72,6 +72,8 @@ var migrations = []string{
 	`CREATE TABLE costs (id INTEGER PRIMARY KEY, at INTEGER NOT NULL, what TEXT NOT NULL, post_id INTEGER NOT NULL, amount INTEGER NOT NULL) STRICT;
 	CREATE INDEX costs_at ON costs (at)`, // what X charged; only ever added to, also when a post is deleted
 	`CREATE TABLE snippets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, text TEXT NOT NULL) STRICT`, // shortcut: capitals count as the same name only for A to Z, compare in Go if that confuses someone
+	`ALTER TABLE targets ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE ideas ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0`, // of a post: 1 once told; of an idea: the end of the last day that was told
 }
 
 func (s *Store) migrate() error {

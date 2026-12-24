@@ -82,10 +82,22 @@ const xSection = () => [h('h3', {}, 'X costs'), h('p', { id: 's-spent' }, spentS
   h('p', {}, "This is Tapal's own estimate. The console of X has the real figure. Posts that would go over your limit are stopped. With a limit of 0, nothing goes out on X.", !live && ' Tapal is in practice mode, so posts cost nothing. Connecting X costs about $0.01.'),
   h('label', { class: 'field' }, 'Monthly limit in dollars', h('input', { id: 's-limit', type: 'number', inputmode: 'decimal', min: 0, max: 10000, step: 0.01, value: (xCosts.cap / 1e6).toFixed(2) })),
   pill('Save limit', () => saveLimit().then(() => toast('Limit saved.'), tell))];
+function reminder(what, name, say) {
+  const box = h('input', { type: 'checkbox', checked: remind[what], disabled: !alerts && !remind[what], onchange: async () => {
+    try { apply((await api('POST', '/settings/reminder', { what, on: box.checked })).state); toast(box.checked ? 'Reminder is on.' : 'Reminder is off.', null, null, 2); } catch (e) { box.checked = !box.checked; tell(e); }
+  } });
+  return h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, name), h('small', {}, say)));
+}
+const reminders = () => [h('h3', {}, 'Reminders'),
+  alerts ? h('p', {}, 'They go where your alerts go, and never say what is in a post or a note.')
+    : h('p', { id: 's-no-alerts' }, 'Reminders need an address to go to, and there is none yet. Put one in .env after TAPAL_ALERT_URL, and restart Tapal. ', h('a', { class: 'link', href: '/guide#getting-alerts-on-your-phone' }, 'See how')),
+  h('div', { class: 'picks' }, reminder('comments', 'Answer comments', 'An hour after a post is out'), reminder('notes', 'Read your notes', 'In the morning, when an idea with notes has posts that day'))];
 function settings() {
   const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
   const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
   const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}` })]);
+  const was = pick.value;
+  const leave = f => () => pick.value !== was || $('s-limit').value !== $('s-limit').defaultValue || times.some(([id, el]) => el.value !== (ACC[id].usual || '') || el.validity.badInput) ? toast('You changed a setting. Tap Save first.') : f();
   sheet('Settings',
     h('label', { class: 'field' }, 'Time zone', pick),
     awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
@@ -93,8 +105,9 @@ function settings() {
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
     meta('fb'), meta('ig'), login('th'), login('x'), login('li'), login('lp'),
     xSection(),
-    h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', savedSheet),
-    h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
+    h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', leave(savedSheet)),
+    reminders(),
+    h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', leave(checkSetup)),
     pill('Save', async () => {
       if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');
       try { if ($('s-limit').value !== $('s-limit').defaultValue || $('s-limit').validity.badInput) await saveLimit(); apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }

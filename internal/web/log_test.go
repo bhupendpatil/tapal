@@ -134,13 +134,34 @@ func TestPostedLogLeavesOutWhatIsUnsure(t *testing.T) {
 	if len(rows) != 2 || rows[1][4] != "Chain, 2 of 3 parts" || rows[1][5] != "one\n\ntwo" || rows[1][10] != "Only the first 2 of 3 parts went out so far. No." {
 		t.Fatalf("%q", rows)
 	}
+	// The time is when it was sent, not when it was due.
+	_, err := r.Store.DB.Exec(`UPDATE posts SET run_at = run_at - 7200000 WHERE id = ?`, lost.ID)
+	r.Must(err)
 	// The user looked: one is there after all, and the chain stays as it is.
 	r.Must(r.Store.Resolve(lost.ID, "fb", true))
 	r.Must(r.Store.Resolve(chain.ID, "th", true))
+	var sent string
+	r.Must(r.Store.DB.QueryRow(`SELECT json_extract(sent, '$.at') FROM targets WHERE post_id = ?`, lost.ID).Scan(&sent))
+	if at, err := time.Parse(time.RFC3339, sent); err != nil || r.Clock.Sub(at) > 5*time.Minute {
+		t.Error("sent at", sent, err)
+	}
 	lost.Text, lost.Acc, lost.Date = "changed", []string{"x"}, r.Clock.Add(time.Hour)
 	r.Must(r.Store.SavePost(lost, false))
 	_, rows = c.log()
 	if len(rows) != 3 || rows[1][4] != "Chain, 2 parts" || rows[1][10] != "Only the first 2 of 3 parts went out." || rows[2][5] != "lost" || rows[2][8] != "a link" || rows[2][9] != "No" {
+		t.Fatalf("%q", rows)
+	}
+}
+
+// Before Tapal kept a copy when the user said "Yes, it is there", such a post had none.
+func TestPostedLogWithoutACopy(t *testing.T) {
+	c, _, r := logClient(t)
+	p := &post.Post{Text: "old", Comment: "more"}
+	r.Goes("fb", p)
+	_, err := r.Store.DB.Exec(`UPDATE targets SET sent = ''`)
+	r.Must(err)
+	_, rows := c.log()
+	if len(rows) != 2 || rows[1][5] != "old" || rows[1][8] != "more" || !strings.HasPrefix(rows[1][10], "Tapal kept no copy") {
 		t.Fatalf("%q", rows)
 	}
 }

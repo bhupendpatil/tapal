@@ -1,14 +1,16 @@
 'use strict';
 // What the page knows, talking to the server, and the message bar.
 
-let posts = [], ideas = new Map(), files = new Map(), snippets = [], xCosts = { spent: 0, cap: 0 }, seen = '';
-function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x }) {
-  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x]); // the day, so "Today" is right after midnight
+let posts = [], ideas = new Map(), files = new Map(), snippets = [], xCosts = { spent: 0, cap: 0 }, alerts = false, remind = {}, seen = '';
+function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x, alerts: canTell, remind: told }) {
+  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x, canTell, told]); // the day, so "Today" is right after midnight
   if (text === seen) return;
   seen = text;
   live = real;
   xCosts = x;
   snippets = texts;
+  alerts = canTell;
+  remind = told;
   $('practice').hidden = live;
   zone = home || hereZone();
   for (const a of accounts) if (ACC[a.id]) { ACC[a.id].who = a.name; ACC[a.id].usual = a.usual; ACC[a.id].expires = a.expires; }
@@ -47,10 +49,11 @@ const on = d => posts.filter(p => same(p.date, d)).sort((a, b) => a.date - b.dat
 /* Toast */
 let toastTimer;
 const bar = $('toast');
+const frontmost = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.body; // the sheet can be open over the composer
 function toast(msg, label, run, sec = 6) {
-  (document.querySelector('dialog[open]') || document.body).append(bar);
+  frontmost().append(bar);
   clearTimeout(toastTimer);
   bar.replaceChildren(h('div', {}, msg, label && pill(label, () => { bar.replaceChildren(); run(); })));
   toastTimer = setTimeout(() => bar.replaceChildren(), sec * 1000);
 }
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => (document.querySelector('dialog[open]') || document.body).append(bar));
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => frontmost().append(bar));

@@ -33,6 +33,11 @@ function pic(m, alt = '') {
 const TAG = { draft: 'Draft', publishing: 'Sending', published: 'Posted', missed: 'Missed', failed: 'Failed', unknown: 'Check this' };
 const BAD = ['missed', 'failed', 'unknown'];
 const which = (p, status) => new Intl.ListFormat('en').format(p.acc.filter(id => p.targets[id].status === status).map(id => ACC[id].name));
+// What the user wanted to remember on the day itself, until the posts are out.
+function noteOf(list) {
+  const notes = same(list[0].date, now()) && list.some(movable) && ideas.get(list[0].idea)?.notes.trim();
+  return notes && h('span', { class: 'words note' }, h('b', {}, 'Before posting: '), notes.slice(0, 300)); // the rest is one tap away
+}
 function card(p) {
   const el = h('article', { class: 'card', draggable: String(canMove(p)),
     ondragstart: e => { dragged = p; e.dataTransfer.setData('text/plain', p.text); el.classList.add('dragging'); },
@@ -40,7 +45,7 @@ function card(p) {
     p.media[0] && pic(p.media[0]),
     h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
       h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), tagOf(p), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
-      h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet'))),
+      h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet')), noteOf([p])),
     h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
   return el;
 }
@@ -65,7 +70,7 @@ function ideaCard(idea, list) {
     ondragend: () => { dragged = null; el.classList.remove('dragging'); } }, cover && pic(cover),
     h('a', { href: '#idea-' + idea.id, class: 'open', draggable: String(free), 'data-idea': idea.id, onclick: e => { e.preventDefault(); ideaSheet(idea.id); } },
       h('span', { class: 'words' }, h('strong', {}, idea.name)),
-      h('span', { class: 'meta' }, h('time', {}, [...new Set([list[0], list.at(-1)].map(p => clock(p.date)))].join(' to ')), h('span', { class: 'badges' }, [...new Set(list.flatMap(p => p.acc))].map(badge)), worst && tagOf(worst))));
+      h('span', { class: 'meta' }, h('time', {}, [...new Set([list[0], list.at(-1)].map(p => clock(p.date)))].join(' to ')), h('span', { class: 'badges' }, [...new Set(list.flatMap(p => p.acc))].map(badge)), worst && tagOf(worst)), noteOf(list)));
   return el;
 }
 

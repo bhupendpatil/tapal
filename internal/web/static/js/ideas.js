@@ -53,7 +53,7 @@ function ideaSheet(id) {
     h('ul', { class: 'rows' }, list.map(p => h('li', {}, h('button', { type: 'button', 'aria-label': `${p.acc.map(a => ACC[a].name).join(', ')}, ${when(p.date)}, ${TAG[p.status] || 'Scheduled'}`, onclick: closing(() => open(p)) },
       h('span', { class: 'badges' }, p.acc.map(badge)), h('span', {}, h('b', {}, when(p.date)), h('small', {}, [kindFor(p), p.text || p.media[0]?.name].filter(Boolean).join(' · '))),
       p.status === 'draft' && p.date < now() ? h('span', { class: 'tag bad' }, 'Past') : tagOf(p)), h('button', { type: 'button', class: 'round more', 'aria-label': `More for ${p.acc.map(a => ACC[a].name).join(', ')}, ${when(p.date)}`, onclick: () => menu(p) }, '⋯')))),
-    idea.notes && h('details', { open: drafts.length > 0 }, h('summary', {}, 'Before posting'), h('p', { class: 'notes' }, idea.notes)),
+    idea.notes && h('details', { open: list.some(movable) }, h('summary', {}, 'Before posting'), h('p', { class: 'notes' }, idea.notes)),
     drafts.length > 0 && pill(drafts.length > 1 ? `Schedule all ${drafts.length} drafts` : 'Schedule the draft', () => scheduleAll(id), 'primary'),
     pill('Edit name and notes', () => editIdea(id)), list.some(movable) && pill('Move to another day', () => ideaDay(id)), pill('Copy to another day', () => ideaDay(id, true)), cancel());
 }

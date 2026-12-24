@@ -16,6 +16,7 @@ import (
 
 // To sends messages to a web address: a Discord or Slack webhook, or anything that takes plain text, such as an ntfy topic.
 // The address is a secret, because whoever has it can send there, so no error contains it.
+// A post.RetryLater means that the message certainly did not arrive. After any other error it may have.
 func To(address string) (func(context.Context, string) error, error) {
 	u, err := url.Parse(address)
 	if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
@@ -47,11 +48,15 @@ func To(address string) (func(context.Context, string) error, error) {
 		req.Header.Set("Content-Type", kind)
 		res, err := client.Do(req)
 		if err != nil {
-			return post.WithoutURL(err)
+			return post.SendError("the alert address", post.WithoutURL(err))
 		}
 		res.Body.Close()
 		if res.StatusCode/100 != 2 {
-			return fmt.Errorf("the alert address answered %d", res.StatusCode)
+			err := fmt.Errorf("the alert address answered %d", res.StatusCode)
+			if res.StatusCode < 500 {
+				return post.RetryLater{Reason: err.Error()}
+			}
+			return err
 		}
 		return nil
 	}, nil

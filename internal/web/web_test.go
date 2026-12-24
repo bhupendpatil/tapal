@@ -1,6 +1,7 @@
 package web
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -159,4 +160,19 @@ func TestXPostOverTheWholeLimit(t *testing.T) {
 	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":"A cat"}`)), 400, "$0.02 ")
 	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":" "}`)), 200, "")
 	c.want(c.do("POST", "/posts", x("hi", `,"media":[2],"alt":{"2":"A film"}`)), 200, "")
+}
+
+func TestReminderSettings(t *testing.T) {
+	c, w := newClient(t)
+	const path = "/settings/reminder"
+	c.want(c.do("POST", path, `{"what":"notes","on":true}`), 401, "")
+	c.login("correct horse")
+	c.want(c.do("GET", "/state", ""), 200, `"alerts":false,"remind":{"comments":false,"notes":false}`)
+	c.want(c.do("POST", path, `{"what":"notes","on":true}`), 400, "TAPAL_ALERT_URL")
+	w.Alert = func(context.Context, string) error { return nil }
+	c.want(c.do("POST", path, `{"what":"notes","on":true}`), 200, `"alerts":true,"remind":{"comments":false,"notes":true}`)
+	c.want(c.do("POST", path, `{"what":"comments","on":true}`), 200, `"remind":{"comments":true,"notes":true}`)
+	c.want(c.do("POST", path, `{"what":"mode","on":false}`), 400, "does not know")
+	w.Alert = nil // off still works without an address
+	c.want(c.do("POST", path, `{"what":"notes","on":false}`), 200, `"alerts":false,"remind":{"comments":true,"notes":false}`)
 }

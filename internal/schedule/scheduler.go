@@ -39,6 +39,9 @@ type Scheduler struct {
 
 	alerting atomic.Bool
 	quiet    atomic.Int64 // no alert before this time
+
+	reminding atomic.Bool
+	remindAt  atomic.Int64 // no reminder before this time
 }
 
 // Recover must run once at start-up, before the first Tick. Anything still marked as
@@ -88,6 +91,9 @@ func (s *Scheduler) Wait() { s.wg.Wait() }
 func (s *Scheduler) Tick() error {
 	if err := s.alerts(); err != nil {
 		log.Printf("alerts: %v", err) // never a reason to hold back posts
+	}
+	if err := s.remind(); err != nil {
+		log.Printf("reminders: %v", err)
 	}
 	now := s.Now()
 	if _, err := s.Store.DB.Exec(`UPDATE targets SET status = ?, error = ? WHERE status = ? AND next_try < ? AND prep <> 'preparing'

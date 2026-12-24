@@ -180,7 +180,9 @@ dialog::backdrop { background: #2d1b1680; }
 .pick small { display: block; color: var(--muted); }
 .pick input { width: 1.25rem; height: 1.25rem; flex: none; accent-color: var(--red); }
 .pick .badges { flex-wrap: wrap; max-width: 5.4rem; justify-content: flex-end; }
-.notes { white-space: pre-wrap; margin-top: .5rem; }
+.notes { white-space: pre-wrap; margin-top: .5rem; overflow-wrap: anywhere; }
+.note { color: var(--muted); font-size: .95rem; }
+#c-notes { margin-bottom: 1.25rem; }
 summary { font-weight: 700; cursor: pointer; }
 .doc { padding: .7rem 1rem; background: var(--soft); font-weight: 700; }
 .pv-story { max-width: 19rem; margin: 0 auto; }
@@ -273,6 +275,7 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 #toast div { display: flex; align-items: center; gap: 1rem; min-height: 3.5rem; padding: .4rem .5rem .4rem 1.4rem; border-radius: 2rem; background: var(--ink); color: var(--bg); font-weight: 600; }
 #toast div:not(:has(button)) { padding-right: 1.4rem; }
 #toast .pill { background: var(--bg); color: var(--ink); box-shadow: none; }
+#toast { pointer-events: none; } #toast button { pointer-events: auto; } /* it can lie over the button below */
 
 /* Motion and small screens */
 @media (prefers-reduced-motion: no-preference) {

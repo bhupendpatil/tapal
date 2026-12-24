@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"path/filepath"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -108,6 +109,23 @@ func (s *Store) SaveSettings(zone string, usual map[string]string) error {
 		}
 		return nil
 	})
+}
+
+// Reminders returns since when each kind is on, or 0 if it is off. What was due before then is not told.
+func (s *Store) Reminders() (comments, notes int64, err error) {
+	err = s.DB.QueryRow(`SELECT coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'remind_comments'), 0),
+		coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'remind_notes'), 0)`).Scan(&comments, &notes)
+	return comments, notes, err
+}
+
+// SetReminder turns "comments" or "notes" on or off.
+func (s *Store) SetReminder(what string, on bool, now time.Time) error {
+	if !on {
+		_, err := s.DB.Exec(`DELETE FROM settings WHERE key = ?`, "remind_"+what)
+		return err
+	}
+	_, err := s.DB.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)`, "remind_"+what, fmt.Sprint(now.UnixMilli()))
+	return err
 }
 
 func (s *Store) Close() error { return s.DB.Close() }

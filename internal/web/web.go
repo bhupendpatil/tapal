@@ -85,6 +85,14 @@ type State struct {
 	Posts    []*post.Post    `json:"posts"`
 	Snippets []store.Snippet `json:"snippets"`
 	X        XCosts          `json:"x"`
+	Alerts   bool            `json:"alerts"` // there is an address to send to
+	Remind   Remind          `json:"remind"`
+}
+
+// Remind says which reminders are on.
+type Remind struct {
+	Comments bool `json:"comments"`
+	Notes    bool `json:"notes"`
 }
 
 // XCosts is in millionths of a dollar.
@@ -132,6 +140,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("DELETE /snippets/{id}", w.private(w.deleteSnippet))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
 	mux.HandleFunc("POST /settings/x-limit", w.private(w.saveXLimit))
+	mux.HandleFunc("POST /settings/reminder", w.private(w.saveReminder))
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
 	mux.HandleFunc("POST "+connectPath, w.private(w.connect(w.profile)))
 	mux.HandleFunc("GET "+connectPath, w.private(w.connected(w.profile)))
@@ -188,7 +197,7 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 }
 
 func (w *Web) state() (*State, error) {
-	st := &State{Live: w.Live, Accounts: []Account{}, Media: []Media{}}
+	st := &State{Live: w.Live, Alerts: w.Alert != nil, Accounts: []Account{}, Media: []Media{}}
 	rows, err := w.Store.DB.Query(`SELECT id, platform, name, usual, expires_at FROM accounts ORDER BY rowid`)
 	if err != nil {
 		return nil, err
@@ -232,6 +241,11 @@ func (w *Web) state() (*State, error) {
 	if st.X.Spent, st.X.Cap, err = w.Store.Costs(time.Now()); err != nil {
 		return nil, err
 	}
+	comments, notes, err := w.Store.Reminders()
+	if err != nil {
+		return nil, err
+	}
+	st.Remind = Remind{comments > 0, notes > 0}
 	st.Posts, err = w.Store.Posts()
 	return st, err
 }
@@ -330,6 +344,26 @@ func (w *Web) saveXLimit(rw http.ResponseWriter, r *http.Request) error {
 		return userError{"The limit for X is an amount in dollars from 0 to 10000, such as 5 or 7.50."}
 	}
 	if err := w.Store.SetCap(int64(math.Round(*in.Limit*100)) * 10_000); err != nil {
+		return err
+	}
+	return w.reply(rw, 0)
+}
+
+func (w *Web) saveReminder(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		What string `json:"what"`
+		On   bool   `json:"on"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	switch {
+	case in.What != "comments" && in.What != "notes":
+		return userError{"Tapal does not know that reminder."}
+	case in.On && w.Alert == nil:
+		return userError{"Tapal has no address to send reminders to. Put one in .env after TAPAL_ALERT_URL, and restart Tapal."}
+	}
+	if err := w.Store.SetReminder(in.What, in.On, time.Now()); err != nil {
 		return err
 	}
 	return w.reply(rw, 0)

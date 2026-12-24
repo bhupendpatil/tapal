@@ -59,23 +59,27 @@ func (s *Scheduler) alerts() error {
 	return nil
 }
 
+// place is where the user is.
+func (s *Scheduler) place() (*time.Location, error) {
+	zone, err := s.Store.Zone()
+	if err != nil || zone == "" {
+		return time.Local, err
+	}
+	return time.LoadLocation(zone)
+}
+
+func platformName(platform string) string {
+	if platform == "lp" {
+		return "LinkedIn Page"
+	}
+	return media.Platforms[platform].Name
+}
+
 // news leaves out what the posts say, because an alert may pass through someone else's server.
 func (s *Scheduler) news() (lines []string, news []told, err error) {
-	zone, err := s.Store.Zone()
+	place, err := s.place()
 	if err != nil {
 		return nil, nil, err
-	}
-	place := time.Local
-	if zone != "" {
-		if place, err = time.LoadLocation(zone); err != nil {
-			return nil, nil, err
-		}
-	}
-	name := func(platform string) string {
-		if platform == "lp" {
-			return "LinkedIn Page"
-		}
-		return media.Platforms[platform].Name
 	}
 	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status, t.sent <> '' FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id
@@ -104,7 +108,7 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 		case comment == store.Failed:
 			what = "the post is out, but not its first comment"
 		}
-		lines = append(lines, fmt.Sprintf("- %s, %s: %s.", name(platform), time.UnixMilli(at).In(place).Format("2 Jan 15:04"), what))
+		lines = append(lines, fmt.Sprintf("- %s, %s: %s.", platformName(platform), time.UnixMilli(at).In(place).Format("2 Jan 15:04"), what))
 		news = append(news, told{`UPDATE targets SET alerted = ? WHERE id = ?`, id, status + " " + comment})
 	}
 	if err := rows.Err(); err != nil {
@@ -124,9 +128,9 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 		if err := logins.Scan(&id, &platform, &ends, &alerted); err != nil {
 			return nil, nil, err
 		}
-		about, line := fmt.Sprint("soon ", ends), fmt.Sprintf("- Your %s login ends on %s. Connect again in Settings.", name(platform), time.UnixMilli(ends).In(place).Format("2 Jan"))
+		about, line := fmt.Sprint("soon ", ends), fmt.Sprintf("- Your %s login ends on %s. Connect again in Settings.", platformName(platform), time.UnixMilli(ends).In(place).Format("2 Jan"))
 		if ends <= now.UnixMilli() {
-			about, line = fmt.Sprint("ended ", ends), fmt.Sprintf("- Your %s login has ended. Nothing goes out there until you connect again in Settings.", name(platform))
+			about, line = fmt.Sprint("ended ", ends), fmt.Sprintf("- Your %s login has ended. Nothing goes out there until you connect again in Settings.", platformName(platform))
 		}
 		if about != alerted {
 			lines, news = append(lines, line), append(news, told{`UPDATE accounts SET alerted = ? WHERE id = ?`, id, about})

@@ -146,6 +146,10 @@ func Restore(dir, from string, now time.Time, keepSchedule bool) error {
 		_, err = store.DB.Exec(`UPDATE targets SET prep = '', prep_state = '', check_at = 0`)
 	}
 	if err == nil {
+		// Reminders due since the backup was made may already have been sent.
+		_, err = store.DB.Exec(`UPDATE settings SET value = ? WHERE key IN ('remind_comments', 'remind_notes')`, fmt.Sprint(now.UnixMilli()))
+	}
+	if err == nil {
 		_, err = store.DB.Exec(`DELETE FROM sessions`)
 	}
 	if err == nil {

@@ -13,7 +13,7 @@ func TestMoveIdea(t *testing.T) {
 	r := testkit.New(t)
 	one, two := r.Add(time.Hour, false, "fb"), r.Add(26*time.Hour, true, "x")
 	other := r.Add(time.Hour, false, "fb")
-	_, err := r.Store.DB.Exec(`INSERT INTO ideas VALUES (1, 'i', '', ''); UPDATE posts SET idea_id = 1 WHERE id IN (?, ?)`, one.ID, two.ID)
+	_, err := r.Store.DB.Exec(`INSERT INTO ideas (id, name, notes, source) VALUES (1, 'i', '', ''); UPDATE posts SET idea_id = 1 WHERE id IN (?, ?)`, one.ID, two.ID)
 	r.Must(err)
 	day := 24 * time.Hour
 	r.Must(r.Store.MoveIdea(1, map[int64]time.Time{one.ID: one.Date.Add(day), two.ID: two.Date.Add(day)}, r.Clock))

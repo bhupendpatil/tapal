@@ -89,8 +89,12 @@ func logRows(st *State, place *time.Location) [][]string {
 	for _, p := range st.Posts {
 		for _, acc := range p.Acc {
 			t := p.Targets[acc]
-			if t.Sent == nil {
+			if t.Sent == nil && t.Status != store.Published {
 				continue
+			}
+			if t.Sent == nil { // the user said it was there, before Tapal kept a copy then
+				t.Sent = &post.Sent{At: p.Date, Text: p.Parts(acc, platforms[acc])[0].Text, Media: p.Media, Comment: p.Comment, Options: p.Options, More: p.Parts(acc, platforms[acc])[1:]}
+				t.Error = strings.TrimSpace("Tapal kept no copy of what was sent, so this is the post as it is now. " + t.Error)
 			}
 			s, platform, at := *t.Sent, platforms[acc], t.Sent.At.In(place)
 			parts, note := s.Parts(), t.Error
