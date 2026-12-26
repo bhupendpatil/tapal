@@ -79,19 +79,21 @@ function stopped(p) {
 }
 const handReply = (p, id) => id === 'x' && p.targets.x.comment === 'unknown' && !p.targets.x.url;
 // Everything shares one clipboard, so a slow copy must never land after a newer one.
-// Gives true once copied, false if that failed, and null if a newer copy took over.
+// kinds has a function for each type, and all of them are pasted together. Gives true once copied, false if that failed, and null if a newer copy took over.
 let copyTurn = 0, stopCopy = () => {}, lastCopy = Promise.resolve();
-async function copy(win, type, make) {
+async function copy(win, kinds) {
   const my = ++copyTurn, before = Promise.race([lastCopy, new Promise(go => setTimeout(go, 2000))]); // a closed window may never answer
   stopCopy();
-  const made = new Promise((yes, no) => { stopCopy = no; before.then(make).then(yes, no); });
-  made.catch(() => {});
-  const wrote = (async () => win.navigator.clipboard.write([new win.ClipboardItem({ [type]: made })]))(); // at once, while the click counts
+  const made = new Promise((yes, no) => { stopCopy = no; before.then(() => Promise.all(Object.values(kinds).map(make => make()))).then(yes, no); });
+  const each = Object.keys(kinds).map((type, i) => [type, made.then(all => all[i])]);
+  for (const [, one] of each) one.catch(() => {});
+  const wrote = (async () => win.navigator.clipboard.write([new win.ClipboardItem(Object.fromEntries(each))]))(); // at once, while the click counts
   lastCopy = wrote.catch(() => {});
   const ok = await wrote.then(() => true, () => false);
   return my === copyTurn ? ok : null;
 }
-const copyWords = (text, win = window) => copy(win, 'text/plain', () => new Blob([text], { type: 'text/plain' }));
+const plain = text => () => new Blob([text], { type: 'text/plain' });
+const copyWords = (text, win = window) => copy(win, { 'text/plain': plain(text) });
 const copyText = async (text, what = 'It') => { const ok = await copyWords(text); if (ok !== null) toast(ok ? `${what} is copied. Now paste it on X.` : 'Your browser did not copy it. Select the text and copy it yourself.'); };
 function checkComment(p, id) {
   const answer = there => async () => {
