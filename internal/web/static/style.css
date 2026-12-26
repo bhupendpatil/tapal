@@ -279,6 +279,7 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 #sheet h2 { font-size: 1.4rem; }
 #sheet-h:focus { outline: none; }
 #sheet .pill { width: 100%; }
+#sheet .why { display: grid; gap: .75rem; }
 .todo { background: var(--card); border-radius: var(--r-s); padding: 1rem; }
 .todo .pill { margin-top: .75rem; background: var(--soft); box-shadow: none; }
 .quote { color: var(--muted); overflow-wrap: anywhere; }

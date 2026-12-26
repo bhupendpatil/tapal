@@ -11,6 +11,17 @@ const face = (id, v) => id === 'x' && withReply(v) ? [withReply(v), ''] : [textO
 // What the user posts on X, in order: one post, or a thread. A reply that is apart goes last, unless the scheduler of X takes the post.
 const partsOnX = p => [{ text: face('x', p)[0], media: p.media }, ...p.more, ...(face('x', p)[1].trim() && !early(p) ? [{ text: p.comment.trim(), media: [] }] : [])];
 const markOnX = async p => apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true, reply: !!withReply(p) })).state);
+// What the menu offers for X. When its scheduler cannot take the post, it says why.
+function xChoice(p) {
+  if (early(p)) return pill('Schedule it on X', () => planOnX(p));
+  if (!ACC.x.hand || !p.acc.includes('x')) return;
+  if (p.status === 'draft') return h('div', { class: 'why' }, h('p', {}, 'This is a draft. To schedule it on X, open it and choose Schedule first.'), pill('Open the draft', closing(() => compose(p, p)), 'primary'));
+  if (p.targets.x?.status !== 'scheduled' || !p.more.length) return;
+  return h('div', { class: 'why' }, h('p', {}, 'This is a thread, and X can only schedule single posts. Tapal tells you when it is time. To let X post it by itself, open it and remove the further parts.'),
+    p.acc.every(id => id === 'x' || sent(p, id)) && pill('Post the thread on X now', async () => {
+      try { await postOnX(await save(p, { now: true })); } catch (e) { tell(e); }
+    }, 'primary'));
+}
 async function planOnX(p) {
   if (await floatOnX(p)) return $('sheet').close();
   onX(p, () => async () => {

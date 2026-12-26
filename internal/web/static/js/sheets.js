@@ -14,7 +14,7 @@ $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { const
 function menu(p) {
   sheet(when(p.date), h('p', { class: 'quote' }, p.text),
     p.idea > 0 && pill('Show the whole idea', () => ideaSheet(p.idea)),
-    early(p) && pill('Schedule it on X', () => planOnX(p)),
+    xChoice(p),
     canMove(p) && pill('Move to another day', () => mover(p)), pill('Duplicate', closing(() => duplicate(p))),
     p.status !== 'publishing' && pill('Delete', () => remove(p)), cancel());
 }
