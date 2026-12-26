@@ -435,16 +435,9 @@ Threads has its own keys and login, inside a Meta app. First do the steps in [Co
 1. Open [developers.facebook.com/apps](https://developers.facebook.com/apps/). If you made an app for Facebook, open it and add the use case **Access the Threads API**. Otherwise [make a new app](https://developers.facebook.com/apps/creation/) with that use case. A use case cannot be removed later.
 2. Open **Use cases**, then the Threads one, and choose **Add** next to these permissions: `threads_content_publish`, `threads_manage_replies` and `threads_read_replies`. `threads_basic` is there already.
 3. Open **Settings** in the menu of this use case, not the **App settings** of the whole app. Copy the **Threads app ID** and **Threads app secret** into your settings, after `THREADS_APP_ID=` and `THREADS_APP_SECRET=`. They differ from the ID and secret of the app itself.
-4. On the same page, under **Client OAuth Settings**, add the redirect URL. Threads sends you back to it after you log in. Which one depends on where Tapal runs:
-
-   | Tapal runs | Redirect URL |
-   |---|---|
-   | On your computer, or on a server without `https://` | `https://tapal.example/connect/threads`, exactly like this |
-   | At its own `https://` address, such as on Dokploy | The address in `TAPAL_BASE_URL`, followed by `/connect/threads`, such as `https://social.example.com/connect/threads` |
-
-   **Check setup** in Tapal's **Settings** shows the one your Tapal uses.
+4. On the same page, under **Client OAuth Settings**, add the redirect URL. Threads sends you back to it after you log in. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, such as on Dokploy, it is that address followed by `/connect/threads`, for example `https://social.example.com/connect/threads`. Otherwise it is `https://tapal.example/connect/threads`, exactly like this. **Check setup** in Tapal's **Settings** shows the one your Tapal uses.
 5. If Meta also wants a **Deauthorize callback URL**, use the same address. For **Data Deletion Requests URL**, use your [privacy page](#preparing-facebook). Choose **Save**, then look at the redirect URL again: Meta may have added a `/` at the end, and Tapal needs it without.
-6. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**. Do this for your own account too.
+6. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**, also if the app is yours.
 7. In Threads, open your [account settings](https://www.threads.com/settings/account), then **Website permissions**, and accept the invitation. Without this, Threads refuses to connect.
 8. Publish the app, as in [Preparing Facebook](#preparing-facebook), or others may not see your posts. As long as only you use it, as a tester, it needs no App Review.
 
@@ -558,24 +551,22 @@ To post to LinkedIn, you make your own LinkedIn app and connect your profile. Fi
 **Add the return address and copy the keys**
 
 1. Open the **Auth** tab and find the redirect URLs.
-2. Add `http://localhost:8080/connect/linkedin` exactly like this, with `localhost` and not `127.0.0.1`. This is the **redirect URL**: LinkedIn sends you back there after you log in. For Tapal on a server, see below.
+2. Add the **redirect URL**: LinkedIn sends you back there after you log in. For Tapal on your own computer it is `http://localhost:8080/connect/linkedin`, exactly like this, with `localhost` and not `127.0.0.1`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, such as on Dokploy, it is that address followed by `/connect/linkedin`, for example `https://social.example.com/connect/linkedin`. You can keep both in the list. Save it.
 3. Copy the **Client ID** into `.env` after `LINKEDIN_CLIENT_ID=`.
 4. Copy the **Client Secret** after `LINKEDIN_CLIENT_SECRET=`.
 
 **Connect your profile**
 
-1. Restart Tapal and open `http://localhost:8080`.
+1. Restart Tapal and open `http://localhost:8080`, or your own `https://` address.
 2. Open **Settings**, choose **Connect LinkedIn** and allow it on LinkedIn's page. You come back to Tapal, and it shows your name.
 
 LinkedIn logins last 60 days, so you will connect again about every two months. **Settings** shows the date.
 
-**Tapal on a server.** LinkedIn sends your browser back to `localhost`, so the server has to answer there while you connect. This has not been tried on many setups yet.
+**Tapal on a server without an `https://` address.** LinkedIn sends your browser back to `localhost`, so the server has to answer there while you connect. This has not been tried on many setups yet.
 
 1. On your own computer, stop any Tapal that runs there. Then run `ssh -L 8080:localhost:8080 root@<the server's address>` and leave it open. If the server refuses you, see the notes on `ssh` under [Preparing X](#preparing-x).
 2. Open `http://localhost:8080`. This is now the Tapal on your server. Connect LinkedIn there. A company Page works the same way.
 3. Close the window with the `ssh` command. Tapal on the server stays connected.
-
-If your server has its own `https://` address, put it in `.env` as `TAPAL_BASE_URL` instead, and add that address followed by `/connect/linkedin` as a redirect URL in your LinkedIn app.
 
 **To use another LinkedIn account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
@@ -610,6 +601,7 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 | The platform complains about a **redirect** or **callback** URL | The address in your app is not exactly the one Tapal uses. **Check setup** shows it for Threads, X and LinkedIn until they are connected. Look for `localhost` against `127.0.0.1`, `http` against `https`, a `/` too many, and another number than `8080` if you changed `TAPAL_ADDR` |
 | Threads says **URL blocked**, with `error_code` 1349168 | The redirect URL is missing in your Meta app, or was not saved. Add it in the settings of the Threads use case, as in step 4 of [Preparing Threads](#preparing-threads), then start again from Tapal. The settings of the whole app are the wrong place |
 | Threads says that the user **has not accepted the invite** | Invite your account as a Threads Tester and accept it in Threads: steps 6 and 7 of [Preparing Threads](#preparing-threads) |
+| LinkedIn says **The redirect_uri does not match the registered value** | The redirect URL is missing in your LinkedIn app, or differs a little. Add it under **Auth**, as in [Preparing LinkedIn](#preparing-linkedin), then start again from Tapal. The app for your company Page is a separate one, with an address that ends in `-page` |
 | **That login took too long or was already used** | Connect again, and finish within 10 minutes |
 | **… did not give every permission** | Connect again and leave everything switched on. If it happens again, a permission or product is missing in your app |
 | **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal |
