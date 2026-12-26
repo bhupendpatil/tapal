@@ -62,7 +62,8 @@ function cards(d) {
 }
 const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p);
 const handed = p => p.status === 'unknown' && p.targets[p.acc.find(id => p.targets[id].status === 'unknown')].hand;
-const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : TAG[p.status]);
+const ahead = p => p.status === 'published' && p.date > now(); // only the scheduler of X has a post before its time
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : ahead(p) ? 'Scheduled on X' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {
   const cover = list.find(p => p.media[0]?.kind === 'image' && !p.media[0].gone)?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];

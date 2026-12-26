@@ -33,7 +33,7 @@ function byHand() {
   const box = h('input', { id: 's-hand', type: 'checkbox', checked: ACC.x.hand, onchange: async () => {
     try { apply((await api('POST', '/settings/x-by-hand', { on: box.checked })).state); settings(); toast(box.checked ? 'You can now plan posts for X.' : 'X is off. Nothing waits to go out there any more.'); } catch (e) { box.checked = !box.checked; tell(e); }
   } });
-  return h('div', { class: 'picks' }, h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, 'Post on X by hand, for free'), h('small', {}, `At the planned time, Tapal opens X with your text filled in, and you press Post.${alerts ? ' An alert tells you when.' : ' Set up alerts to hear when it is time.'}`))));
+  return h('div', { class: 'picks' }, h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, 'Post on X by hand, for free'), h('small', {}, `Tapal opens X with your text filled in. Schedule it there right away, or press Post at the planned time.${alerts ? ' An alert tells you when.' : ''}`))));
 }
 // For a Tapal without an https address of its own, which is all that Threads sends people back to.
 function paste(id, url) {

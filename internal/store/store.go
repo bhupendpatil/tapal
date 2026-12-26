@@ -119,8 +119,10 @@ func (s *Store) Reminders() (comments, notes int64, err error) {
 }
 
 // ByHand tells whether the user posts on X themselves. Once X is connected, Tapal does it.
-func (s *Store) ByHand() (on bool, err error) {
-	err = s.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'x_by_hand') AND EXISTS (SELECT 1 FROM accounts WHERE id = 'x' AND token IS NULL)`).Scan(&on)
+func (s *Store) ByHand() (on bool, err error) { return byHand(s.DB) }
+
+func byHand(db interface{ QueryRow(string, ...any) *sql.Row }) (on bool, err error) {
+	err = db.QueryRow(`SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'x_by_hand') AND EXISTS (SELECT 1 FROM accounts WHERE id = 'x' AND token IS NULL)`).Scan(&on)
 	return on, err
 }
 

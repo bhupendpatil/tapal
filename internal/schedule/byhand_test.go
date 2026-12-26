@@ -45,6 +45,32 @@ func TestByHand(t *testing.T) {
 		t.Errorf("Facebook: %+v", got)
 	}
 
+	// The scheduler of X can take it before its time, and then Tapal leaves it alone.
+	ahead := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "Ahead", Comment: "More", Acc: []string{"fb", "x"}}
+	r.Must(r.Store.SavePost(ahead, false))
+	if err := r.Store.Resolve(ahead.ID, "fb", true); err == nil {
+		t.Error("Facebook was marked as out before its time")
+	}
+	r.Must(r.Store.Resolve(ahead.ID, "x", true))
+	before := len(told)
+	r.Clock = ahead.Date
+	ticks(r, 3)
+	posts, err = r.Store.Posts()
+	r.Must(err)
+	for _, q := range posts {
+		if q.ID == ahead.ID && (q.Targets["x"].Status != store.Published || q.Targets["x"].Comment != "" || q.Targets["fb"].Status != store.Published) {
+			t.Errorf("ahead of time: %+v", q.Targets)
+		}
+	}
+	if len(told) != before {
+		t.Error("asked again:", told[before:])
+	}
+	draft := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "Draft", Acc: []string{"x"}}
+	r.Must(r.Store.SavePost(draft, true))
+	if err := r.Store.Resolve(draft.ID, "x", true); err == nil {
+		t.Error("a draft was marked as out")
+	}
+
 	// Once X is connected, Tapal posts there itself.
 	_, err = r.Store.DB.Exec(`UPDATE accounts SET token = x'01' WHERE id = 'x'`)
 	r.Must(err)

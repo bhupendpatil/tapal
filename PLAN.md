@@ -406,11 +406,12 @@ Left: nothing.
 
 ### Real tests, from 2026-12-26
 
-- One Meta app holds Facebook, Instagram and Threads. The system user token works for Facebook and Instagram. Text posts with a first comment or reply went out on a Facebook Page and on Threads.
+- One Meta app holds Facebook, Instagram and Threads. The system user token works for Facebook and Instagram. Text posts with a first comment or reply went out on a Facebook Page and on Threads. **An Instagram picture went out** from a server with its own domain, with the files under `/files`.
 - **Files, built:** a file is deleted a day after every post with it has gone out. Its row stays, marked `gone`, so the calendar still shows what was there.
-- **Docker, written:** `Dockerfile` and `docker-compose.yml` for Dokploy. **Left:** the first real build there.
-- **X by hand, built:** without an X app, a due post waits as `unknown` with a note of its own, and opens `x.com/intent/tweet`, which is free. The user settles it like any unclear post. Driving the website of X with a browser was turned down: its rules forbid it.
-- **Left:** pictures and videos on every platform, a Threads chain, LinkedIn, X, and whether others see posts while the Meta app is unpublished.
+- **Docker, works:** `Dockerfile` and `docker-compose.yml`, built and running on Dokploy behind Cloudflare.
+- **X by hand, built:** without an X app, a due post waits as `unknown` with a note of its own, and opens `x.com/intent/tweet`, which is free. The user settles it like any unclear post, or puts it into the scheduler of x.com before its time. Driving the website of X with a browser was turned down: its rules forbid it.
+- LinkedIn: a profile is connected. The Page waits for LinkedIn's review.
+- **Left:** pictures on the other platforms, videos, a Threads chain, a LinkedIn post, X, and whether others see posts while the Meta app is unpublished.
 
 ### Phase 0 checklist
 

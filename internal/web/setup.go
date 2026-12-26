@@ -106,7 +106,7 @@ func (w *Web) checkSetup(rw http.ResponseWriter, r *http.Request) error {
 	}
 	for _, p := range w.platforms() {
 		if p.account == "x" && hand {
-			found = append(found, finding{p.title, "ok", "You post there by hand, for free. At the planned time, Tapal has the post ready for you."})
+			found = append(found, finding{p.title, "ok", "You post there by hand, for free. Tapal opens X with the text filled in."})
 			continue
 		}
 		state, say, err := w.checkPlatform(r.Context(), p)

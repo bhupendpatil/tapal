@@ -240,7 +240,7 @@ func (s *Store) DeletePost(id int64) error {
 
 // Resolve records what the user found when they checked one account of an unknown post.
 // If it is not there, it counts as failed, so nothing is sent until they schedule it again.
-// A chain that stopped halfway can also be left like that.
+// A chain that stopped halfway can also be left like that, and a post for X by hand can be put there before its time, with the scheduler of X.
 func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 	return s.tx(func(tx *sql.Tx) error {
 		p, err := findPost(tx, id)
@@ -252,7 +252,13 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		}
 		t := p.Targets[account]
 		out := t.Sent.Parts()
-		if t.Status != Unknown && !(wasPosted && len(out) > 0 && (t.Status == Failed || t.Status == Missed)) {
+		early := false
+		if t.Status == Scheduled && wasPosted && account == "x" && p.Status != Draft {
+			if early, err = byHand(tx); err != nil {
+				return err
+			}
+		}
+		if t.Status != Unknown && !early && !(wasPosted && len(out) > 0 && (t.Status == Failed || t.Status == Missed)) {
 			return ErrSettled
 		}
 		var platform string
@@ -266,7 +272,7 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		}
 		parts, to, why := p.Parts(account, platform), Published, ""
 		switch {
-		case t.Status != Unknown:
+		case t.Status != Unknown && !early:
 			why = fmt.Sprintf("Only the first %d of %d parts went out.", len(out), len(parts))
 		case !wasPosted:
 			to, why = Failed, "You checked, and it was not there."

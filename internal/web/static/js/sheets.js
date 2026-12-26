@@ -14,6 +14,7 @@ $('sheet').addEventListener('click', e => { if (e.target === $('sheet')) { const
 function menu(p) {
   sheet(when(p.date), h('p', { class: 'quote' }, p.text),
     p.idea > 0 && pill('Show the whole idea', () => ideaSheet(p.idea)),
+    early(p) && pill('Schedule it on X', () => planOnX(p)),
     canMove(p) && pill('Move to another day', () => mover(p)), pill('Duplicate', closing(() => duplicate(p))),
     p.status !== 'publishing' && pill('Delete', () => remove(p)), cancel());
 }
@@ -59,20 +60,47 @@ function check(p) {
       toast(posted ? 'Marked as posted.' : 'Skipped. You can still schedule it again.');
     } catch (e) { tell(e); }
   };
-  if (hand) {
-    const text = textOf(id, p), all = p.media.filter(m => !m.gone);
-    return sheet('Post this on X', shown({ ...p, acc: [id] }),
-      all.length > 0 && [h('p', {}, `1. Save ${all.length > 1 ? 'the files' : 'the file'}. X cannot take ${all.length > 1 ? 'them' : 'it'} from a link, so you add ${all.length > 1 ? 'them' : 'it'} there.`), h('p', {}, all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())],
-      h('p', {}, `${all.length ? '2. ' : ''}Open X. Your text is filled in already, so you only press Post.`),
-      h('a', { class: 'pill primary', href: 'https://x.com/intent/tweet?text=' + encodeURIComponent(text), target: '_blank', rel: 'noopener' }, 'Open X'),
-      p.comment && h('p', {}, 'Then add this as a reply: ', h('q', {}, p.comment)),
-      (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
-      h('p', {}, 'Done? Then tell Tapal:'), pill('I posted it', answer(true)), pill('Skip this one', answer(false)), cancel());
-  }
+  if (hand) return onX(p, answer);
   const part = chains(id) && p.more.length > 0 && `part ${partsOut(p, id) + 1}`;
   sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
+}
+// X by hand: at the planned time, or before it with the scheduler that x.com has itself.
+const early = p => ACC.x.hand && p.status !== 'draft' && p.date > now() && p.targets.x?.status === 'scheduled';
+const nextForX = () => posts.filter(early).sort((a, b) => a.date - b.date)[0];
+async function planOnX(p) {
+  onX(p, () => async () => {
+    try {
+      apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true })).state);
+      const next = nextForX();
+      if (next) { planOnX(next); return toast('Done. Here is the next one.'); }
+      $('sheet').close();
+      toast('Done. X posts it by itself.');
+    } catch (e) { tell(e); }
+  }, true);
+}
+async function asPNG(url) {
+  const blob = await (await fetch(url)).blob();
+  if (blob.type === 'image/png') return blob;
+  const pic = await createImageBitmap(blob), c = h('canvas', { width: pic.width, height: pic.height });
+  c.getContext('2d').drawImage(pic, 0, 0);
+  return new Promise(done => c.toBlob(done, 'image/png')); // the only kind that browsers copy
+}
+const copyPicture = async m => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': asPNG(m.url) })]); toast('Copied. Now paste it on X.'); } catch { toast('Your browser did not copy it. Save the file instead.'); } };
+function onX(p, answer, ahead) {
+  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = navigator.clipboard?.write ? all.filter(m => m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
+  sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
+    h('p', {}, '1. Open X. Your text is filled in already.'),
+    h('a', { class: 'pill primary', href: 'https://x.com/intent/tweet?text=' + encodeURIComponent(textOf('x', p)), target: '_blank', rel: 'noopener' }, 'Open X'),
+    all.length > 0 && [h('p', {}, still.length ? `2. Copy ${many ? 'each picture here' : 'the picture here'}, and paste it into the post on X.` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
+      still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture', () => copyPicture(m))),
+      h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
+    ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon, set `, h('b', {}, when(p.date)), ', and schedule it. Only x.com in a browser has this, not the app on a phone.')
+      : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
+    p.comment && h('p', {}, ahead ? 'X cannot plan your first reply, so add it yourself once the post is out: ' : 'Then add this as a reply: ', h('q', {}, p.comment)),
+    (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
+    h('p', {}, 'Done? Then tell Tapal:'), pill(ahead ? 'I scheduled it on X' : 'I posted it', answer(true)), !ahead && pill('Skip this one', answer(false)), cancel());
 }
 // A chain that stopped after some of its parts.
 function stopped(p) {
@@ -100,7 +128,7 @@ function open(p) {
   if (p.status === 'unknown') return check(p);
   if (halfway(p)) return stopped(p);
   if (p.status === 'publishing') return toast('This post is being sent right now.');
-  if (p.status === 'published') return sheet('Posted', shown(p), h('p', {}, `Went out ${when(p.date)} on ${which(p, 'published')}.`), p.acc.filter(id => p.targets[id].error).map(id => h('p', {}, `${ACC[id].name}: ${p.targets[id].error}`)), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
+  if (p.status === 'published') return sheet(ahead(p) ? 'Scheduled on X' : 'Posted', shown(p), h('p', {}, ahead(p) ? `X posts it ${when(p.date)}. To change or stop it, do that on X too.` : `Went out ${when(p.date)} on ${which(p, 'published')}.`), p.acc.filter(id => p.targets[id].error).map(id => h('p', {}, `${ACC[id].name}: ${p.targets[id].error}`)), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
   compose(p, p);
 }
 $('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div', { class: 'todo' }, h('strong', {}, t), h('p', { class: 'quote' }, d), pill(l, run))), cancel());

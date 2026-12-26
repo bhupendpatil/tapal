@@ -491,9 +491,19 @@ X charges only when an app posts for you. If you press **Post** yourself, it is 
 
 1. In Tapal, open **Settings** and tick **Post on X by hand, for free**.
 2. Plan posts for X like all others.
-3. At the planned time, the post says **Post it now**, and [an alert](#getting-alerts-on-your-phone) tells you, if you have set those up.
-4. Open the post and choose **Open X**. X opens with your text filled in. Links cannot carry files, so first save the ones Tapal shows there, and add them on X.
-5. Press **Post** on X, then choose **I posted it** in Tapal.
+
+Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal has a button that copies the picture, and you paste it on X. Videos you save and add there.
+
+**Ahead of time, so that X posts by itself.** This works on x.com in a browser on a computer, not in the app on a phone.
+
+1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **…** menu.
+2. Choose **Open X**, and paste the picture.
+3. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it.
+4. Choose **I scheduled it on X** in Tapal. If more posts wait for X, the next one opens.
+
+From then on, X has the post. To move or stop it, do that on X, because Tapal cannot.
+
+**At the planned time.** The post says **Post it now**, and [an alert](#getting-alerts-on-your-phone) tells you, if you have set those up. Open it, choose **Open X**, press **Post** there, then choose **I posted it** in Tapal.
 
 Tapal cannot press **Post** for you this way. Letting a program click through X's website instead is against X's rules, and can cost you your account. If you connect X later with the steps below, Tapal posts by itself.
 

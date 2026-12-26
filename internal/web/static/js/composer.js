@@ -297,7 +297,7 @@ async function commit(options) {
 }
 $('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (!ready(true)) return; const p = await commit(); if (!p) return;
   const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date);
-  toast(`Scheduled for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), '', null, ends ? 12 : 6);
+  toast(`Scheduled for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), early(p) && 'Schedule it on X', () => planOnX(p), ends || early(p) ? 12 : 6);
 };
 $('c-now').onclick = async () => {
   if (!ready(false)) return;
