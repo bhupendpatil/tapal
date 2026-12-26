@@ -24,10 +24,10 @@ async function planOnX(p) {
 // It only shows and copies. Never let it touch x.com: the rules of X forbid scripts on its website.
 async function floatOnX(p) {
   if (!window.documentPictureInPicture) return false;
-  let said = '';
   try {
-    if (stills(p)[0]) await copyFirst(p, window, text => { said = text; }); // first, as X takes the focus
-    const win = await documentPictureInPicture.requestWindow({ width: 360, height: 600 }), d = win.document;
+    const first = stills(p)[0] && copyPNG(stills(p)[0]); // before the window, as X takes the focus
+    await briefly(first);
+    const win = await documentPictureInPicture.requestWindow({ width: 360, height: 640 }), d = win.document;
     d.documentElement.lang = 'en';
     d.title = 'Schedule on X';
     const css = new win.CSSStyleSheet();
@@ -37,27 +37,79 @@ async function floatOnX(p) {
     // A browser opens one window for each click, so X opens too only if the user allows pop-ups for Tapal. Our own open() hides window.open.
     const tab = document.open(intent(p), '_blank', '');
     if (tab) tab.opener = null;
-    fillFloat(win, p, tab ? said : 'Choose Open X. To skip this click next time, allow pop-ups for Tapal in your browser.');
+    fillFloat(win, p, first, !tab);
     return true;
   } catch { return false; }
 }
-// Small numbered buttons. The one to press next stands out.
-function copies(what, list, next) {
-  const all = list.map(([n, copy], i) => h('button', { type: 'button', class: 'round', 'aria-label': `Copy ${what} ${n}`, onclick: () => { mark(i + 1); return copy(); } }, n));
-  const mark = i => all.forEach((b, j) => b.classList.toggle('primary', i === j));
-  mark(next);
-  return all;
+// Pictures and alt texts keep the number of their place in the post.
+const kept = p => p.media.filter(m => !m.gone);
+const named = (p, m) => kept(p).length > 1 ? `Picture ${kept(p).indexOf(m) + 1}` : 'The picture';
+// X's link takes no alt text either.
+const altsOn = p => kept(p).map((m, i) => [m, i + 1]).filter(([m]) => m.kind === 'image' && altOf(p, m).trim());
+// The small window loads no files of its own, so Tapal's tab draws the picture.
+function tiny(m) {
+  const c = h('canvas', { width: 152, height: 96 }), pic = new Image();
+  pic.onload = () => {
+    const by = Math.max(c.width / pic.width, c.height / pic.height), wide = pic.width * by, high = pic.height * by;
+    c.getContext('2d').drawImage(pic, (c.width - wide) / 2, (c.height - high) / 2, wide, high);
+  };
+  pic.src = m.url;
+  return c;
 }
-// X's link takes no alt text either. Each comes with the number of its picture.
-const altsOn = p => p.media.filter(m => !m.gone && m.kind === 'image').map((m, i) => [m, i + 1]).filter(([m]) => altOf(p, m).trim());
-function saveAll(files, say) {
-  for (const m of files) h('a', { href: m.url, download: m.name }).click();
-  say('Saved to your downloads. On X, choose the picture icon and select them all.');
-}
-function fillFloat(win, p, first) {
-  const files = p.media.filter(m => !m.gone), still = stills(p), left = posts.filter(q => early(q) && q.id !== p.id).length, shownAt = Date.now();
-  const alts = altsOn(p);
-  const status = h('p', { class: 'say', role: 'status' }, first), say = text => { status.textContent = text; };
+// Fills the small window. Orange is only what is on the clipboard now; words say what comes next. Gives a function that opens X.
+function fillFloat(win, p, first, blocked) {
+  const files = kept(p), still = stills(p), alts = altsOn(p), left = posts.filter(q => early(q) && q.id !== p.id).length, shownAt = Date.now();
+  const status = h('p', { class: 'say', role: 'status' }), say = (...kids) => status.replaceChildren(...kids);
+  const all = [], had = new Set();
+  const mark = now => {
+    if (now) had.add(now);
+    for (const it of all) {
+      it.button.classList.toggle('primary', it === now);
+      it.button.setAttribute('aria-label', it.label + (it === now ? '. Copied now' : had.has(it) ? '. Copied before' : ''));
+      it.sign.textContent = it === now ? `${it.n} Copied` : had.has(it) ? `✓ ${it.n}` : it.n;
+    }
+  };
+  const track = async (it, job, quiet, hello = '') => {
+    if (!quiet) say(`${hello}Copying ${it.what[0].toLowerCase()}${it.what.slice(1)}…`);
+    const ok = await job;
+    if (ok) mark(it);
+    if (ok !== null && !quiet) say(...ok ? [hello + it.done()] : it.sorry);
+  };
+  const item = (it, shape, ...kids) => {
+    it.sign = h('span', {});
+    it.button = h('button', { type: 'button', class: shape, onclick: () => track(it, it.copy()) }, kids, it.sign);
+    all.push(it);
+    return it;
+  };
+  const shots = still.map(m => {
+    const n = files.indexOf(m) + 1, what = named(p, m);
+    return item({ n, what, label: `Copy picture ${n}`, copy: () => copyPNG(m, win),
+      done: () => {
+        const next = shots.find(it => !had.has(it));
+        return `${what} is copied. Click your post on X and press ${PASTE}. ${next ? `Then press ${next.n} here.` : alts.length ? 'Then add the alt text.' : 'Then set the time.'}`;
+      },
+      sorry: [`${what} was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] }, 'shot', tiny(m));
+  });
+  const texts = alts.map(([m, n]) => item({ n, what: `Alt text ${n}`, label: `Copy alt text ${n}`, copy: () => copyWords(altOf(p, m), win),
+    done: () => `Alt text ${n} is copied. On X, open the description of ${files.length > 1 ? `picture ${n}` : 'the picture'} and press ${PASTE}.`,
+    sorry: [`Alt text ${n} was not copied. Select it here: ${altOf(p, m)}`] }, 'chip'));
+  mark();
+  const opener = pill(blocked ? 'Open X' : 'Open X again', () => go(), blocked ? 'primary' : '');
+  // X starts an empty post each time, so the pictures start again too.
+  const go = hello => {
+    had.clear();
+    mark();
+    say(hello || '');
+    opener.textContent = 'Open X again';
+    opener.classList.remove('primary');
+    const job = shots[0]?.copy();
+    if (job) track(shots[0], job, false, hello);
+    return goToX(p, win, job);
+  };
+  const saveAll = () => {
+    files.forEach((m, i) => h('a', { href: m.url, download: files.length > 1 ? `${i + 1} ${m.name}` : m.name }).click()); // the number keeps their order
+    say(files.length > 1 ? 'Saved to your downloads, with their numbers. On X, choose the picture icon and select them all.' : 'Saved to your downloads. On X, choose the picture icon and select it.');
+  };
   const x12 = p.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const done = pill(left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
     if (Date.now() - shownAt < 800) return; // the second half of a double click, meant for the post before
@@ -65,22 +117,25 @@ function fillFloat(win, p, first) {
     try {
       await markOnX(p);
       const next = nextForX();
-      if (next) { goToX(next, win, fillFloat(win, next, 'Done. This is the next one.')); return; }
+      if (next) { fillFloat(win, next)('Next post. '); return; }
       win.document.body.replaceChildren(h('h1', {}, 'All done'), h('p', {}, 'X posts them by itself. To change or stop one, do that on X too.'), pill('Close', () => win.close(), 'primary'));
     } catch (e) { say(e.message); done.disabled = false; }
   });
   win.document.body.replaceChildren(
     h('p', { class: 'on' }, 'Set this on X', h('b', {}, fmt(p.date, { weekday: 'long', day: 'numeric', month: 'long' })), h('strong', {}, x12), clock(p.date) !== x12 && h('span', {}, `or ${clock(p.date)}`)),
     h('p', { class: 'quote' }, face('x', p)[0] || 'No text'),
-    pill(still.length ? 'Open X and copy the picture' : 'Open X', () => goToX(p, win, say), 'primary'),
-    still.length > 1 ? h('div', { class: 'copies' }, 'Pictures', copies('picture', still.map((m, i) => [i + 1, () => copyPicture(m, win, say)]), 1), link('Save all', () => saveAll(files, say))) : '',
-    alts.length ? h('div', { class: 'copies' }, 'Alt text', copies('alt text', alts.map(([m, n]) => [n, () => copyText(altOf(p, m), win, say, `Copied. On X, choose the description of picture ${n}, and press ${PASTE}.`)]), 0)) : '',
-    ...(files.length > still.length ? [h('p', {}, 'Save and add on X: ', files.filter(m => !still.includes(m)).map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())] : []),
-    h('p', {}, `${still.length ? `Click into your post on X and press ${PASTE}, and the picture appears. Then choose` : 'Choose'} the calendar icon on X, this day and time, and Schedule.`),
+    opener,
+    files.length ? h('div', { class: 'copies' }, still.length ? 'Press to copy' : 'Add on X', link(files.length > 1 ? 'Save all' : 'Save it', saveAll)) : '',
+    shots.length ? h('div', { class: 'pics' }, shots.map(it => it.button)) : '',
+    texts.length ? h('div', { class: 'copies' }, 'Alt text', h('div', {}, texts.map(it => it.button))) : '',
+    status,
+    h('p', {}, `${files.length ? 'Last, choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`),
     face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
     p.options.replies || p.options.ai || p.options.paid ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
-    status, done, left ? h('p', { class: 'left' }, `${left} more after this`) : '');
-  return say;
+    left ? h('p', { class: 'left' }, `${left} more after this`) : '', h('div', { class: 'stay' }, done));
+  if (blocked) say('X did not open. Choose Open X. To skip this click next time, allow pop-ups for Tapal in your browser.');
+  if (first) track(shots[0], first, blocked);
+  return go;
 }
 const PASTE = /Mac|iP/.test(navigator.platform) ? 'Cmd+V' : 'Ctrl+V';
 async function asPNG(url) {
@@ -92,11 +147,12 @@ async function asPNG(url) {
 }
 const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
 const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(face('x', p)[0]);
+const copyPNG = (m, win = window) => copy(win, 'image/png', () => asPNG(m.url));
 // A browser opens windows only shortly after a click, so a slow picture is not waited for.
-const copyFirst = (p, win, say) => Promise.race([copyPicture(stills(p)[0], win, say), new Promise(done => setTimeout(done, 2500))]);
+const briefly = job => Promise.race([job, new Promise(done => setTimeout(done, 2500))]);
 // Copies the first picture and opens X.
-async function goToX(p, win = window, say = toast) {
-  if (stills(p)[0]) await copyFirst(p, win, say);
+async function goToX(p, win = window, job = stills(p)[0] && copyPicture(p, stills(p)[0])) {
+  if (job) await briefly(job);
   const a = h('a', { href: intent(p), target: '_blank', rel: 'noopener' });
   if (win !== window) win.document.body.append(a); // so that the click there counts
   a.click(); // window.open is our own open() here
@@ -109,18 +165,21 @@ function postOnX(p) {
   }, false, false);
   goToX(p);
 }
-const copyPicture = async (m, win = window, say = toast) => { try { await win.navigator.clipboard.write([new win.ClipboardItem({ 'image/png': asPNG(m.url) })]); say(`Copied. Now press ${PASTE} on X.`); } catch { say('Your browser did not copy it. Save the file instead.'); } };
+async function copyPicture(p, m) {
+  const ok = await copyPNG(m);
+  if (ok !== null) toast(ok ? `${named(p, m)} is copied. Now press ${PASTE} on X.` : `${named(p, m)} was not copied. Save the file instead.`);
+}
 function onX(p, answer, ahead, skip = !ahead) {
-  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = stills(p), reply = face('x', p)[1];
+  const all = kept(p), many = all.length > 1, still = stills(p), reply = face('x', p)[1];
   sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
-    h('p', {}, `1. Open X. Your text is filled in already${still.length ? `, and ${still.length > 1 ? 'the first picture' : 'the picture'} is copied` : ''}.`),
+    h('p', {}, `1. Open X. Your text is filled in already.${still.length ? ` This also copies ${still.length > 1 ? 'the first picture' : 'the picture'}.` : ''}`),
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
     all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with ${PASTE}.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
-      still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture again', () => copyPicture(m))),
-      altsOn(p).map(([m, n]) => pill(`Copy alt text ${n}`, () => copyText(altOf(p, m)))),
+      still.map(m => pill(many ? `Copy ${named(p, m).toLowerCase()}` : 'Copy the picture again', () => copyPicture(p, m))),
+      altsOn(p).map(([m, n]) => pill(`Copy alt text ${n}`, () => copyText(altOf(p, m), `Alt text ${n}`))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
     ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon and set the time to `, h('b', {}, when(p.date)), '. X starts with a time of its own, which Tapal cannot change. Then schedule it.')
-      : reply ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, reply)), pill('Copy the reply', () => copyText(reply)), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
+      : reply ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, reply)), pill('Copy the reply', () => copyText(reply, 'Your reply')), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
       : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
     ahead && reply && h('p', {}, 'Your first reply has to wait until the post is out. Tapal keeps it ready, and tells you when: ', h('q', {}, reply)),
     (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),

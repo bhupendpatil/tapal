@@ -78,14 +78,28 @@ function stopped(p) {
     }), cancel());
 }
 const handReply = (p, id) => id === 'x' && p.targets.x.comment === 'unknown' && !p.targets.x.url;
-const copyText = async (text, win = window, say = toast, done = 'Copied. Now paste it on X.') => { try { await win.navigator.clipboard.writeText(text); say(done); } catch { say('Your browser did not copy it. Select the text and copy it yourself.'); } };
+// Everything shares one clipboard, so a slow copy must never land after a newer one.
+// Gives true once copied, false if that failed, and null if a newer copy took over.
+let copyTurn = 0, stopCopy = () => {}, lastCopy = Promise.resolve();
+async function copy(win, type, make) {
+  const my = ++copyTurn, before = Promise.race([lastCopy, new Promise(go => setTimeout(go, 2000))]); // a closed window may never answer
+  stopCopy();
+  const made = new Promise((yes, no) => { stopCopy = no; before.then(make).then(yes, no); });
+  made.catch(() => {});
+  const wrote = (async () => win.navigator.clipboard.write([new win.ClipboardItem({ [type]: made })]))(); // at once, while the click counts
+  lastCopy = wrote.catch(() => {});
+  const ok = await wrote.then(() => true, () => false);
+  return my === copyTurn ? ok : null;
+}
+const copyWords = (text, win = window) => copy(win, 'text/plain', () => new Blob([text], { type: 'text/plain' }));
+const copyText = async (text, what = 'It') => { const ok = await copyWords(text); if (ok !== null) toast(ok ? `${what} is copied. Now paste it on X.` : 'Your browser did not copy it. Select the text and copy it yourself.'); };
 function checkComment(p, id) {
   const answer = there => async () => {
     $('sheet').close();
     try { apply((await api('POST', `/posts/${p.id}/comment`, { account: id, there })).state); focusPost(p); toast(there ? 'Marked as done.' : 'Adding the comment…'); } catch (e) { tell(e); }
   };
   if (handReply(p, id)) return sheet('Add your first reply on X', shown({ ...p, acc: [id] }), h('p', {}, 'X has posted this by now. Copy your reply, open your post on X and paste it there.'),
-    pill('Copy the reply', () => copyText(p.comment), 'primary'), h('a', { class: 'pill', href: 'https://x.com/home', target: '_blank', rel: 'noopener' }, 'Open X'), pill('I added it', answer(true)), pill('Skip it', answer(true)), cancel());
+    pill('Copy the reply', () => copyText(p.comment, 'Your reply'), 'primary'), h('a', { class: 'pill', href: 'https://x.com/home', target: '_blank', rel: 'noopener' }, 'Open X'), pill('I added it', answer(true)), pill('Skip it', answer(true)), cancel());
   const unsure = p.targets[id].comment === 'unknown';
   sheet(unsure ? `Is your comment on ${ACC[id].name}?` : 'The first comment is missing', shown({ ...p, acc: [id] }),
     h('p', {}, `Your post is on ${ACC[id].name}. ${p.targets[id].commentError}`), unsure && h('p', {}, 'Look there first, so it is not added twice.'),

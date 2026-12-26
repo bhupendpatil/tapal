@@ -492,14 +492,14 @@ X charges only when an app posts for you. If you press **Post** yourself, it is 
 1. In Tapal, open **Settings** and tick **Post on X by hand, for free**.
 2. Plan posts for X like all others.
 
-Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal also copies the picture, and you paste it on X. A browser copies one picture at a time, so with several, copy and paste them one by one. In the small window you can also choose **Save all**, and then select them together with the picture icon on X. **Alt text** has copy buttons too: on X, choose the description of the picture and paste it there. Videos you save and add there.
+Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal also copies the picture, and you paste it on X. A browser copies one picture at a time, so with several, copy and paste them one by one. In the small window, the orange picture is the one that is copied now, and a tick marks those you copied before. You can also choose **Save all**, and then select them together with the picture icon on X. Their file names start with their number, to keep the order. **Alt text** has copy buttons too: on X, choose the description of the picture and paste it there. Videos you save and add there.
 
 **Your first reply goes into the post itself,** at the end, because X cannot schedule a reply. The preview shows it like that. Your other platforms still get it as a comment. If the two together are over 280 characters, the reply stays apart: Tapal says **It is time to add your first reply on X** once the post is out, and copies it for you.
 
 **Ahead of time, so that X posts by itself.** This works on x.com in a browser on a computer. X started to add it to its phone app in September 2026, so you may not have it there yet.
 
 1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **…** menu. In Chrome and Edge, a small Tapal window opens and stays above x.com, with the day and time in big letters. Keep Tapal's own tab open, or the small window closes. **To save a click for each post,** allow pop-ups for Tapal in your browser: X then opens together with the small window. Other browsers show the same steps inside Tapal.
-2. Choose **Open X** or **Open X and copy the picture**, and paste the picture there with `Cmd+V` or `Ctrl+V`.
+2. If X did not open, choose **Open X**. The first picture is copied already: click your post on X and paste it with `Cmd+V` or `Ctrl+V`. For the next one, press it in the small window and paste again.
 3. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it. X starts with a time of its own, and a link cannot change that. X lists a time every 15 minutes, so Tapal suggests one of those when you plan.
 4. Choose **I scheduled it** in the small window, or **I scheduled it on X** in Tapal. If more posts wait for X, the next one opens.
 

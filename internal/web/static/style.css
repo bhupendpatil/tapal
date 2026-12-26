@@ -284,13 +284,20 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .quote { color: var(--muted); overflow-wrap: anywhere; }
 
 /* The window above x.com */
-#float { display: grid; align-content: start; gap: .7rem; padding: 1rem; font-size: 1rem; overflow-wrap: anywhere; }
+#float { display: grid; align-content: start; gap: .6rem; padding: .75rem 1rem; font-size: 1rem; overflow-wrap: anywhere; }
 #float .on { display: grid; justify-items: center; padding: .8rem; border-radius: var(--r-s); background: var(--card); box-shadow: var(--shadow); color: var(--muted); }
 #float .on b { color: var(--ink); font-size: 1.25rem; }
 #float .on strong { color: var(--main); font-size: 2.4rem; line-height: 1.15; }
 #float .quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-#float .copies { display: flex; align-items: center; gap: .6rem; }
-#float .round.primary { background: var(--go); color: var(--on-go); }
+#float .copies { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: -.5rem; }
+#float .copies div { display: flex; flex-wrap: wrap; gap: .5rem; }
+#float .pics { display: grid; gap: .5rem; grid-template-columns: repeat(4, 1fr); }
+#float :is(.shot, .chip) { min-width: 2.75rem; min-height: 2.75rem; border-radius: var(--r-s); background: var(--card); font-size: .9rem; font-weight: 700; box-shadow: var(--shadow); }
+#float .chip { padding: 0 .7rem; }
+#float .shot { display: grid; padding: .25rem; gap: .15rem; font-size: .85rem; white-space: nowrap; }
+#float .shot canvas { width: 100%; height: 3rem; border-radius: calc(var(--r-s) - .25rem); }
+#float :is(.shot, .chip).primary { background: var(--go); color: var(--on-go); }
+#float .stay { position: sticky; bottom: .75rem; display: grid; }
 #float .say { font-weight: 700; }
 #float .say:empty { display: none; }
 #float .left { color: var(--muted); text-align: center; }
