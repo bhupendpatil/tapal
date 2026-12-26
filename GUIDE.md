@@ -492,7 +492,7 @@ X charges only when an app posts for you. If you press **Post** yourself, it is 
 1. In Tapal, open **Settings** and tick **Post on X by hand, for free**.
 2. Plan posts for X like all others.
 
-Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal also copies the picture, and you paste it on X. With several, copy the others one by one. Videos you save and add there.
+Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal also copies the picture, and you paste it on X. A browser copies one picture at a time, so with several, copy and paste them one by one. In the small window you can also choose **Save all**, and then select them together with the picture icon on X. **Alt text** has copy buttons too: on X, choose the description of the picture and paste it there. Videos you save and add there.
 
 **Your first reply goes into the post itself,** at the end, because X cannot schedule a reply. The preview shows it like that. Your other platforms still get it as a comment. If the two together are over 280 characters, the reply stays apart: Tapal says **It is time to add your first reply on X** once the post is out, and copies it for you.
 

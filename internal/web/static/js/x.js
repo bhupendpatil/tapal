@@ -41,8 +41,22 @@ async function floatOnX(p) {
     return true;
   } catch { return false; }
 }
+// Small numbered buttons. The one to press next stands out.
+function copies(what, list, next) {
+  const all = list.map(([n, copy], i) => h('button', { type: 'button', class: 'round', 'aria-label': `Copy ${what} ${n}`, onclick: () => { mark(i + 1); return copy(); } }, n));
+  const mark = i => all.forEach((b, j) => b.classList.toggle('primary', i === j));
+  mark(next);
+  return all;
+}
+// X's link takes no alt text either. Each comes with the number of its picture.
+const altsOn = p => p.media.filter(m => !m.gone && m.kind === 'image').map((m, i) => [m, i + 1]).filter(([m]) => altOf(p, m).trim());
+function saveAll(files, say) {
+  for (const m of files) h('a', { href: m.url, download: m.name }).click();
+  say('Saved to your downloads. On X, choose the picture icon and select them all.');
+}
 function fillFloat(win, p, first) {
   const files = p.media.filter(m => !m.gone), still = stills(p), left = posts.filter(q => early(q) && q.id !== p.id).length, shownAt = Date.now();
+  const alts = altsOn(p);
   const status = h('p', { class: 'say', role: 'status' }, first), say = text => { status.textContent = text; };
   const x12 = p.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const done = pill(left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
@@ -59,7 +73,8 @@ function fillFloat(win, p, first) {
     h('p', { class: 'on' }, 'Set this on X', h('b', {}, fmt(p.date, { weekday: 'long', day: 'numeric', month: 'long' })), h('strong', {}, x12), clock(p.date) !== x12 && h('span', {}, `or ${clock(p.date)}`)),
     h('p', { class: 'quote' }, face('x', p)[0] || 'No text'),
     pill(still.length ? 'Open X and copy the picture' : 'Open X', () => goToX(p, win, say), 'primary'),
-    still.length > 1 ? h('div', { class: 'copies' }, 'Copy picture', still.map((m, i) => h('button', { type: 'button', class: 'round', 'aria-label': `Copy picture ${i + 1}`, onclick: () => copyPicture(m, win, say) }, i + 1))) : '',
+    still.length > 1 ? h('div', { class: 'copies' }, 'Pictures', copies('picture', still.map((m, i) => [i + 1, () => copyPicture(m, win, say)]), 1), link('Save all', () => saveAll(files, say))) : '',
+    alts.length ? h('div', { class: 'copies' }, 'Alt text', copies('alt text', alts.map(([m, n]) => [n, () => copyText(altOf(p, m), win, say, `Copied. On X, choose the description of picture ${n}, and press ${PASTE}.`)]), 0)) : '',
     ...(files.length > still.length ? [h('p', {}, 'Save and add on X: ', files.filter(m => !still.includes(m)).map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())] : []),
     h('p', {}, `${still.length ? `Click into your post on X and press ${PASTE}, and the picture appears. Then choose` : 'Choose'} the calendar icon on X, this day and time, and Schedule.`),
     face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
@@ -102,6 +117,7 @@ function onX(p, answer, ahead, skip = !ahead) {
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
     all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with ${PASTE}.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
       still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture again', () => copyPicture(m))),
+      altsOn(p).map(([m, n]) => pill(`Copy alt text ${n}`, () => copyText(altOf(p, m)))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
     ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon and set the time to `, h('b', {}, when(p.date)), '. X starts with a time of its own, which Tapal cannot change. Then schedule it.')
       : reply ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, reply)), pill('Copy the reply', () => copyText(reply)), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]

@@ -290,6 +290,7 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 #float .on strong { color: var(--main); font-size: 2.4rem; line-height: 1.15; }
 #float .quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 #float .copies { display: flex; align-items: center; gap: .6rem; }
+#float .round.primary { background: var(--go); color: var(--on-go); }
 #float .say { font-weight: 700; }
 #float .say:empty { display: none; }
 #float .left { color: var(--muted); text-align: center; }

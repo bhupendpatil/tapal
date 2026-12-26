@@ -78,7 +78,7 @@ function stopped(p) {
     }), cancel());
 }
 const handReply = (p, id) => id === 'x' && p.targets.x.comment === 'unknown' && !p.targets.x.url;
-const copyText = async text => { try { await navigator.clipboard.writeText(text); toast('Copied. Now paste it on X.'); } catch { toast('Your browser did not copy it. Select the text and copy it yourself.'); } };
+const copyText = async (text, win = window, say = toast, done = 'Copied. Now paste it on X.') => { try { await win.navigator.clipboard.writeText(text); say(done); } catch { say('Your browser did not copy it. Select the text and copy it yourself.'); } };
 function checkComment(p, id) {
   const answer = there => async () => {
     $('sheet').close();
