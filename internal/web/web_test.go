@@ -274,6 +274,9 @@ func TestXByHand(t *testing.T) {
 	c.want(c.do("POST", "/posts", body), 400, "X is not connected")
 	c.want(c.do("POST", "/settings/x-by-hand", `{"on":true}`), 200, `"hand":true`)
 	c.want(c.do("POST", "/posts", body), 200, "")
+	thread := func(second string) string { return strings.Replace(body, `{`, `{"more":[{"text":"`+second+`","media":[]}],`, 1) }
+	c.want(c.do("POST", "/posts", thread("two")), 200, `"text":"two"`)
+	c.want(c.do("POST", "/posts", thread(strings.Repeat("a", 281))), 400, "Part 2: ")
 	c.want(c.do("POST", "/settings/x-by-hand", `{"on":false}`), 200, "disconnected before")
 	c.want(c.do("POST", "/posts", body), 400, "X is not connected")
 }

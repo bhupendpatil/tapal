@@ -80,15 +80,16 @@ The post now shows under its day. When it has gone out, it says **Posted**.
 
 **LinkedIn photos.** Choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF. Alt text is not included in it.
 
-**Chains on Threads**
+**Threads: several posts under each other**
 
-A chain is one post in several parts, each under the one before it. Threads takes 500 characters in each part.
+This works on Threads, with 500 characters in each part, and on X if you post there [by hand](#preparing-x), with 280.
 
-- Tap **+ Add a part** under your text. Every part can have its own words, photos and videos.
+- Tap **+ Add to thread** under your text. Every part can have its own words, photos and videos.
 - Is your text too long? Choose **Split it into parts**. Tapal cuts it between paragraphs or sentences where it can. Read it once afterwards.
 - Other places get only the first text. To give them the whole text, use **Make a separate version for Threads** first, and split that one.
 - The first reply goes under the last part. The topic and who can reply belong to the first part.
-- If a part does not go out, Tapal stops there and tells you. The parts that are out stay as they are and are never sent again. You can fix the next part and send the rest, or leave it like that.
+- On X, you post the thread yourself when it is time. [Preparing X](#preparing-x) shows how.
+- If a part does not go out on Threads, Tapal stops there and tells you. The parts that are out stay as they are and are never sent again. You can fix the next part and send the rest, or leave it like that.
 
 **More Instagram, Threads, X and Facebook options**
 
@@ -494,7 +495,9 @@ X charges only when an app posts for you. If you press **Post** yourself, it is 
 
 Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal also copies the picture, and you paste it on X. A browser copies one picture at a time, so with several, copy and paste them one by one. In the small window, the orange picture is the one that is copied now, and a tick marks those you copied before. You can also choose **Save all**, and then select them together with the picture icon on X. Their file names start with their number, to keep the order. **Alt text** has copy buttons too: on X, choose the description of the picture and paste it there. Videos you save and add there.
 
-**Your first reply goes into the post itself,** at the end, because X cannot schedule a reply. The preview shows it like that. Your other platforms still get it as a comment. If the two together are over 280 characters, the reply stays apart: Tapal says **It is time to add your first reply on X** once the post is out, and copies it for you.
+**Your first reply goes into the post itself,** at the end, because X cannot schedule a reply. The preview shows it like that. Your other platforms still get it as a comment. If the two together are over 280 characters, the reply stays apart: Tapal says **It is time to add your first reply on X** once the post is out, and copies it for you. To have it as a post of its own, choose **Make it a separate post in a thread** under the reply.
+
+**A thread on X** has to wait for its time, because X can only schedule single posts. Tapal then says **Post it now**. Open it, and X opens with the first part filled in. The small window goes through the other parts: choose **Next part**, and its text is copied. On X, choose **+** next to Post and paste it. When all parts are there, choose **Post all** on X, then **I posted it** in the small window.
 
 **Ahead of time, so that X posts by itself.** This works on x.com in a browser on a computer. X started to add it to its phone app in September 2026, so you may not have it there yet.
 

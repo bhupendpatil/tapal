@@ -294,7 +294,12 @@ func (s *Store) resolve(id int64, account string, wasPosted, withReply bool) err
 				to, why = Failed, NoLink
 			} else {
 				sent.Comment = p.Comment
-				if withReply && (early || t.Hand) {
+				if early || t.Hand { // the user posts a whole thread at once
+					for _, part := range p.More {
+						sent = sent.With(part, p.Alt, at, p.Options)
+					}
+				}
+				if withReply && (early || t.Hand) && len(p.More) == 0 {
 					sent.Text, sent.Comment = strings.TrimSpace(strings.TrimRight(sent.Text, " \t\n")+"\n\n"+strings.TrimSpace(p.Comment)), ""
 				}
 			}

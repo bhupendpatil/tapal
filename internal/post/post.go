@@ -80,7 +80,7 @@ type Part struct {
 	Media []int64 `json:"media"`
 }
 
-// Chains says whether a platform can have a post in several parts.
+// Chains says whether Tapal sends a post in several parts there, one by one. On X, only the user posts threads, by hand.
 func Chains(platform string) bool { return platform == "th" }
 
 type Target struct {

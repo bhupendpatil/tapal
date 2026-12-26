@@ -60,7 +60,7 @@ function check(p) {
       toast(posted ? 'Marked as posted.' : 'Skipped. You can still schedule it again.');
     } catch (e) { tell(e); }
   };
-  if (hand) return onX(p, answer);
+  if (hand) return handOver(p, () => onX(p, answer));
   const part = chains(id) && p.more.length > 0 && `part ${partsOut(p, id) + 1}`;
   sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),

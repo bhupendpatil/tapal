@@ -1,12 +1,15 @@
-// X by hand: at the planned time, or before it with the scheduler that x.com has itself.
-const early = p => ACC.x.hand && p.status !== 'draft' && p.date > now() && p.targets.x?.status === 'scheduled';
+// X by hand: at the planned time, or before it with the scheduler that x.com has itself, which takes no threads.
+const early = p => ACC.x.hand && !p.more.length && p.status !== 'draft' && p.date > now() && p.targets.x?.status === 'scheduled';
 const nextForX = () => posts.filter(early).sort((a, b) => a.date - b.date)[0];
 // X schedules no reply. So by hand, the first reply goes into the post itself, or stays apart if the two do not fit.
 function withReply(v) {
+  if (v.more?.length) return '';
   const reply = v.comment.trim(), both = [textOf('x', v).trimEnd(), reply].filter(Boolean).join('\n\n');
   return ACC.x.hand && reply && size('x', both) <= ACC.x.limit ? both : '';
 }
 const face = (id, v) => id === 'x' && withReply(v) ? [withReply(v), ''] : [textOf(id, v), v.comment]; // text and comment as they go out
+// What the user posts on X, in order: one post, or a thread. A reply that is apart goes last, unless the scheduler of X takes the post.
+const partsOnX = p => [{ text: face('x', p)[0], media: p.media }, ...p.more, ...(face('x', p)[1].trim() && !early(p) ? [{ text: p.comment.trim(), media: [] }] : [])];
 const markOnX = async p => apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true, reply: !!withReply(p) })).state);
 async function planOnX(p) {
   if (await floatOnX(p)) return $('sheet').close();
@@ -20,7 +23,12 @@ async function planOnX(p) {
     } catch (e) { tell(e); }
   }, true);
 }
-// A small window that stays above x.com while the user schedules there. Chrome and Edge on a computer have it; elsewhere the sheet above does the same.
+// With more to paste than one picture, the small window helps at the planned time too.
+async function handOver(p, otherwise) {
+  if ((partsOnX(p).length > 1 || stills(p).length > 1 || altsOn(p).length) && await floatOnX(p)) return $('sheet').close();
+  otherwise();
+}
+// A small window that stays above x.com while the user posts or schedules there. Chrome and Edge on a computer have it; elsewhere the sheet above does the same.
 // It only shows and copies. Never let it touch x.com: the rules of X forbid scripts on its website.
 async function floatOnX(p) {
   if (!window.documentPictureInPicture) return false;
@@ -29,7 +37,7 @@ async function floatOnX(p) {
     await briefly(first);
     const win = await documentPictureInPicture.requestWindow({ width: 360, height: 640 }), d = win.document;
     d.documentElement.lang = 'en';
-    d.title = 'Schedule on X';
+    d.title = 'Tapal for X';
     const css = new win.CSSStyleSheet();
     css.replaceSync([...document.styleSheets[0].cssRules].map(r => r.cssText).join('\n')); // at once, without loading it again
     d.adoptedStyleSheets = [css];
@@ -45,7 +53,7 @@ async function floatOnX(p) {
 const kept = p => p.media.filter(m => !m.gone);
 const named = (p, m) => kept(p).length > 1 ? `Picture ${kept(p).indexOf(m) + 1}` : 'The picture';
 // X's link takes no alt text either.
-const altsOn = p => kept(p).map((m, i) => [m, i + 1]).filter(([m]) => m.kind === 'image' && altOf(p, m).trim());
+const altsOn = (p, part = p) => kept(part).map((m, i) => [m, i + 1]).filter(([m]) => m.kind === 'image' && altOf(p, m).trim());
 // The small window loads no files of its own, so Tapal's tab draws the picture.
 function tiny(m) {
   const c = h('canvas', { width: 152, height: 96 }), pic = new Image();
@@ -56,9 +64,10 @@ function tiny(m) {
   pic.src = m.url;
   return c;
 }
-// Fills the small window. Orange is only what is on the clipboard now; words say what comes next. Gives a function that opens X.
-function fillFloat(win, p, first, blocked) {
-  const files = kept(p), still = stills(p), alts = altsOn(p), left = posts.filter(q => early(q) && q.id !== p.id).length, shownAt = Date.now();
+// Fills the small window. Orange is only what is on the clipboard now; words say what comes next. Of a thread it shows part i. Gives a function that opens X.
+function fillFloat(win, p, first, blocked, i = 0) {
+  const parts = partsOnX(p), part = parts[i], last = i === parts.length - 1, ahead = early(p);
+  const files = kept(part), still = stills(part), alts = altsOn(p, part), left = posts.filter(q => early(q) && q.id !== p.id).length, shownAt = Date.now();
   const status = h('p', { class: 'say', role: 'status' }), say = (...kids) => status.replaceChildren(...kids);
   const all = [], had = new Set();
   const mark = now => {
@@ -75,19 +84,23 @@ function fillFloat(win, p, first, blocked) {
     if (ok) mark(it);
     if (ok !== null && !quiet) say(...ok ? [hello + it.done()] : it.sorry);
   };
+  const after = () => {
+    const next = shots.find(it => !had.has(it));
+    return next ? `Then press ${files.length > 1 ? `picture ${next.n}` : 'the picture'} here.` : alts.length ? 'Then add the alt text.' : ahead ? 'Then set the time.' : !last ? 'Then choose Next part here.' : `Then choose ${parts.length > 1 ? 'Post all' : 'Post'} on X.`;
+  };
   const item = (it, shape, ...kids) => {
     it.sign = h('span', {});
     it.button = h('button', { type: 'button', class: shape, onclick: () => track(it, it.copy()) }, kids, it.sign);
     all.push(it);
     return it;
   };
+  const words = i > 0 && part.text.trim() && item({ n: 'Text', what: `Part ${i + 1}`, label: `Copy the text of part ${i + 1}`, copy: () => copyWords(part.text, win),
+    done: () => `Part ${i + 1} is copied. On X, choose + next to Post, and press ${PASTE}. ${after()}`,
+    sorry: [`Part ${i + 1} was not copied. Select it here: ${part.text}`] }, 'chip');
   const shots = still.map(m => {
-    const n = files.indexOf(m) + 1, what = named(p, m);
+    const n = files.indexOf(m) + 1, what = named(part, m);
     return item({ n, what, label: `Copy picture ${n}`, copy: () => copyPNG(m, win),
-      done: () => {
-        const next = shots.find(it => !had.has(it));
-        return `${what} is copied. Click your post on X and press ${PASTE}. ${next ? `Then press ${next.n} here.` : alts.length ? 'Then add the alt text.' : 'Then set the time.'}`;
-      },
+      done: () => `${what} is copied. Click ${i ? `part ${i + 1}` : 'your post'} on X and press ${PASTE}. ${after()}`,
       sorry: [`${what} was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] }, 'shot', tiny(m));
   });
   const texts = alts.map(([m, n]) => item({ n, what: `Alt text ${n}`, label: `Copy alt text ${n}`, copy: () => copyWords(altOf(p, m), win),
@@ -107,34 +120,42 @@ function fillFloat(win, p, first, blocked) {
     return goToX(p, win, job);
   };
   const saveAll = () => {
-    files.forEach((m, i) => h('a', { href: m.url, download: files.length > 1 ? `${i + 1} ${m.name}` : m.name }).click()); // the number keeps their order
+    files.forEach((m, k) => h('a', { href: m.url, download: files.length > 1 ? `${k + 1} ${m.name}` : m.name }).click()); // the number keeps their order
     say(files.length > 1 ? 'Saved to your downloads, with their numbers. On X, choose the picture icon and select them all.' : 'Saved to your downloads. On X, choose the picture icon and select it.');
   };
   const x12 = p.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  const done = pill(left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
-    if (Date.now() - shownAt < 800) return; // the second half of a double click, meant for the post before
+  const twice = () => Date.now() - shownAt < 800; // the second half of a double click, meant for what was here before
+  const show = k => fillFloat(win, p, null, false, k);
+  const done = !last ? pill('Next part', () => { if (!twice()) show(i + 1); }) : pill(!ahead ? 'I posted it' : left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
+    if (twice()) return;
     done.disabled = true;
     try {
       await markOnX(p);
-      const next = nextForX();
+      const next = ahead && nextForX();
       if (next) { fillFloat(win, next)('Next post. '); return; }
-      win.document.body.replaceChildren(h('h1', {}, 'All done'), h('p', {}, 'X posts them by itself. To change or stop one, do that on X too.'), pill('Close', () => win.close(), 'primary'));
+      win.document.body.replaceChildren(h('h1', {}, 'All done'), h('p', {}, ahead ? 'X posts them by itself. To change or stop one, do that on X too.' : 'It is marked as posted.'), pill('Close', () => win.close(), 'primary'));
     } catch (e) { say(e.message); done.disabled = false; }
   });
   win.document.body.replaceChildren(
-    h('p', { class: 'on' }, 'Set this on X', h('b', {}, fmt(p.date, { weekday: 'long', day: 'numeric', month: 'long' })), h('strong', {}, x12), clock(p.date) !== x12 && h('span', {}, `or ${clock(p.date)}`)),
-    h('p', { class: 'quote' }, face('x', p)[0] || 'No text'),
-    opener,
-    files.length ? h('div', { class: 'copies' }, still.length ? 'Press to copy' : 'Add on X', link(files.length > 1 ? 'Save all' : 'Save it', saveAll)) : '',
+    !ahead ? h('p', { class: 'on' }, parts.length > 1 ? 'Your thread on X' : 'On X', h('strong', {}, parts.length > 1 ? `Part ${i + 1} of ${parts.length}` : 'Post it now')) : h('p', { class: 'on' }, 'Set this on X', h('b', {}, fmt(p.date, { weekday: 'long', day: 'numeric', month: 'long' })), h('strong', {}, x12), clock(p.date) !== x12 && h('span', {}, `or ${clock(p.date)}`)),
+    parts.length > 1 ? h('div', { class: 'copies' }, 'Go to part', h('div', {}, parts.map((_, k) => h('button', { type: 'button', class: 'chip', 'aria-label': `Part ${k + 1}`, 'aria-current': k === i && 'step', onclick: () => show(k) }, k + 1)))) : '',
+    h('p', { class: 'quote' }, part.text || 'No text'),
+    i ? '' : opener,
+    words ? h('div', { class: 'copies' }, 'Press to copy', h('div', {}, words.button)) : '',
+    files.length ? h('div', { class: 'copies' }, still.length ? words ? 'Pictures' : 'Press to copy' : 'Add on X', link(files.length > 1 ? 'Save all' : 'Save it', saveAll)) : '',
     shots.length ? h('div', { class: 'pics' }, shots.map(it => it.button)) : '',
     texts.length ? h('div', { class: 'copies' }, 'Alt text', h('div', {}, texts.map(it => it.button))) : '',
     status,
-    h('p', {}, `${files.length ? 'Last, choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`),
-    face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
-    p.options.replies || p.options.ai || p.options.paid ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
-    left ? h('p', { class: 'left' }, `${left} more after this`) : '', h('div', { class: 'stay' }, done));
+    ahead ? h('p', {}, `${files.length ? 'Last, choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`)
+      : i ? '' : h('p', {}, parts.length > 1 ? 'Do not press Post on X before all parts are there.' : 'Last, choose Post on X.'),
+    ahead && face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
+    !i && (p.options.replies || p.options.ai || p.options.paid) ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
+    ahead && left ? h('p', { class: 'left' }, `${left} more after this`) : '', h('div', { class: 'stay' }, done));
   if (blocked) say('X did not open. Choose Open X. To skip this click next time, allow pop-ups for Tapal in your browser.');
   if (first) track(shots[0], first, blocked);
+  if (words) track(words, words.copy());
+  else if (i && shots[0]) track(shots[0], shots[0].copy(), false, 'On X, choose + next to Post. ');
+  else if (i) say('On X, choose + next to Post, and add the file there.');
   return go;
 }
 const PASTE = /Mac|iP/.test(navigator.platform) ? 'Cmd+V' : 'Ctrl+V';
@@ -160,17 +181,22 @@ async function goToX(p, win = window, job = stills(p)[0] && copyPicture(p, still
 }
 // After "Post now". Whoever closes this finds the post as "Post it now".
 function postOnX(p) {
-  onX(p, () => async () => {
-    try { await markOnX(p); $('sheet').close(); toast('Marked as posted.'); } catch (e) { tell(e); }
-  }, false, false);
-  goToX(p);
+  return handOver(p, () => {
+    onX(p, () => async () => {
+      try { await markOnX(p); $('sheet').close(); toast('Marked as posted.'); } catch (e) { tell(e); }
+    }, false, false);
+    goToX(p);
+  });
 }
 async function copyPicture(p, m) {
   const ok = await copyPNG(m);
   if (ok !== null) toast(ok ? `${named(p, m)} is copied. Now press ${PASTE} on X.` : `${named(p, m)} was not copied. Save the file instead.`);
 }
 function onX(p, answer, ahead, skip = !ahead) {
-  const all = kept(p), many = all.length > 1, still = stills(p), reply = face('x', p)[1];
+  const all = kept(p), many = all.length > 1, still = stills(p), reply = face('x', p)[1], rest = p.more.length ? partsOnX(p).slice(1) : [];
+  const further = (v, n) => [h('p', {}, `Part ${n}: `, h('q', {}, v.text)), v.text.trim() && pill(`Copy part ${n}`, () => copyText(v.text, `Part ${n}`)),
+    stills(v).map(m => pill(`Part ${n}: copy ${named(v, m).toLowerCase()}`, () => copyPicture(v, m))), altsOn(p, v).map(([m, k]) => pill(`Part ${n}: copy alt text ${k}`, () => copyText(altOf(p, m), `Alt text ${k}`))),
+    kept(v).length > 0 && h('p', {}, 'Save: ', kept(v).map((m, k) => [k ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat();
   sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
     h('p', {}, `1. Open X. Your text is filled in already.${still.length ? ` This also copies ${still.length > 1 ? 'the first picture' : 'the picture'}.` : ''}`),
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
@@ -179,6 +205,7 @@ function onX(p, answer, ahead, skip = !ahead) {
       altsOn(p).map(([m, n]) => pill(`Copy alt text ${n}`, () => copyText(altOf(p, m), `Alt text ${n}`))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
     ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon and set the time to `, h('b', {}, when(p.date)), '. X starts with a time of its own, which Tapal cannot change. Then schedule it.')
+      : rest.length ? [h('p', {}, `${all.length ? 3 : 2}. For each further part, choose + next to Post on X, and paste it there.`), rest.map((v, k) => further(v, k + 2)).flat(), h('p', {}, `${all.length ? 4 : 3}. Choose Post all.`)].flat()
       : reply ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, reply)), pill('Copy the reply', () => copyText(reply, 'Your reply')), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
       : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
     ahead && reply && h('p', {}, 'Your first reply has to wait until the post is out. Tapal keeps it ready, and tells you when: ', h('q', {}, reply)),

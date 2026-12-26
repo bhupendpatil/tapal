@@ -126,6 +126,13 @@ func byHand(db interface{ QueryRow(string, ...any) *sql.Row }) (on bool, err err
 	return on, err
 }
 
+// ThreadForX says whether a post has parts that no other place would send.
+func (s *Store) ThreadForX(id int64) (yes bool, err error) {
+	err = s.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM posts WHERE id = ? AND more NOT IN ('', '[]')
+		AND NOT EXISTS (SELECT 1 FROM targets t JOIN accounts a ON a.id = t.account_id WHERE t.post_id = posts.id AND a.platform = 'th'))`, id).Scan(&yes)
+	return yes, err
+}
+
 // SetByHand also stops what waits for X when it is turned off, like disconnecting does.
 func (s *Store) SetByHand(on bool) error {
 	if on {

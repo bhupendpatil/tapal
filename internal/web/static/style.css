@@ -294,6 +294,7 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 #float .pics { display: grid; gap: .5rem; grid-template-columns: repeat(4, 1fr); }
 #float :is(.shot, .chip) { min-width: 2.75rem; min-height: 2.75rem; border-radius: var(--r-s); background: var(--card); font-size: .9rem; font-weight: 700; box-shadow: var(--shadow); }
 #float .chip { padding: 0 .7rem; }
+#float .chip[aria-current=step] { background: var(--ink); color: var(--bg); }
 #float .shot { display: grid; padding: .25rem; gap: .15rem; font-size: .85rem; white-space: nowrap; }
 #float .shot canvas { width: 100%; height: 3rem; border-radius: calc(var(--r-s) - .25rem); }
 #float :is(.shot, .chip).primary { background: var(--go); color: var(--on-go); }

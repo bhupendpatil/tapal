@@ -53,7 +53,7 @@ function drawUsual() {
   const times = new Map();
   for (const id of w.acc) { const t = usualOn(id, key(w.date)); if (t && t > now() && hm(t) !== hm(w.date)) times.set(+t, [...(times.get(+t) || []), ACC[id].name]); }
   $('c-usual').replaceChildren(...[...times].map(([t, names]) => link(`Usual for ${new Intl.ListFormat('en').format(names)}: ${clock(new Date(t))}`, () => { w.date = new Date(t); drawWhen(); changed(); $('c-when').querySelector('input').focus(); })),
-    ...(ACC.x?.hand && w.acc.includes('x') && w.date.getMinutes() % 15 ? [quarter()] : []),
+    ...(ACC.x?.hand && w.acc.includes('x') && !w.more.length && w.date.getMinutes() % 15 ? [quarter()] : []),
     ...(awayOn(w.date) ? [h('span', {}, `Shown in this computer's time zone. In ${place(zone)} it is ${w.date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone })}.`)] : []));
 }
 
@@ -129,19 +129,19 @@ function partBox(i, fixed) {
     !fixed && h('div', { class: 'tools' }, h('button', { type: 'button', class: 'pill part-add', onclick: () => { into = w.more[i]; $('c-file').click(); } }, '+ Photo or video'), h('span', { class: 'left' })));
 }
 function drawParts(out) {
-  const box = $('c-parts'), id = w.acc.find(chains), key = `${w.more.length} ${out}`;
+  const box = $('c-parts'), on = w.acc.filter(chains), id = on[0], key = `${w.more.length} ${out}`;
   $('c-chain').hidden = !id;
   // Boxes stay while someone types in them.
   if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...w.more.map((_, i) => partBox(i, i + 1 < out))); }
   w.more.forEach((p, i) => {
-    const el = box.children[i], text = el.querySelector('textarea'), left = ACC.th.limit - size('th', p.text), count = el.querySelector('.left');
+    const el = box.children[i], text = el.querySelector('textarea'), left = Math.min(...(on.length ? on : ['th']).map(a => ACC[a].limit - size(a, p.text))), count = el.querySelector('.left');
     if (text.value !== p.text) text.value = p.text;
     el.querySelector('ul').replaceChildren(...thumbs(p, i + 1 < out));
     if (count) count.textContent = left > 300 ? '' : left < 0 ? `${-left} too many` : `${left} left`;
   });
   $('c-part').hidden = w.more.length > 23;
   $('c-chain-note').hidden = !w.more.length;
-  $('c-chain-note').textContent = !id ? '' : out ? `The parts that are out stay as they are. The rest goes out from part ${out + 1}.` : `The parts go out on ${ACC[id].name}, one under the other.${w.acc.length > 1 ? ' The other places get only the first text.' : ''}`;
+  $('c-chain-note').textContent = !id ? '' : out ? `The parts that are out stay as they are. The rest goes out from part ${out + 1}.` : `The parts are one thread on ${new Intl.ListFormat('en').format(on.map(a => ACC[a].name))}.${w.acc.length > on.length ? ' The other places get only the first text.' : ''}${on.includes('x') ? ' X cannot schedule a thread. Tapal tells you when it is time, and helps you post it there.' : ''}`;
 }
 function removePart(i) {
   const mine = w, [gone] = w.more.splice(i, 1);
@@ -184,8 +184,15 @@ function draw() {
   $('c-comment-box').hidden = !can || !commenting;
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
   const byHand = ACC.x?.hand && w.acc.includes('x'), auto = w.acc.filter(id => id !== 'x' || !byHand);
-  $('c-comment-on').textContent = [auto.length && `Added right after the post goes out on ${new Intl.ListFormat('en').format(auto.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')))}.`,
-    byHand && (withReply(w) || !w.comment.trim() ? 'On X it goes into the post itself, at the end.' : 'It does not fit into the post on X, so you add it there yourself. Tapal tells you when, and copies it for you.')].filter(Boolean).join(' ');
+  $('c-comment-on').replaceChildren([auto.length && `Added right after the post goes out on ${new Intl.ListFormat('en').format(auto.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')))}.`,
+    byHand && (w.more.length ? 'On X it is the last part of the thread.' : withReply(w) || !w.comment.trim() ? 'On X it goes into the post itself, at the end.' : 'It does not fit into the post on X, so you add it there yourself. Tapal tells you when, and copies it for you.')].filter(Boolean).join(' '),
+    byHand && !w.more.length && w.comment.trim() && w.acc.every(chains) ? link('Make it a separate post in a thread', () => {
+      w.more.push({ text: w.comment.trim(), media: [] });
+      w.comment = '';
+      commenting = false;
+      changed();
+      $('part-0').focus();
+    }) : '');
   drawOptions();
   drawUsual();
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';

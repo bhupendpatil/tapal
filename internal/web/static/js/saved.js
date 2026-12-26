@@ -9,7 +9,7 @@ const target = () => [field, $('c-text'), ...$('c-parts').querySelectorAll('text
 
 function putSaved(text) {
   const el = target();
-  if (!el) return toast('Everything here is already out. Add a part first.');
+  if (!el) return toast('Everything here is already out. Add to the thread first.');
   const end = el === field ? el.selectionEnd : el.value.length, before = el.value.slice(0, end), after = el.value.slice(end);
   const gap = !after.trim() || text.includes('\n') ? '\n\n' : ' ';
   const words = (/(^|[\s(])$/.test(before) ? '' : gap) + text + (/^($|[\s.,!?;:)])/.test(after) ? '' : gap);

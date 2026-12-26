@@ -34,6 +34,10 @@ func (p ByHand) Publish(ctx context.Context, j post.Job) (post.Receipt, error) {
 		return post.Receipt{}, post.ByHand{}
 	case j.Prepared == leftToUser:
 		return post.Receipt{}, post.Rejected{Reason: "X was connected shortly before this was due, so it was not ready. Schedule it again."}
+	case j.Platform == "x":
+		if thread, err := p.Store.ThreadForX(j.Post); err != nil || thread { // written by hand, before X was connected
+			return post.Receipt{}, post.Rejected{Reason: "Tapal posts threads on X only by hand, so nothing was sent."}
+		}
 	}
 	return p.Publisher.Publish(ctx, j)
 }

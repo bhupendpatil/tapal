@@ -195,7 +195,17 @@ func (w *Web) checkLimits(p *post.Post) error {
 		}
 		var cost int64 // on X
 		fetched := false
-		for i, part := range p.Parts(acc, platform) {
+		parts, hand := p.Parts(acc, platform), false
+		if platform == "x" {
+			var err error
+			if hand, err = w.Store.ByHand(); err != nil {
+				return err
+			}
+			if hand {
+				parts = append(parts, p.More...)
+			}
+		}
+		for i, part := range parts {
 			files, err := w.Store.Files(w.MediaDir, part.Media)
 			if err != nil {
 				return err
@@ -222,12 +232,8 @@ func (w *Web) checkLimits(p *post.Post) error {
 		if !w.Live || platform == "" {
 			continue
 		}
-		if platform == "x" {
-			if hand, err := w.Store.ByHand(); err != nil {
-				return err
-			} else if hand {
-				continue // no login, and no costs
-			}
+		if hand {
+			continue // no login, and no costs
 		}
 		var expires int64
 		if err := w.Store.DB.QueryRow(`SELECT expires_at FROM accounts WHERE id = ?`, acc).Scan(&expires); err != nil {

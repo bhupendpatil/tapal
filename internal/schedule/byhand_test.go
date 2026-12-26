@@ -121,3 +121,29 @@ func TestByHand(t *testing.T) {
 		}
 	}
 }
+
+func TestThreadByHand(t *testing.T) {
+	r := testkit.New(t)
+	r.S.Pub = schedule.ByHand{Publisher: r.Pub, Store: r.Store}
+	r.Must(r.Store.SetByHand(true))
+	p := &post.Post{Text: "One", Comment: "Last", More: []post.Part{{Text: "Two"}, {Text: "Three"}}}
+	if got := r.Goes("x", p); got.Status != store.Unknown || !got.Hand {
+		t.Fatalf("%+v", got)
+	}
+	r.Must(r.Store.ResolveWithReply(p.ID, "x", true)) // a thread keeps its reply apart, whatever the page says
+	posts, err := r.Store.Posts()
+	r.Must(err)
+	got := posts[0].Targets["x"]
+	if got.Status != store.Published || got.Sent.Text != "One" || got.Sent.Comment != "Last" || len(got.Sent.More) != 2 || got.Sent.More[1].Text != "Three" {
+		t.Errorf("%+v %+v", got, got.Sent)
+	}
+
+	// Once X is connected, only its first part could go out, so nothing does.
+	r.Must(r.Store.SetByHand(false))
+	if got := r.Goes("x", &post.Post{Text: "One", More: []post.Part{{Text: "Two"}}}); got.Status != store.Failed || !strings.Contains(got.Error, "only by hand") || len(r.Pub.Sent) != 0 {
+		t.Errorf("%+v, sent %v", got, r.Pub.Sent)
+	}
+	if got := r.Goes("x", &post.Post{Text: "One"}); got.Status != store.Published {
+		t.Errorf("a normal post: %+v", got)
+	}
+}
