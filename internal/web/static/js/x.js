@@ -218,33 +218,12 @@ async function copyPicture(p, m) {
   const ok = await copyPNG(m);
   if (ok !== null) toast(ok ? `${named(p, m)} is copied. Now press ${PASTE} on X.` : `${named(p, m)} was not copied. Save the file instead.`);
 }
-// A phone can hand the text and all files to the X app at once. It takes no alt text and no threads. The files are fetched first, as sharing has to follow the tap directly.
-function shareToX(p) {
-  const files = kept(p);
-  if (!files.length || p.more.length || !navigator.canShare || !matchMedia('(pointer: coarse)').matches) return;
-  let data;
-  const button = pill('Getting your files ready…', async () => {
-    try {
-      await navigator.share(data);
-      toast(`Look on X that the text and all files are there. Then ${early(p) ? 'schedule' : 'post'} it, and tell Tapal here.`, '', null, 10);
-    } catch (e) { if (e.name !== 'AbortError') toast('Your phone did not share it. Use the steps below instead.'); }
-  });
-  button.disabled = true;
-  const box = h('div', { class: 'why' }, h('p', {}, `Quickest on a phone: share your text and ${files.length > 1 ? `all ${files.length} files` : 'the file'} to the X app at once.${altsOn(p).length ? ' Alt text does not go along.' : ''}`), button, h('p', {}, 'Or step by step:'));
-  Promise.all(files.map(async (m, i) => { const blob = await (await fetch(m.url)).blob(); return new File([blob], `${i + 1}-${m.name}`, { type: blob.type }); })).then(list => {
-    data = { text: face('x', p)[0], files: list };
-    if (!navigator.canShare(data)) return box.remove();
-    button.textContent = 'Share to X';
-    button.disabled = false;
-  }).catch(() => box.remove());
-  return box;
-}
 function onX(p, answer, ahead, skip = !ahead) {
   const all = kept(p), many = all.length > 1, still = stills(p), reply = face('x', p)[1], rest = p.more.length ? partsOnX(p).slice(1) : [];
   const further = (v, n) => [h('p', {}, `Part ${n}: `, h('q', {}, v.text)), v.text.trim() && pill(`Copy part ${n}`, () => copyText(v.text, `Part ${n}`)),
     stills(v).map(m => pill(`Part ${n}: copy ${named(v, m).toLowerCase()}`, () => copyPicture(v, m))), altsOn(p, v).map(([m, k]) => pill(`Part ${n}: copy alt text ${k}`, () => copyText(altOf(p, m), `Alt text ${k}`))),
     kept(v).length > 0 && h('p', {}, 'Save: ', kept(v).map((m, k) => [k ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat();
-  sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }), shareToX(p),
+  sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
     h('p', {}, `1. Open X. Your text is filled in already.${still.length ? ` This also copies ${still.length > 1 ? 'the first picture' : 'the picture'}.` : ''}`),
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
     all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with ${PASTE}.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
