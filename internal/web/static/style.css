@@ -51,6 +51,15 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
 #import { margin-top: auto; }
+#nav #fold { flex: none; margin-top: -.6rem; margin-bottom: .4rem; font-size: .9rem; }
+@media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
+  .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
+  .folded #nav { padding: 1.25rem .75rem; }
+  .folded #nav .brand { padding: 0 .25rem; } .folded #nav .brand b { display: none; }
+  .folded #nav :is(button, a) { justify-content: center; padding: 0; }
+  .folded #nav [data-icon] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .folded #fold .icon { scale: -1 1; }
+}
 .shell main { width: 100%; max-width: 84rem; padding: 1.5rem 1.75rem 5rem; }
 h1 { font-size: clamp(1.9rem, 3.6vw, 3.1rem); font-weight: 850; line-height: 1.06; letter-spacing: -.03em; text-wrap: balance; }
 h1:focus { outline: none; }
@@ -443,7 +452,7 @@ summary { font-weight: 700; cursor: pointer; }
   .shell { display: block; }
   /* The menu becomes a bar at the bottom, where a thumb reaches. */
   #nav { position: fixed; z-index: 5; top: auto; bottom: 0; left: 0; right: 0; flex-direction: row; align-items: stretch; gap: 0; height: auto; padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); overflow: visible; }
-  #nav :is(.brand, #import, form, a) { display: none; }
+  #nav :is(.brand, #fold, #import, form, a) { display: none; }
   #nav button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.4rem; padding: 0; border-radius: var(--r-s); font-size: .72rem; }
   #nav #write { order: 0; min-height: 3.4rem; margin: 0; border-radius: var(--r-s); font-size: .72rem; }
   .shell main { padding: 1rem 1rem 7rem; }
