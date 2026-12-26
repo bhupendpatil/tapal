@@ -40,7 +40,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 - Drafts save themselves, and most actions can be undone
 - Alerts on your phone when a post fails or a login is about to end, and a setup check that says what is wrong
 - Reminders, if you want them, to answer comments and to read your notes on the day
-- An estimate of what X charges for each post, and a monthly limit that stops posts over it
+- X for free: at the planned time, Tapal opens X with your text filled in, and you press **Post**. Or let Tapal post there by itself, which X charges for, with an estimate for each post and a monthly limit
 - Backup and restore with one command
 
 **Yours**

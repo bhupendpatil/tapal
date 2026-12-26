@@ -100,7 +100,15 @@ func (w *Web) CheckLogins(ctx context.Context) {
 
 func (w *Web) checkSetup(rw http.ResponseWriter, r *http.Request) error {
 	var found []finding
+	hand, err := w.Store.ByHand()
+	if err != nil {
+		return err
+	}
 	for _, p := range w.platforms() {
+		if p.account == "x" && hand {
+			found = append(found, finding{p.title, "ok", "You post there by hand, for free. At the planned time, Tapal has the post ready for you."})
+			continue
+		}
 		state, say, err := w.checkPlatform(r.Context(), p)
 		if err != nil {
 			return err

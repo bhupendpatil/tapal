@@ -26,6 +26,7 @@ ul { list-style: none; padding: 0; }
 fieldset { border: 0; padding: 0; min-width: 0; }
 :focus-visible { outline: 3px solid var(--main); outline-offset: 3px; }
 .pill { min-height: 2.75rem; padding: 0 1.1rem; border-radius: 9rem; background: var(--card); font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+a.pill { display: grid; place-content: center; color: var(--ink); text-decoration: none; }
 .pill:hover { background: var(--soft); }
 .pill[aria-expanded=true] { background: var(--ink); color: var(--bg); }
 .primary, .primary:hover { background: var(--go); color: var(--on-go); }
@@ -233,8 +234,9 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .pv-ig .cap { display: block; padding: 0 1rem .5rem; }
 .pv-ig small.cap { padding-bottom: 1rem; }
 .pv-ig .say { display: inline; padding: 0; }
-.pv-x, .pv-th { display: flex; gap: .7rem; padding: 1rem; }
-.side { flex: 1; min-width: 0; }
+.pv-x, .pv-th { display: flex; flex-wrap: wrap; gap: .7rem; padding: 1rem; }
+:is(.pv-x, .pv-th) > .reply { flex: 0 0 100%; padding: .8rem 0 0; }
+.side { flex: 1 1 0; min-width: 0; }
 .side .say { padding: .1rem 0 .65rem; }
 .side .shots { border-radius: 1rem; }
 .side .acts { border: 0; margin: .3rem 0 0; padding: .4rem 0 0; justify-content: space-between; max-width: 20rem; }

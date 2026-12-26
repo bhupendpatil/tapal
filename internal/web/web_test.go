@@ -243,3 +243,22 @@ func TestNothingOldAfterAnUpdate(t *testing.T) {
 		}
 	}
 }
+
+func TestXByHand(t *testing.T) {
+	c, w := newClient(t)
+	if err := store.AddAccounts(w.Store); err != nil {
+		t.Fatal(err)
+	}
+	w.Live = true
+	if err := w.Store.SetCap(0); err != nil { // costs do not matter by hand
+		t.Fatal(err)
+	}
+	c.want(c.do("POST", "/settings/x-by-hand", `{"on":true}`), 401, "")
+	c.login("correct horse")
+	body := strings.Replace(postJSON(time.Hour, "hi", ""), `"fb"`, `"x"`, 1)
+	c.want(c.do("POST", "/posts", body), 400, "X is not connected")
+	c.want(c.do("POST", "/settings/x-by-hand", `{"on":true}`), 200, `"hand":true`)
+	c.want(c.do("POST", "/posts", body), 200, "")
+	c.want(c.do("POST", "/settings/x-by-hand", `{"on":false}`), 200, "disconnected before")
+	c.want(c.do("POST", "/posts", body), 400, "X is not connected")
+}

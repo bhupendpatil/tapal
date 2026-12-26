@@ -118,6 +118,31 @@ func (s *Store) Reminders() (comments, notes int64, err error) {
 	return comments, notes, err
 }
 
+// ByHand tells whether the user posts on X themselves. Once X is connected, Tapal does it.
+func (s *Store) ByHand() (on bool, err error) {
+	err = s.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM settings WHERE key = 'x_by_hand') AND EXISTS (SELECT 1 FROM accounts WHERE id = 'x' AND token IS NULL)`).Scan(&on)
+	return on, err
+}
+
+// SetByHand also stops what waits for X when it is turned off, like disconnecting does.
+func (s *Store) SetByHand(on bool) error {
+	if on {
+		_, err := s.DB.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES ('x_by_hand', '1')`)
+		return err
+	}
+	was, err := s.ByHand()
+	if err != nil {
+		return err
+	}
+	if was {
+		if err := s.ForgetLogin("x"); err != nil {
+			return err
+		}
+	}
+	_, err = s.DB.Exec(`DELETE FROM settings WHERE key = 'x_by_hand'`)
+	return err
+}
+
 // SetReminder turns "comments" or "notes" on or off.
 func (s *Store) SetReminder(what string, on bool, now time.Time) error {
 	if !on {

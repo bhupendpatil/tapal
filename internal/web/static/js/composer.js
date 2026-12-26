@@ -245,7 +245,7 @@ function look() {
   $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], bad[2])].filter(Boolean) : []));
   const again = repeats();
   if ($('c-same').textContent !== again) { $('c-same').textContent = again; $('c-same').className = again && 'issue'; } // read aloud only when it changes
-  $('c-cost').hidden = !w.acc.includes('x');
+  $('c-cost').hidden = !w.acc.includes('x') || ACC.x.hand;
   const cost = xCost(textOf('x'), w.comment, w.media.filter(m => m.kind === 'image' && altOf(w, m).trim()).length), { spent, cap } = xCosts;
   const month = d => d.toLocaleDateString('sv-SE', { timeZone: zone }).slice(0, 7), over = cost > cap ? `Your limit is ${usd(cap)} for a whole month, so it would be stopped. You can raise it in Settings.`
     : spent + cost > cap && month(w.date) === month(now()) ? `Only ${usd(Math.max(0, cap - spent))} is left of your limit this month, so it would be stopped. Raise the limit in Settings, or pick a day next month.` : '';

@@ -186,7 +186,7 @@ func (s *Scheduler) send(id int64) {
 	}
 	status, msg, next := s.outcome(err, tries+1, "this may or may not have gone out")
 	checkAt := int64(0)
-	if status == store.Unknown {
+	if status == store.Unknown && !errors.Is(err, post.ByHand{}) {
 		checkAt = s.Now().Add(FirstCheck).UnixMilli()
 	}
 	// If saving fails here, the target stays as publishing and Recover marks it unknown at the next start.
@@ -275,6 +275,8 @@ func (s *Scheduler) outcome(err error, tries int, unclear string) (status, msg s
 	var no post.Rejected
 	var later post.RetryLater
 	switch {
+	case errors.Is(err, post.ByHand{}):
+		return store.Unknown, err.Error(), 0
 	case errors.As(err, &no):
 		return store.Failed, no.Reason, 0
 	case errors.As(err, &later) && tries < MaxTries:

@@ -1,0 +1,68 @@
+package schedule_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/schedule"
+	"github.com/bhupendpatil/tapal/internal/store"
+	"github.com/bhupendpatil/tapal/internal/testkit"
+)
+
+func TestByHand(t *testing.T) {
+	r := testkit.New(t)
+	r.S.Pub = schedule.ByHand{Publisher: r.Pub, Store: r.Store}
+	var told []string
+	r.S.Alert = func(_ context.Context, text string) error { told = append(told, text); return nil }
+	r.Must(r.Store.SetByHand(true))
+
+	p := &post.Post{Text: "Hello", Comment: "More"}
+	if got := r.Goes("x", p); got.Status != store.Unknown || !got.Hand || got.Checking || len(r.Pub.Sent) != 0 {
+		t.Fatalf("%+v, sent %v", got, r.Pub.Sent)
+	}
+	ticks(r, 3) // it only waits, however long that takes
+	if len(told) != 1 || !strings.Contains(told[0], "X, ") || !strings.Contains(told[0], "by hand") || strings.Contains(told[0], "Hello") {
+		t.Fatal(told)
+	}
+	r.Must(r.Store.Resolve(p.ID, "x", true))
+	posts, err := r.Store.Posts()
+	r.Must(err)
+	if got := posts[0].Targets["x"]; got.Status != store.Published || got.Comment != "" || got.Sent == nil || got.Sent.Text != "Hello" {
+		t.Errorf("after posting: %+v", got)
+	}
+
+	skipped := &post.Post{Text: "Two"}
+	r.Goes("x", skipped)
+	r.Must(r.Store.Resolve(skipped.ID, "x", false))
+	ticks(r, 2)
+	if len(told) != 2 && len(told) != 3 || len(r.Pub.Sent) != 0 {
+		t.Error(told, r.Pub.Sent)
+	}
+
+	if got := r.Goes("fb", &post.Post{Text: "Other places go out"}); got.Status != store.Published {
+		t.Errorf("Facebook: %+v", got)
+	}
+
+	// Once X is connected, Tapal posts there itself.
+	_, err = r.Store.DB.Exec(`UPDATE accounts SET token = x'01' WHERE id = 'x'`)
+	r.Must(err)
+	if got := r.Goes("x", &post.Post{Text: "Three"}); got.Status != store.Published {
+		t.Errorf("connected: %+v", got)
+	}
+	_, err = r.Store.DB.Exec(`UPDATE accounts SET token = NULL WHERE id = 'x'`)
+	r.Must(err)
+
+	// Turning it off stops what waits.
+	later := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "Four", Acc: []string{"x"}}
+	r.Must(r.Store.SavePost(later, false))
+	r.Must(r.Store.SetByHand(false))
+	posts, err = r.Store.Posts()
+	r.Must(err)
+	for _, q := range posts {
+		if q.ID == later.ID && q.Targets["x"].Status != store.Failed {
+			t.Errorf("still waiting: %+v", q.Targets["x"])
+		}
+	}
+}

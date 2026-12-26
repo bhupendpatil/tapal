@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bhupendpatil/tapal/internal/media"
+	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
@@ -81,9 +82,9 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status, t.sent <> '' FROM targets t
+	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status, t.sent <> '', t.error = ? FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id
-		WHERE p.draft = 0 AND ` + needsUser + ` AND t.alerted <> t.status || ' ' || t.comment_status ORDER BY p.run_at, t.id`)
+		WHERE p.draft = 0 AND `+needsUser+` AND t.alerted <> t.status || ' ' || t.comment_status ORDER BY p.run_at, t.id`, post.ByHand{}.Error())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -91,8 +92,8 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 	for rows.Next() {
 		var id, platform, status, comment string
 		var at int64
-		var begun bool
-		if err := rows.Scan(&id, &platform, &at, &status, &comment, &begun); err != nil {
+		var begun, hand bool
+		if err := rows.Scan(&id, &platform, &at, &status, &comment, &begun, &hand); err != nil {
 			return nil, nil, err
 		}
 		what := "the first comment may be missing"
@@ -103,6 +104,8 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 			what = "the post did not go out"
 		case status == store.Missed:
 			what = "the post was missed, because Tapal was not running"
+		case status == store.Unknown && hand:
+			what = "it is time to post this by hand, and Tapal has it ready for you"
 		case status == store.Unknown:
 			what = "the post may or may not be out, so look there first"
 		case comment == store.Failed:

@@ -11,7 +11,7 @@ const ACC = {
 };
 let live = false; // posts for real
 // Only connected accounts are offered. While practising without one, all of them are, so Tapal can be tried out.
-const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires); return on.length || live ? on : all; };
+const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires || ACC[id].hand); return on.length || live ? on : all; };
 const picks = ids => { const on = ids.filter(id => offered().includes(id)); return on.length || !ids.length ? on : offered().slice(0, 1); };
 const linked = id => id === 'li' || id === 'lp';
 const chains = id => id === 'th'; // can have a post in several parts

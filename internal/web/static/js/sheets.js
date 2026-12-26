@@ -47,18 +47,28 @@ function mover(p) {
 }
 // Asked one place at a time: a post can be on one and missing on another.
 function check(p) {
-  const id = p.acc.find(a => p.targets[a].status === 'unknown'), where = ACC[id].name;
+  const id = p.acc.find(a => p.targets[a].status === 'unknown'), where = ACC[id].name, hand = p.targets[id].hand;
   const answer = posted => async () => {
     $('sheet').close();
     try {
       apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted })).state);
       const q = posts.find(x => x.id === p.id);
       if (q.status === 'unknown') return check(q);
-      if (q.status === 'failed') return open(q);
+      if (q.status === 'failed' && !hand) return open(q);
       focusPost(q);
-      toast('Marked as posted.');
+      toast(posted ? 'Marked as posted.' : 'Skipped. You can still schedule it again.');
     } catch (e) { tell(e); }
   };
+  if (hand) {
+    const text = textOf(id, p), all = p.media.filter(m => !m.gone);
+    return sheet('Post this on X', shown({ ...p, acc: [id] }),
+      all.length > 0 && [h('p', {}, `1. Save ${all.length > 1 ? 'the files' : 'the file'}. X cannot take ${all.length > 1 ? 'them' : 'it'} from a link, so you add ${all.length > 1 ? 'them' : 'it'} there.`), h('p', {}, all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())],
+      h('p', {}, `${all.length ? '2. ' : ''}Open X. Your text is filled in already, so you only press Post.`),
+      h('a', { class: 'pill primary', href: 'https://x.com/intent/tweet?text=' + encodeURIComponent(text), target: '_blank', rel: 'noopener' }, 'Open X'),
+      p.comment && h('p', {}, 'Then add this as a reply: ', h('q', {}, p.comment)),
+      (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
+      h('p', {}, 'Done? Then tell Tapal:'), pill('I posted it', answer(true)), pill('Skip this one', answer(false)), cancel());
+  }
   const part = chains(id) && p.more.length > 0 && `part ${partsOut(p, id) + 1}`;
   sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),

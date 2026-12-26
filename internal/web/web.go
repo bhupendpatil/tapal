@@ -68,6 +68,7 @@ type Account struct {
 	Name     string `json:"name"`
 	Usual    string `json:"usual"`   // usual time to post, in the user's time zone
 	Expires  int64  `json:"expires"` // when its login ends, 0 if not connected
+	Hand     bool   `json:"hand"`    // the user posts there themselves
 }
 
 type Media struct {
@@ -151,6 +152,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("DELETE /snippets/{id}", w.private(w.deleteSnippet))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
 	mux.HandleFunc("POST /settings/x-limit", w.private(w.saveXLimit))
+	mux.HandleFunc("POST /settings/x-by-hand", w.private(w.saveByHand))
 	mux.HandleFunc("POST /settings/reminder", w.private(w.saveReminder))
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
 	mux.HandleFunc("POST "+connectPath, w.private(w.connect(w.profile)))
@@ -227,6 +229,13 @@ func (w *Web) state() (*State, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	hand, err := w.Store.ByHand()
+	if err != nil {
+		return nil, err
+	}
+	for i := range st.Accounts {
+		st.Accounts[i].Hand = hand && st.Accounts[i].ID == "x"
 	}
 	media, err := w.Store.DB.Query(`SELECT id, name, kind, file, gone FROM media ORDER BY id`)
 	if err != nil {
@@ -359,6 +368,19 @@ func (w *Web) saveXLimit(rw http.ResponseWriter, r *http.Request) error {
 		return userError{"The limit for X is an amount in dollars from 0 to 10000, such as 5 or 7.50."}
 	}
 	if err := w.Store.SetCap(int64(math.Round(*in.Limit*100)) * 10_000); err != nil {
+		return err
+	}
+	return w.reply(rw, 0)
+}
+
+func (w *Web) saveByHand(rw http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		On bool `json:"on"`
+	}
+	if err := readJSON(rw, r, &in); err != nil {
+		return err
+	}
+	if err := w.Store.SetByHand(in.On); err != nil {
 		return err
 	}
 	return w.reply(rw, 0)

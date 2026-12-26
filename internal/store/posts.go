@@ -270,6 +270,9 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 			why = fmt.Sprintf("Only the first %d of %d parts went out.", len(out), len(parts))
 		case !wasPosted:
 			to, why = Failed, "You checked, and it was not there."
+			if t.Hand {
+				why = "You did not post this."
+			}
 		case len(out) < len(parts):
 			sent := t.Sent.With(parts[len(out)], p.Alt, at, p.Options)
 			if len(out)+1 < len(parts) {
@@ -288,7 +291,7 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ?`, to, why, id, account); err != nil {
 			return err
 		}
-		if to != Published || t.Status != Unknown {
+		if to != Published || t.Status != Unknown || t.Hand { // by hand, the user adds the comment too
 			return nil
 		}
 		_, err = tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = ? WHERE post_id = ? AND account_id = ? AND remote_id = '' AND comment_status = ''
@@ -426,7 +429,8 @@ func readPosts(db interface {
 		}
 		p := out[len(out)-1]
 		p.Acc = append(p.Acc, acc.String)
-		t := post.Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String, Checking: checking.Bool && st.String == Unknown}
+		t := post.Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String, Checking: checking.Bool && st.String == Unknown,
+			Hand: st.String == Unknown && msg.String == post.ByHand{}.Error()}
 		if sent.String != "" {
 			if err := json.Unmarshal([]byte(sent.String), &t.Sent); err != nil {
 				return nil, err

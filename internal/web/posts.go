@@ -217,6 +217,13 @@ func (w *Web) checkLimits(p *post.Post) error {
 		if !w.Live || platform == "" {
 			continue
 		}
+		if platform == "x" {
+			if hand, err := w.Store.ByHand(); err != nil {
+				return err
+			} else if hand {
+				continue // no login, and no costs
+			}
+		}
 		var expires int64
 		if err := w.Store.DB.QueryRow(`SELECT expires_at FROM accounts WHERE id = ?`, acc).Scan(&expires); err != nil {
 			return err

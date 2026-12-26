@@ -61,7 +61,8 @@ function cards(d) {
   });
 }
 const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p);
-const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : TAG[p.status]);
+const handed = p => p.status === 'unknown' && p.targets[p.acc.find(id => p.targets[id].status === 'unknown')].hand;
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {
   const cover = list.find(p => p.media[0]?.kind === 'image' && !p.media[0].gone)?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
@@ -80,6 +81,7 @@ const badComments = p => p.acc.filter(id => ['failed', 'unknown'].includes(p.tar
 function todo() {
   return [...posts.filter(p => BAD.includes(p.status)).map(p => {
     const why = Object.values(p.targets).find(t => t.status === p.status).error;
+    if (handed(p)) return ['It is time to post this on X', p.text, 'Post it', () => check(p)];
     if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p)];
     if (halfway(p)) return [`Only part of this went out on ${ACC[begun(p)].name}`, `${p.text} ${p.targets[begun(p)].error}`, 'Sort it out', () => stopped(p)];
     if (p.status === 'failed') return [`This did not go out on ${which(p, 'failed')}`, `${p.text} ${why}`, 'Fix it', closing(() => compose(p, p))];

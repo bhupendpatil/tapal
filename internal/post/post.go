@@ -93,6 +93,7 @@ type Target struct {
 	// Before a chain has gone out completely, Sent holds the parts that are out. They are never sent again.
 	Sent     *Sent `json:"sent,omitempty"`
 	Checking bool  `json:"checking,omitempty"` // Tapal is still finding out what happened
+	Hand     bool  `json:"hand,omitempty"`     // it waits for the user to post it
 }
 
 type Post struct {

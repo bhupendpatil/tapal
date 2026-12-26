@@ -59,6 +59,11 @@ var (
 	ErrChanged     = errors.New("the post was changed meanwhile")
 )
 
+// ByHand means that it is time for a post, and that the user puts it on the platform.
+type ByHand struct{}
+
+func (ByHand) Error() string { return "It is time. Open X from here and press Post there." }
+
 // Rejected means the platform definitely did not publish the post, and trying again will not help.
 type Rejected struct{ Reason string }
 

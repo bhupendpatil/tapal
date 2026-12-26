@@ -25,8 +25,15 @@ function login(id) {
   const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { tell(e); } };
   const forget = async () => { try { apply((await api('DELETE', d.at)).state); settings(); toast(`${d.it} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
   return [h('h3', {}, d.title),
-    h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
-    pill(expires ? 'Connect again' : d.button, connect), expires > 0 && pill('Disconnect', forget)];
+    h('p', {}, !expires ? ACC[id].hand ? 'You post here by hand.' : 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
+    pill(expires ? 'Connect again' : d.button, connect), expires > 0 && pill('Disconnect', forget), id === 'x' && !expires && byHand()];
+}
+// X charges for posts from apps, but not for its links that open with the text filled in.
+function byHand() {
+  const box = h('input', { id: 's-hand', type: 'checkbox', checked: ACC.x.hand, onchange: async () => {
+    try { apply((await api('POST', '/settings/x-by-hand', { on: box.checked })).state); settings(); toast(box.checked ? 'You can now plan posts for X.' : 'X is off. Nothing waits to go out there any more.'); } catch (e) { box.checked = !box.checked; tell(e); }
+  } });
+  return h('div', { class: 'picks' }, h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, 'Post on X by hand, for free'), h('small', {}, `At the planned time, Tapal opens X with your text filled in, and you press Post.${alerts ? ' An alert tells you when.' : ' Set up alerts to hear when it is time.'}`))));
 }
 // For a Tapal without an https address of its own, which is all that Threads sends people back to.
 function paste(id, url) {
@@ -79,7 +86,7 @@ async function saveLimit() {
   $('s-spent').textContent = spentSay();
 }
 const xSection = () => [h('h3', {}, 'X costs'), h('p', { id: 's-spent' }, spentSay()),
-  h('p', {}, "This is Tapal's own estimate. The console of X has the real figure. Posts that would go over your limit are stopped. With a limit of 0, nothing goes out on X.", !live && ' Tapal is in practice mode, so posts cost nothing. Connecting X costs about $0.01.'),
+  h('p', {}, "This is Tapal's own estimate. The console of X has the real figure. Posts that would go over your limit are stopped. With a limit of 0, nothing goes out on X.", ACC.x.hand && ' You post on X by hand, so it costs nothing.', !live && ' Tapal is in practice mode, so posts cost nothing. Connecting X costs about $0.01.'),
   h('label', { class: 'field' }, 'Monthly limit in dollars', h('input', { id: 's-limit', type: 'number', inputmode: 'decimal', min: 0, max: 10000, step: 0.01, value: (xCosts.cap / 1e6).toFixed(2) })),
   pill('Save limit', () => saveLimit().then(() => toast('Limit saved.'), tell))];
 function reminder(what, name, say) {

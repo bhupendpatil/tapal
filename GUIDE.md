@@ -483,7 +483,21 @@ Use port `8081` here, never `8080`: that would open all of Tapal to the internet
 
 ## Preparing X
 
-To post to X, you make your own X app and connect your account. First do the steps in [Connecting your accounts](#connecting-your-accounts).
+There are two ways to post to X: by hand, for free, or by Tapal itself, which X charges for. For the second one, you make your own X app and connect your account, after the steps in [Connecting your accounts](#connecting-your-accounts).
+
+**Post by hand, for free**
+
+X charges only when an app posts for you. If you press **Post** yourself, it is free, and you need no X app, no keys and none of the steps below.
+
+1. In Tapal, open **Settings** and tick **Post on X by hand, for free**.
+2. Plan posts for X like all others.
+3. At the planned time, the post says **Post it now**, and [an alert](#getting-alerts-on-your-phone) tells you, if you have set those up.
+4. Open the post and choose **Open X**. X opens with your text filled in. Links cannot carry files, so first save the ones Tapal shows there, and add them on X.
+5. Press **Post** on X, then choose **I posted it** in Tapal.
+
+Tapal cannot press **Post** for you this way. Letting a program click through X's website instead is against X's rules, and can cost you your account. If you connect X later with the steps below, Tapal posts by itself.
+
+**Let Tapal post for you**
 
 **X charges for each post,** and you pay in advance by buying credits. A post costs $0.015, or $0.20 if it has a link. Each alt text costs $0.005. X can change these prices, and its console shows the current ones. X also gives some new accounts [free credits](https://docs.x.com/x-api/getting-started/free-credits) after their first purchase, which end after 3 months.
 
