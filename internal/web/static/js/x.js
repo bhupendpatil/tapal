@@ -46,7 +46,7 @@ async function floatOnX(p) {
   try {
     const first = stills(p)[0] && copyPNG(stills(p)[0]); // before the window, as X takes the focus
     await briefly(first);
-    const win = await documentPictureInPicture.requestWindow({ width: 360, height: 640 }), d = win.document;
+    const win = await documentPictureInPicture.requestWindow({ width: 360, height: 680 }), d = win.document;
     d.documentElement.lang = 'en';
     d.title = 'Tapal for X';
     const css = new win.CSSStyleSheet();
@@ -56,7 +56,7 @@ async function floatOnX(p) {
     // A browser opens one window for each click, so X opens too only if the user allows pop-ups for Tapal. Our own open() hides window.open.
     const tab = document.open(intent(p), '_blank', '');
     if (tab) tab.opener = null;
-    fillFloat(win, p, first, !tab);
+    fillFloat(win, p, { first, blocked: !tab });
     return true;
   } catch { return false; }
 }
@@ -76,11 +76,13 @@ function tiny(m) {
   return c;
 }
 // Fills the small window. Orange is only what is on the clipboard now; words say what comes next. Of a thread it shows part i. Gives a function that opens X.
-function fillFloat(win, p, first, blocked, i = 0) {
+function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
   const parts = partsOnX(p), part = parts[i], last = i === parts.length - 1, ahead = early(p);
-  const files = kept(part), still = stills(part), alts = altsOn(p, part), left = posts.filter(q => early(q) && q.id !== p.id).length, shownAt = Date.now();
+  const files = kept(part), still = stills(part), alts = altsOn(p, part), left = posts.filter(q => early(q) && q.id !== p.id).length, step = pill('', () => forward());
+  let pressed = Date.now();
   const status = h('p', { class: 'say', role: 'status' }), say = (...kids) => status.replaceChildren(...kids);
   const all = [], had = new Set();
+  const waiting = () => all.find(it => !had.has(it)); // what is not copied yet, in order
   const mark = now => {
     if (now) had.add(now);
     for (const it of all) {
@@ -88,6 +90,9 @@ function fillFloat(win, p, first, blocked, i = 0) {
       it.button.setAttribute('aria-label', it.label + (it === now ? '. Copied now' : had.has(it) ? '. Copied before' : ''));
       it.sign.textContent = it === now ? `${it.n} Copied` : had.has(it) ? `✓ ${it.n}` : it.n;
     }
+    const next = waiting();
+    step.textContent = next ? `Next: copy ${next.what[0].toLowerCase()}${next.what.slice(1)}` : 'Next part';
+    step.hidden = !next && last;
   };
   const track = async (it, job, quiet, hello = '') => {
     if (!quiet) say(`${hello}Copying ${it.what[0].toLowerCase()}${it.what.slice(1)}…`);
@@ -95,10 +100,7 @@ function fillFloat(win, p, first, blocked, i = 0) {
     if (ok) mark(it);
     if (ok !== null && !quiet) say(...ok ? [hello + it.done()] : it.sorry);
   };
-  const after = () => {
-    const next = shots.find(it => !had.has(it));
-    return next ? `Then press ${files.length > 1 ? `picture ${next.n}` : 'the picture'} here.` : alts.length ? 'Then add the alt text.' : ahead ? 'Then set the time.' : !last ? 'Then choose Next part here.' : `Then choose ${parts.length > 1 ? 'Post all' : 'Post'} on X.`;
-  };
+  const after = () => waiting() ? 'Then press Next here.' : !last ? 'Then choose Next part here.' : ahead ? 'Then set the time.' : `Then choose ${parts.length > 1 ? 'Post all' : 'Post'} on X.`;
   const item = (it, shape, ...kids) => {
     it.sign = h('span', {});
     it.button = h('button', { type: 'button', class: shape, onclick: () => track(it, it.copy()) }, kids, it.sign);
@@ -115,7 +117,7 @@ function fillFloat(win, p, first, blocked, i = 0) {
       sorry: [`${what} was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] }, 'shot', tiny(m));
   });
   const texts = alts.map(([m, n]) => item({ n, what: `Alt text ${n}`, label: `Copy alt text ${n}`, copy: () => copyWords(altOf(p, m), win),
-    done: () => `Alt text ${n} is copied. On X, open the description of ${files.length > 1 ? `picture ${n}` : 'the picture'} and press ${PASTE}.`,
+    done: () => `Alt text ${n} is copied. On X, open the description of ${files.length > 1 ? `picture ${n}` : 'the picture'} and press ${PASTE}. ${after()}`,
     sorry: [`Alt text ${n} was not copied. Select it here: ${altOf(p, m)}`] }, 'chip'));
   mark();
   const opener = pill(blocked ? 'Open X' : 'Open X again', () => go(), blocked ? 'primary' : '');
@@ -135,9 +137,15 @@ function fillFloat(win, p, first, blocked, i = 0) {
     say(files.length > 1 ? 'Saved to your downloads, with their numbers. On X, choose the picture icon and select them all.' : 'Saved to your downloads. On X, choose the picture icon and select it.');
   };
   const x12 = p.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  const twice = () => Date.now() - shownAt < 800; // the second half of a double click, meant for what was here before
-  const show = k => fillFloat(win, p, null, false, k);
-  const done = !last ? pill('Next part', () => { if (!twice()) show(i + 1); }) : pill(!ahead ? 'I posted it' : left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
+  const twice = () => Date.now() - pressed < 800 || void (pressed = Date.now()); // the second half of a double click, meant for what was here before
+  const show = k => fillFloat(win, p, { i: k, back: true });
+  // One button for the whole way: press it, paste on X, and press it again.
+  const forward = () => {
+    if (twice()) return;
+    const next = waiting();
+    if (next) track(next, next.copy()); else show(i + 1);
+  };
+  const done = last && pill(!ahead ? 'I posted it' : left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
     if (twice()) return;
     done.disabled = true;
     try {
@@ -158,15 +166,17 @@ function fillFloat(win, p, first, blocked, i = 0) {
     texts.length ? h('div', { class: 'copies' }, 'Alt text', h('div', {}, texts.map(it => it.button))) : '',
     status,
     ahead ? h('p', {}, `${files.length ? 'Last, choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`)
-      : i ? '' : h('p', {}, parts.length > 1 ? 'Do not press Post on X before all parts are there.' : 'Last, choose Post on X.'),
+      : h('p', {}, parts.length > 1 ? `When all ${parts.length} parts are on X, choose Post all there. The thread goes out right then.` : 'Last, choose Post on X. It goes out right then.'),
     ahead && face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
     !i && (p.options.replies || p.options.ai || p.options.paid) ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
-    ahead && left ? h('p', { class: 'left' }, `${left} more after this`) : '', h('div', { class: 'stay' }, done));
+    ahead && left ? h('p', { class: 'left' }, `${left} more after this`) : '', h('div', { class: 'stay' }, step, done || ''));
   if (blocked) say('X did not open. Choose Open X. To skip this click next time, allow pop-ups for Tapal in your browser.');
   if (first) track(shots[0], first, blocked);
   if (words) track(words, words.copy());
   else if (i && shots[0]) track(shots[0], shots[0].copy(), false, 'On X, choose + next to Post. ');
   else if (i) say('On X, choose + next to Post, and add the file there.');
+  else if (back && shots[0]) track(shots[0], shots[0].copy());
+  else if (back) say('The text of this part is in your post on X already.');
   return go;
 }
 const PASTE = /Mac|iP/.test(navigator.platform) ? 'Cmd+V' : 'Ctrl+V';
