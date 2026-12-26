@@ -91,6 +91,7 @@ Go warning: [C] `user_id` in step 3 is a JSON number too big for float64. Decode
 **Redirect URI**
 - [C] Must exactly match a registered URI; the dashboard may add a trailing slash. AUTH
 - [C] Meta's sample README: "Threads apps do not accept `localhost` in redirect URLs" and "OAuth redirects require HTTPS". SAMPLE. The main docs do not state this rule.
+- Seen on 2026-12-26: an address that is not in the list gives `URL blocked`, `error_code` 1349168, on a page of threads.com, so Tapal hears nothing. The documentation does not mention it. A made-up address, `https://tapal.example/connect/threads`, is accepted.
 - [C] The sample uses `https://threads-sample.meta:8000/callback`, an invented name mapped to 127.0.0.1 in the hosts file, with an mkcert certificate. So the address need not be public, and a port is allowed. SAMPLE
 - [3P] Conflict: Postiz docs list `http://localhost:4200/...` for local use: https://docs.postiz.com/providers/threads. Trust Meta's sample.
 - [I] A private Tailscale Serve `https://<machine>.<tailnet>.ts.net/...` address should work, since only the browser visits it. [U] until tried.

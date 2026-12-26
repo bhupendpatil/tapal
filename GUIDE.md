@@ -434,20 +434,28 @@ Threads has its own keys and login, inside a Meta app. First do the steps in [Co
 
 1. Open [developers.facebook.com/apps](https://developers.facebook.com/apps/). If you made an app for Facebook, open it and add the use case **Access the Threads API**. Otherwise [make a new app](https://developers.facebook.com/apps/creation/) with that use case. A use case cannot be removed later.
 2. Open **Use cases**, then the Threads one, and choose **Add** next to these permissions: `threads_content_publish`, `threads_manage_replies` and `threads_read_replies`. `threads_basic` is there already.
-3. Open **Settings** there. Copy the **Threads app ID** and **Threads app secret** into `.env`, after `THREADS_APP_ID=` and `THREADS_APP_SECRET=`. They differ from the keys of the app itself.
-4. Under **Client OAuth Settings**, add the redirect URL `https://tapal.example/connect/threads`, exactly like this. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/threads` instead.
+3. Open **Settings** in the menu of this use case, not the **App settings** of the whole app. Copy the **Threads app ID** and **Threads app secret** into your settings, after `THREADS_APP_ID=` and `THREADS_APP_SECRET=`. They differ from the ID and secret of the app itself.
+4. On the same page, under **Client OAuth Settings**, add the redirect URL. Threads sends you back to it after you log in. Which one depends on where Tapal runs:
+
+   | Tapal runs | Redirect URL |
+   |---|---|
+   | On your computer, or on a server without `https://` | `https://tapal.example/connect/threads`, exactly like this |
+   | At its own `https://` address, such as on Dokploy | The address in `TAPAL_BASE_URL`, followed by `/connect/threads`, such as `https://social.example.com/connect/threads` |
+
+   **Check setup** in Tapal's **Settings** shows the one your Tapal uses.
 5. If Meta also wants a **Deauthorize callback URL**, use the same address. For **Data Deletion Requests URL**, use your [privacy page](#preparing-facebook). Choose **Save**, then look at the redirect URL again: Meta may have added a `/` at the end, and Tapal needs it without.
-6. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**.
-7. In Threads, open your [account settings](https://www.threads.com/settings/account), then **Website permissions**, and accept the invitation.
+6. Choose **Add or Remove Threads Test Users**, then **Add People**, and invite your own Threads account as a **Threads Tester**. Do this for your own account too.
+7. In Threads, open your [account settings](https://www.threads.com/settings/account), then **Website permissions**, and accept the invitation. Without this, Threads refuses to connect.
 8. Publish the app, as in [Preparing Facebook](#preparing-facebook), or others may not see your posts. As long as only you use it, as a tester, it needs no App Review.
 
 **Connect your account**
 
 1. Restart Tapal, open **Settings** and choose **Connect Threads**.
 2. Open the link, log in and allow everything it asks for.
-3. You land on a page that does not open. That is meant to happen: Threads does not send people back to `localhost`, so you carry the answer over yourself. Copy the whole address of that page into Tapal and choose **Connect**, within 10 minutes of starting. The address `tapal.example` belongs to nobody, so no one else gets it.
+3. With an `https://` address of its own, you come straight back to Tapal, and it shows your name. That is all.
+4. Otherwise you land on a page that does not open. That is meant to happen: Threads does not send people back to `localhost`, so you carry the answer over yourself. Copy the whole address of that page into Tapal and choose **Connect**, within 10 minutes of starting. The address `tapal.example` belongs to nobody, so no one else gets it.
 
-With an `https://` address of its own, Tapal skips the last step.
+**Moving Tapal to another address,** such as from your computer to a server? Add the new redirect URL in step 4 of **Make the app ready** first, then connect again there.
 
 Your login lasts 60 days, and Tapal renews it every week by itself while it is running. If your Threads profile is private, you have to connect again every 90 days.
 
@@ -600,6 +608,8 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 | **Run "tapal key"…** | Do the steps in [Connecting your accounts](#connecting-your-accounts) |
 | **Open Tapal at … to connect** | Open Tapal at exactly that address and connect there |
 | The platform complains about a **redirect** or **callback** URL | The address in your app is not exactly the one Tapal uses. **Check setup** shows it for Threads, X and LinkedIn until they are connected. Look for `localhost` against `127.0.0.1`, `http` against `https`, a `/` too many, and another number than `8080` if you changed `TAPAL_ADDR` |
+| Threads says **URL blocked**, with `error_code` 1349168 | The redirect URL is missing in your Meta app, or was not saved. Add it in the settings of the Threads use case, as in step 4 of [Preparing Threads](#preparing-threads), then start again from Tapal. The settings of the whole app are the wrong place |
+| Threads says that the user **has not accepted the invite** | Invite your account as a Threads Tester and accept it in Threads: steps 6 and 7 of [Preparing Threads](#preparing-threads) |
 | **That login took too long or was already used** | Connect again, and finish within 10 minutes |
 | **… did not give every permission** | Connect again and leave everything switched on. If it happens again, a permission or product is missing in your app |
 | **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal |
