@@ -303,7 +303,11 @@ $('c-now').onclick = async () => {
   if (!ready(false)) return;
   const date = w.date, planned = orig?.status === 'scheduled';
   const p = await commit({ now: true });
-  if (p) toast('Posting in a few seconds…', 'Undo', () => {
+  if (!p) return;
+  const byHand = ACC.x.hand && p.acc.includes('x') && !sent(p, 'x');
+  if (byHand) postOnX(p);
+  if (!byHand || p.acc.length > 1) toast('Posting in a few seconds…', 'Undo', () => {
+    $('sheet').close();
     const draft = !planned || date < now();
     save({ ...p, date }, { draft }).then(q => { if (draft) compose(q, q); else focusPost(q); toast(draft ? 'Stopped. It is a draft now.' : `Stopped. It is planned for ${when(date)} again.`); }, tell);
   }, 5);

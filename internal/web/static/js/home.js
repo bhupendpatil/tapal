@@ -62,7 +62,7 @@ function cards(d) {
 }
 const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p);
 const handed = p => p.status === 'unknown' && p.targets[p.acc.find(id => p.targets[id].status === 'unknown')].hand;
-const ahead = p => p.status === 'published' && p.date > now(); // only the scheduler of X has a post before its time
+const ahead = p => p.status === 'published' && p.date - now() > 6e4; // only the scheduler of X has a post before its time; "Post now" is a few seconds ahead
 const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : ahead(p) ? 'Scheduled on X' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {

@@ -87,20 +87,35 @@ async function asPNG(url) {
   c.getContext('2d').drawImage(pic, 0, 0);
   return new Promise(done => c.toBlob(done, 'image/png')); // the only kind that browsers copy
 }
+const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
+const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(textOf('x', p));
+// Copies the first picture and opens X. A browser lets a page do both only shortly after a click, so a slow picture is not waited for.
+async function goToX(p) {
+  const m = stills(p)[0];
+  if (m) await Promise.race([copyPicture(m), new Promise(done => setTimeout(done, 2500))]);
+  h('a', { href: intent(p), target: '_blank', rel: 'noopener' }).click(); // window.open is our own open() here
+}
+// After "Post now". Whoever closes this finds the post as "Post it now".
+function postOnX(p) {
+  onX(p, () => async () => {
+    try { apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true })).state); $('sheet').close(); toast('Marked as posted.'); } catch (e) { tell(e); }
+  }, false, false);
+  goToX(p);
+}
 const copyPicture = async m => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': asPNG(m.url) })]); toast('Copied. Now paste it on X.'); } catch { toast('Your browser did not copy it. Save the file instead.'); } };
-function onX(p, answer, ahead) {
-  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = navigator.clipboard?.write ? all.filter(m => m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
+function onX(p, answer, ahead, skip = !ahead) {
+  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = stills(p);
   sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
-    h('p', {}, '1. Open X. Your text is filled in already.'),
-    h('a', { class: 'pill primary', href: 'https://x.com/intent/tweet?text=' + encodeURIComponent(textOf('x', p)), target: '_blank', rel: 'noopener' }, 'Open X'),
-    all.length > 0 && [h('p', {}, still.length ? `2. Copy ${many ? 'each picture here' : 'the picture here'}, and paste it into the post on X.` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
-      still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture', () => copyPicture(m))),
+    h('p', {}, `1. Open X. Your text is filled in already${still.length ? `, and ${still.length > 1 ? 'the first picture' : 'the picture'} is copied` : ''}.`),
+    h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
+    all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with Cmd+V or Ctrl+V.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
+      still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture again', () => copyPicture(m))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
     ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon, set `, h('b', {}, when(p.date)), ', and schedule it. Only x.com in a browser has this, not the app on a phone.')
       : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
     p.comment && h('p', {}, ahead ? 'X cannot plan your first reply, so add it yourself once the post is out: ' : 'Then add this as a reply: ', h('q', {}, p.comment)),
     (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
-    h('p', {}, 'Done? Then tell Tapal:'), pill(ahead ? 'I scheduled it on X' : 'I posted it', answer(true)), !ahead && pill('Skip this one', answer(false)), cancel());
+    h('p', {}, 'Done? Then tell Tapal:'), pill(ahead ? 'I scheduled it on X' : 'I posted it', answer(true)), skip && pill('Skip this one', answer(false)), cancel());
 }
 // A chain that stopped after some of its parts.
 function stopped(p) {
