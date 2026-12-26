@@ -285,23 +285,25 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .quote { color: var(--muted); overflow-wrap: anywhere; }
 
 /* The window above x.com */
-#float { display: grid; align-content: start; gap: .6rem; padding: .75rem 1rem; font-size: 1rem; overflow-wrap: anywhere; }
-#float .on { display: grid; justify-items: center; padding: .8rem; border-radius: var(--r-s); background: var(--card); box-shadow: var(--shadow); color: var(--muted); }
-#float .on b { color: var(--ink); font-size: 1.25rem; }
-#float .on strong { color: var(--main); font-size: 2.4rem; line-height: 1.15; }
-#float .quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-#float .copies { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: -.5rem; }
-#float .copies div { display: flex; flex-wrap: wrap; gap: .5rem; }
-#float .pics { display: grid; gap: .5rem; grid-template-columns: repeat(4, 1fr); }
-#float :is(.shot, .chip) { min-width: 2.75rem; min-height: 2.75rem; border-radius: var(--r-s); background: var(--card); font-size: .9rem; font-weight: 700; box-shadow: var(--shadow); }
-#float .chip { padding: 0 .7rem; }
-#float .chip[aria-current=step] { background: var(--ink); color: var(--bg); }
-#float .shot { display: grid; padding: .25rem; gap: .15rem; font-size: .85rem; white-space: nowrap; }
-#float .shot canvas { width: 100%; height: 3rem; border-radius: calc(var(--r-s) - .25rem); }
-#float :is(.shot, .chip).primary { background: var(--go); color: var(--on-go); }
-#float .stay { position: sticky; bottom: .75rem; display: grid; gap: .5rem; }
-#float .say { font-weight: 700; }
-#float .say:empty { display: none; }
+#float { display: flex; flex-direction: column; gap: .6rem; height: 100dvh; padding: .75rem; font-size: 1rem; overflow-wrap: anywhere; }
+#float .on { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .5rem .9rem; border-radius: var(--r-s); background: var(--card); box-shadow: var(--shadow); color: var(--muted); }
+#float .on b { color: var(--ink); }
+#float .on strong { flex: none; color: var(--main); font-size: 1.6rem; line-height: 1.3; }
+#float .say { min-height: 2.8em; font-weight: 700; }
+#float .list { flex: 1; min-height: 0; overflow-y: auto; }
+#float h2 { display: flex; align-items: center; justify-content: space-between; min-height: 2.25rem; font-size: 1rem; }
+#float h2 .link { min-height: 2.25rem; font-size: .85rem; }
+#float ol { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+#float .step { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 3.1rem; padding: .35rem .6rem; border: 2px solid transparent; border-radius: var(--r-s); background: var(--card); text-align: left; }
+#float .step.had { opacity: .65; }
+#float .step.now { border-color: var(--main); }
+#float .step canvas, #float .icon { flex: none; width: 3rem; height: 2rem; border-radius: .4rem; }
+#float .icon { display: grid; place-items: center; background: var(--soft); font-size: .8rem; font-weight: 700; }
+#float .words { flex: 1; min-width: 0; }
+#float .words small { display: block; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+#float .sign { flex: none; color: var(--main); font-weight: 700; }
+#float .stay { display: grid; }
+#float .stay div { display: flex; justify-content: space-between; }
 #float .left { color: var(--muted); text-align: center; }
 
 /* Message bar */

@@ -131,108 +131,107 @@ function tiny(m) {
   pic.src = m.url;
   return c;
 }
-// Fills the small window. Orange is only what is on the clipboard now; words say what comes next. Of a thread it shows part i. Gives a function that opens X.
-function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
-  const parts = partsOnX(p), part = parts[i], last = i === parts.length - 1, ahead = early(p);
-  const files = kept(part), still = stills(part), alts = altsOn(p, part), left = posts.filter(q => early(q) && q.id !== p.id).length, step = pill('', () => forward());
-  let pressed = Date.now();
+// Fills the small window: everything to paste, sorted as it goes into X, and one orange button that copies the next thing. Gives a function that opens X.
+function fillFloat(win, p, { first, blocked } = {}) {
+  const parts = partsOnX(p), thread = parts.length > 1, ahead = early(p), left = posts.filter(q => early(q) && q.id !== p.id).length;
   const status = h('p', { class: 'say', role: 'status' }), say = (...kids) => status.replaceChildren(...kids);
   const all = [], had = new Set();
+  let opened = !blocked, pressed = Date.now(), start; // start is the picture that is copied as X opens
   const waiting = () => all.find(it => !had.has(it)); // what is not copied yet, in order
+  const finish = () => ahead ? 'choose the calendar icon on X, set this day and time, and choose Schedule.' : `choose ${thread ? 'Post all' : 'Post'} on X. It goes out right then.`;
   const mark = now => {
     if (now) had.add(now);
     for (const it of all) {
-      it.button.classList.toggle('primary', it === now);
-      it.button.setAttribute('aria-label', it.label + (it === now ? '. Copied now' : had.has(it) ? '. Copied before' : ''));
-      it.sign.textContent = it === now ? `${it.n} Copied` : had.has(it) ? `✓ ${it.n}` : it.n;
+      const state = it === now ? it.did : had.has(it) ? '✓' : '';
+      it.sign.textContent = state;
+      it.button.className = it === now ? 'step now' : had.has(it) ? 'step had' : 'step';
+      it.button.setAttribute('aria-label', `${it.label}${it === now ? `. ${it.did} now` : state && '. Done before'}`);
     }
+    now?.button.scrollIntoView({ block: 'nearest' });
     const next = waiting();
-    step.textContent = next ? `Next: copy ${next.what[0].toLowerCase()}${next.what.slice(1)}` : 'Next part';
-    step.hidden = !next && last;
+    main.textContent = !opened ? 'Open X' : next ? `Next: ${next.what}` : finished;
+    already.hidden = !opened || !next;
+    again.hidden = !opened;
   };
   const track = async (it, job, quiet, hello = '') => {
-    if (!quiet) say(`${hello}Copying ${it.what[0].toLowerCase()}${it.what.slice(1)}…`);
+    if (!quiet) say(`${hello}Copying ${it.what}…`);
     const ok = await job;
     if (ok) mark(it);
-    if (ok !== null && !quiet) say(...ok ? [hello + it.done()] : it.sorry);
+    if (ok !== null && !quiet) say(...ok ? [`${hello}${it.where}${waiting() ? '' : ` Then ${finish()}`}`] : it.sorry);
   };
-  const after = () => waiting() ? 'Then press Next here.' : !last ? 'Then choose Next part here.' : ahead ? 'Then set the time.' : `Then choose ${parts.length > 1 ? 'Post all' : 'Post'} on X.`;
-  const item = (it, shape, ...kids) => {
-    it.sign = h('span', {});
-    it.button = h('button', { type: 'button', class: shape, onclick: () => track(it, it.copy()) }, kids, it.sign);
+  const item = (it, look, title, words) => {
+    it.sign = h('span', { class: 'sign' });
+    it.button = h('button', { type: 'button', onclick: () => track(it, it.copy()) }, look, h('span', { class: 'words' }, h('b', {}, title), words && h('small', {}, words)), it.sign);
     all.push(it);
-    return it;
+    return h('li', {}, it.button);
   };
-  const words = i > 0 && part.text.trim() && item({ n: 'Text', what: `Part ${i + 1}`, label: `Copy the text of part ${i + 1}`, copy: () => copyWords(part.text, win),
-    done: () => `Part ${i + 1} is copied. On X, choose + next to Post, and press ${PASTE}. ${after()}`,
-    sorry: [`Part ${i + 1} was not copied. Select it here: ${part.text}`] }, 'chip');
-  const shots = still.map(m => {
-    const n = files.indexOf(m) + 1, what = named(part, m);
-    return item({ n, what, label: `Copy picture ${n}`, copy: () => copyPNG(m, win),
-      done: () => `${what} is copied. Click ${i ? `part ${i + 1}` : 'your post'} on X and press ${PASTE}. ${after()}`,
-      sorry: [`${what} was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] }, 'shot', tiny(m));
+  const lists = parts.map((part, i) => {
+    const files = kept(part), still = stills(part), of = thread ? ` of part ${i + 1}` : '', rows = [];
+    const plus = `On X, choose + next to Post, then press ${PASTE}.`;
+    if (part.text.trim()) {
+      rows.push(item({ what: `text${of}`, label: `Copy the text${of}`, did: 'Copied', copy: () => copyWords(part.text, win), where: i ? plus : `Click your post on X and press ${PASTE}.`,
+        sorry: [`The text was not copied. Select it here: ${part.text}`] }, h('span', { class: 'icon' }, 'T'), 'Text', part.text));
+      if (!i) had.add(all.at(-1)); // the link of X fills it in
+    }
+    files.forEach((m, k) => {
+      const n = files.length > 1 ? ` ${k + 1}` : '', kind = m.kind === 'image' ? 'picture' : 'video', saves = !still.includes(m);
+      const place = i && !k && !part.text.trim() ? 'On X, choose + next to Post, then ' : `Click ${thread ? `part ${i + 1}` : 'your post'} on X, then `;
+      rows.push(item(saves ? { what: `save ${kind}${n}${of}`, label: `Save ${kind}${n}${of}`, did: 'Saved', copy: async () => { h('a', { href: m.url, download: m.name }).click(); return true; }, where: `It is in your downloads. ${place}add it with the picture icon.` }
+        : { what: `${kind}${n}${of}`, label: `Copy ${kind}${n}${of}`, did: 'Copied', copy: () => copyPNG(m, win), where: `${place}press ${PASTE}.`,
+          sorry: [`The picture was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] },
+      m.kind === 'image' ? tiny(m) : h('span', { class: 'icon' }, '▶'), `${kind[0].toUpperCase()}${kind.slice(1)}${n}`, saves && m.name));
+      if (!i && m === still[0]) start = all.at(-1);
+      if (m.kind === 'image' && altOf(p, m).trim()) rows.push(item({ what: `alt text${n}${of}`, label: `Copy alt text${n}${of}`, did: 'Copied', copy: () => copyWords(altOf(p, m), win), where: `On X, open the description of ${n ? `picture${n}` : 'the picture'}, then press ${PASTE}.`,
+        sorry: [`The alt text was not copied. Select it here: ${altOf(p, m)}`] }, h('span', { class: 'icon' }, 'ALT'), `Alt text${n}`, altOf(p, m)));
+    });
+    const saveAll = () => {
+      still.forEach((m, k) => h('a', { href: m.url, download: `${k + 1} ${m.name}` }).click()); // the number keeps their order
+      say('The pictures are in your downloads. On X, choose the picture icon and select them all.');
+    };
+    return h('section', {}, (thread || still.length > 1) && h('h2', {}, thread ? `Part ${i + 1}` : 'Your post', still.length > 1 && link('Save all pictures', saveAll)), h('ol', {}, rows));
   });
-  const texts = alts.map(([m, n]) => item({ n, what: `Alt text ${n}`, label: `Copy alt text ${n}`, copy: () => copyWords(altOf(p, m), win),
-    done: () => `Alt text ${n} is copied. On X, open the description of ${files.length > 1 ? `picture ${n}` : 'the picture'} and press ${PASTE}. ${after()}`,
-    sorry: [`Alt text ${n} was not copied. Select it here: ${altOf(p, m)}`] }, 'chip'));
-  mark();
-  const opener = pill(blocked ? 'Open X' : 'Open X again', () => go(), blocked ? 'primary' : '');
-  // X starts an empty post each time, so the pictures start again too.
+  // X starts an empty post each time, so everything starts again too.
   const go = hello => {
+    opened = true;
     had.clear();
+    if (parts[0].text.trim()) had.add(all[0]);
+    const job = start?.copy();
+    if (!job) begin(hello);
     mark();
-    say(hello || '');
-    opener.textContent = 'Open X again';
-    opener.classList.remove('primary');
-    const job = shots[0]?.copy();
-    if (job) track(shots[0], job, false, hello);
-    return goToX(p, win, job);
+    if (job) track(start, job, false, hello);
+    return goToX(p, win, job || null);
   };
-  const saveAll = () => {
-    files.forEach((m, k) => h('a', { href: m.url, download: files.length > 1 ? `${k + 1} ${m.name}` : m.name }).click()); // the number keeps their order
-    say(files.length > 1 ? 'Saved to your downloads, with their numbers. On X, choose the picture icon and select them all.' : 'Saved to your downloads. On X, choose the picture icon and select it.');
-  };
-  const x12 = p.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const begin = (hello = '') => say(`${hello}Your text is on X already. ${waiting() ? 'Press Next.' : `Now ${finish()}`}`);
   const twice = () => Date.now() - pressed < 800 || void (pressed = Date.now()); // the second half of a double click, meant for what was here before
-  const show = k => fillFloat(win, p, { i: k, back: true });
-  // One button for the whole way: press it, paste on X, and press it again.
-  const forward = () => {
-    if (twice()) return;
-    const next = waiting();
-    if (next) track(next, next.copy()); else show(i + 1);
-  };
-  const done = last && pill(!ahead ? 'I posted it' : left ? 'I scheduled it. Next post' : 'I scheduled it on X', async () => {
-    if (twice()) return;
-    done.disabled = true;
+  const finished = !ahead ? 'I posted it' : left ? 'I scheduled it. Next post' : 'I scheduled it on X';
+  const end = async () => {
+    main.disabled = already.disabled = true;
     try {
       await markOnX(p);
       const next = ahead && nextForX();
       if (next) { fillFloat(win, await forX(next))('Next post. '); return; }
       win.document.body.replaceChildren(h('h1', {}, 'All done'), h('p', {}, ahead ? 'X posts them by itself. To change or stop one, do that on X too.' : 'It is marked as posted.'), pill('Close', () => win.close(), 'primary'));
-    } catch (e) { say(e.message); done.disabled = false; }
-  });
+    } catch (e) { say(e.message); main.disabled = already.disabled = false; }
+  };
+  const main = pill('', () => {
+    if (twice()) return;
+    const next = waiting();
+    if (!opened) go(); else if (next) track(next, next.copy()); else end();
+  }, 'primary');
+  const already = link(finished, () => { if (!twice()) end(); }), again = link('Open X again', () => go());
+  const x12 = p.date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   win.document.body.replaceChildren(
-    !ahead ? h('p', { class: 'on' }, parts.length > 1 ? 'Your thread on X' : 'On X', h('strong', {}, parts.length > 1 ? `Part ${i + 1} of ${parts.length}` : 'Post it now')) : h('p', { class: 'on' }, 'Set this on X', h('b', {}, fmt(p.date, { weekday: 'long', day: 'numeric', month: 'long' })), h('strong', {}, x12), clock(p.date) !== x12 && h('span', {}, `or ${clock(p.date)}`)),
-    parts.length > 1 ? h('div', { class: 'copies' }, 'Go to part', h('div', {}, parts.map((_, k) => h('button', { type: 'button', class: 'chip', 'aria-label': `Part ${k + 1}`, 'aria-current': k === i && 'step', onclick: () => show(k) }, k + 1)))) : '',
-    h('p', { class: 'quote' }, part.text || 'No text'),
-    i ? '' : opener,
-    words ? h('div', { class: 'copies' }, 'Press to copy', h('div', {}, words.button)) : '',
-    files.length ? h('div', { class: 'copies' }, still.length ? words ? 'Pictures' : 'Press to copy' : 'Add on X', link(files.length > 1 ? 'Save all' : 'Save it', saveAll)) : '',
-    shots.length ? h('div', { class: 'pics' }, shots.map(it => it.button)) : '',
-    texts.length ? h('div', { class: 'copies' }, 'Alt text', h('div', {}, texts.map(it => it.button))) : '',
+    h('p', { class: 'on' }, ahead ? h('span', {}, 'Set on X: ', h('b', {}, fmt(p.date, { weekday: 'short', day: 'numeric', month: 'long' }))) : h('span', {}, thread ? 'Your thread on X' : 'Your post on X'),
+      h('strong', {}, ahead ? x12 : thread ? `${parts.length} parts` : 'Now')),
     status,
-    ahead ? h('p', {}, `${files.length ? 'Last, choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`)
-      : h('p', {}, parts.length > 1 ? `When all ${parts.length} parts are on X, choose Post all there. The thread goes out right then.` : 'Last, choose Post on X. It goes out right then.'),
-    ahead && face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
-    !i && (p.options.replies || p.options.ai || p.options.paid) ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
-    ahead && left ? h('p', { class: 'left' }, `${left} more after this`) : '', h('div', { class: 'stay' }, step, done || ''));
+    h('div', { class: 'list' }, lists,
+      ahead && face('x', p)[1] && h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.'),
+      (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.')),
+    h('div', { class: 'stay' }, main, h('div', {}, again, already), ahead && left > 0 && h('p', { class: 'left' }, `${left} more after this`)));
+  mark();
   if (blocked) say('X did not open. Choose Open X. To skip this click next time, allow pop-ups for Tapal in your browser.');
-  if (first) track(shots[0], first, blocked);
-  if (words) track(words, words.copy());
-  else if (i && shots[0]) track(shots[0], shots[0].copy(), false, 'On X, choose + next to Post. ');
-  else if (i) say('On X, choose + next to Post, and add the file there.');
-  else if (back && shots[0]) track(shots[0], shots[0].copy());
-  else if (back) say('The text of this part is in your post on X already.');
+  else if (!first) begin();
+  if (first && start) track(start, first, blocked);
   return go;
 }
 const PASTE = /Mac|iP/.test(navigator.platform) ? 'Cmd+V' : 'Ctrl+V';
