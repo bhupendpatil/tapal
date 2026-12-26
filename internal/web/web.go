@@ -51,7 +51,7 @@ type Web struct {
 	Facebook     *meta.App                           // nil without its keys
 	Threads      *meta.Threads                       // nil without its keys
 	X            loginApp                            // nil without its keys
-	Links        *public.Links                       // nil without TAPAL_MEDIA_URL
+	Links        *public.Links                       // nil without a public address
 	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
 	Alert        func(context.Context, string) error // nil without an address
 
@@ -173,7 +173,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("DELETE /connect/x", w.private(w.disconnect("x")))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
-	if w.Links != nil { // open without a login, for a Tapal with a public address of its own: TAPAL_MEDIA_URL is then that address with /files
+	if w.Links != nil { // open without a login, for a Tapal with a public address of its own
 		mux.Handle("GET /files/", http.StripPrefix("/files", w.Links))
 	}
 

@@ -168,7 +168,7 @@ func TestThreadsProblems(t *testing.T) {
 		{"POST /17/threads", 502, "", store.Scheduled, "did not work"},
 		{"GET /101", 502, "", store.Scheduled, "did not work"},
 		{"GET /101", 200, `{"status":"ERROR","error_message":"INVALID_FRAME_RATE"}`, store.Failed, "23 to 60"},
-		{"GET /101", 200, `{"status":"ERROR","error_message":"FAILED_DOWNLOADING_VIDEO"}`, store.Scheduled, "TAPAL_MEDIA_URL"},
+		{"GET /101", 200, `{"status":"ERROR","error_message":"FAILED_DOWNLOADING_VIDEO"}`, store.Scheduled, "public address of Tapal"},
 		{"GET /101", 200, `{"status":"ERROR","error_message":"UNKNOWN"}`, store.Scheduled, "trouble"},
 		{"GET /101", 200, `{"status":"ERROR"}`, store.Failed, "could not use"},
 		{"POST /17/threads_publish", 400, why(4), store.Scheduled, "takes no more"},

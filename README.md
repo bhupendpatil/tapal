@@ -197,7 +197,7 @@ systemctl enable --now tapal
 2. Put the lines of `.env.example` under **Environment** and fill them in. If there is a switch **Create .env file**, turn it on. These matter most:
    - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
-   - `TAPAL_BASE_URL=https://tapal.example.com` and `TAPAL_MEDIA_URL=https://tapal.example.com/files`. Instagram and Threads fetch your files at the second one. It shows only what is being fetched right now, each under a long random name
+   - `TAPAL_BASE_URL=https://tapal.example.com`. Leave `TAPAL_MEDIA_URL` empty: Instagram and Threads then fetch your files under `/files` of the same address. Only what is being fetched right now is there, each under a long random name
    - `TAPAL_SECRET_KEY`: `tapal key` on your computer prints one. Or start with `TAPAL_MOCK=true`, and run `tapal key` in the terminal of the service.
 3. Under **Domains**, add the address for the service `app`, with HTTPS and the container port `8080`.
 4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings** and choose **Check setup**.

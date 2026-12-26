@@ -12,6 +12,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -127,7 +128,7 @@ func serve(dir string) error {
 	xID, xSecret := os.Getenv("X_CLIENT_ID"), os.Getenv("X_CLIENT_SECRET")
 	hasX := xID != "" && xSecret != ""
 	var links *public.Links
-	if to := os.Getenv("TAPAL_MEDIA_URL"); to != "" {
+	if to := mediaURL(os.Getenv("TAPAL_MEDIA_URL"), os.Getenv("TAPAL_BASE_URL")); to != "" {
 		var err error
 		if links, err = public.New(to); err != nil {
 			return err
@@ -165,7 +166,7 @@ func serve(dir string) error {
 		return fmt.Errorf("Tapal cannot use the address %s. Is it running already, in another window? If not, another program has this address: change 8080 to 8090 after TAPAL_ADDR in .env, and open Tapal with that number. The README shows how to open .env. (%w)", addr, err)
 	}
 	var files net.Listener
-	if links != nil {
+	if os.Getenv("TAPAL_MEDIA_URL") != "" { // without it, the files are under Tapal's own address
 		if files, err = net.Listen("tcp", cmp.Or(os.Getenv("TAPAL_MEDIA_ADDR"), "127.0.0.1:8081")); err != nil {
 			return err
 		}
@@ -263,6 +264,16 @@ func version(info *debug.BuildInfo) string {
 		return "tapal, built without a version"
 	}
 	return "tapal " + info.Main.Version
+}
+
+// mediaURL is where platforms fetch files: an address of its own, or else Tapal's own.
+// shortcut: of the private addresses only those of Tailscale are known, so with another one Instagram fails while posting; Check setup and the guide say how to be sure
+func mediaURL(media, base string) string {
+	u, err := url.Parse(base)
+	if media != "" || err != nil || u.Scheme != "https" || strings.HasSuffix(u.Hostname(), ".ts.net") {
+		return media
+	}
+	return strings.TrimRight(base, "/") + "/files"
 }
 
 // loadEnv reads KEY=value lines. Variables that are already set win.

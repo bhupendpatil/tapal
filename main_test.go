@@ -48,3 +48,18 @@ func TestVersion(t *testing.T) {
 		t.Error(version(nil))
 	}
 }
+
+func TestMediaURL(t *testing.T) {
+	for _, x := range [][3]string{
+		{"", "", ""},
+		{"", "https://tapal.example/", "https://tapal.example/files"},
+		{"https://media.example", "https://tapal.example", "https://media.example"},
+		{"", "http://192.168.1.20:8080", ""},
+		{"", "https://tapal.example.ts.net", ""}, // private, unless its owner says otherwise
+		{"https://tapal.example.ts.net:8443", "https://tapal.example.ts.net", "https://tapal.example.ts.net:8443"},
+	} {
+		if got := mediaURL(x[0], x[1]); got != x[2] {
+			t.Errorf("%q and %q gave %q, want %q", x[0], x[1], got, x[2])
+		}
+	}
+}

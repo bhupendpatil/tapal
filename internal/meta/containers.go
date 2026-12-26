@@ -69,7 +69,7 @@ func (p containers) ready(ctx context.Context, j post.Job, build func(context.Co
 	}()
 	id, err := build(ctx, login, j, func(path string) (string, error) {
 		if p.links == nil {
-			return "", post.Rejected{Reason: p.app.name + " has to fetch this from a public address, and TAPAL_MEDIA_URL in .env is empty. The guide shows how to set it up."}
+			return "", post.Rejected{Reason: p.app.name + " has to fetch this from a public address, and there is none: TAPAL_MEDIA_URL in .env is empty. The guide shows how to set it up."}
 		}
 		address, remove := p.links.Share(path)
 		hide = append(hide, remove)
@@ -127,7 +127,7 @@ func containerSays(from string, sub int, reason string) error {
 	case 2207027:
 		return post.RetryLater{Reason: from + " is not finished with the file.", After: 2 * time.Minute}
 	case 2207052, 2207003:
-		return post.RetryLater{Reason: from + " could not fetch your file from TAPAL_MEDIA_URL. Choose Check setup in Settings.", After: 5 * time.Minute}
+		return post.RetryLater{Reason: from + " could not fetch your file from the public address of Tapal. Choose Check setup in Settings.", After: 5 * time.Minute}
 	case 2207001, 2207032, 2207053:
 		return errors.New(from + " had trouble of its own: " + reason) // when publishing, it may be out all the same
 	case 2207004, 2207005, 2207009, 2207010, 2207023, 2207026, 2207028, 2207040, 2207057:

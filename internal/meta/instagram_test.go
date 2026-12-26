@@ -207,7 +207,7 @@ func TestInstagramProblems(t *testing.T) {
 		answer, want, says string
 	}{
 		{"/media", 400, why(36003, 2207009), store.Failed, "Instagram refused this: for people"},
-		{"/media", 400, why(9004, 2207052), store.Scheduled, "TAPAL_MEDIA_URL"},
+		{"/media", 400, why(9004, 2207052), store.Scheduled, "public address of Tapal"},
 		{"/media", 400, why(-1, 2207001), store.Scheduled, "did not work"},
 		{"/media", 502, "", store.Scheduled, "did not work"},
 		{"/media", 400, why(190, 0), store.Failed, "Your Instagram login has ended"},
