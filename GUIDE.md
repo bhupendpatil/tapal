@@ -497,7 +497,7 @@ Then choose one of two ways for each post. Both open X with your text filled in.
 
 **Your first reply goes into the post itself,** at the end, because X cannot schedule a reply. The preview shows it like that. Your other platforms still get it as a comment. If the two together are over 280 characters, the reply stays apart: Tapal says **It is time to add your first reply on X** once the post is out, and copies it for you. To have it as a post of its own, choose **Make it a separate post in a thread** under the reply.
 
-**A thread on X** has to wait for its time, because X can only schedule single posts. Tapal then says **Post it now**. Open it, and X opens with the first part filled in. The small window has one button for the whole way: it copies the next text or picture, you paste it on X, and you press it again. For each further part, choose **+** next to Post on X first. **Text + picture** copies both for one paste. Check that both arrive, as X may keep only one of them. When all parts are there, choose **Post all** on X, then **I posted it** in the small window.
+**A thread on X** has to wait for its time, because X can only schedule single posts. Tapal then says **Post it now**. Open it, and X opens with the first part filled in. The small window has one button for the whole way: it copies the next text or picture, you paste it on X, and you press it again. For each further part, choose **+** next to Post on X first. When all parts are there, choose **Post all** on X, then **I posted it** in the small window.
 
 **Ahead of time, so that X posts by itself.** This works on x.com in a browser on a computer. X started to add it to its phone app in September 2026, so you may not have it there yet.
 

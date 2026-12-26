@@ -82,9 +82,9 @@ function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
   let pressed = Date.now();
   const status = h('p', { class: 'say', role: 'status' }), say = (...kids) => status.replaceChildren(...kids);
   const all = [], had = new Set();
-  const waiting = () => all.find(it => !it.covers && !had.has(it)); // what is not copied yet, in order
+  const waiting = () => all.find(it => !had.has(it)); // what is not copied yet, in order
   const mark = now => {
-    for (const it of now ? [now, ...now.covers || []] : []) had.add(it);
+    if (now) had.add(now);
     for (const it of all) {
       it.button.classList.toggle('primary', it === now);
       it.button.setAttribute('aria-label', it.label + (it === now ? '. Copied now' : had.has(it) ? '. Copied before' : ''));
@@ -116,11 +116,6 @@ function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
       done: () => `${what} is copied. Click ${i ? `part ${i + 1}` : 'your post'} on X and press ${PASTE}. ${after()}`,
       sorry: [`${what} was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] }, 'shot', tiny(m));
   });
-  // One paste instead of two, if X takes both. It may keep only one of them, so the single buttons stay.
-  const both = words && shots[0] && item({ n: 'Text + picture', what: 'Text and picture', label: `Copy the text and picture of part ${i + 1} together`, covers: [words, shots[0]],
-    copy: () => copy(win, { 'text/plain': plain(part.text), 'image/png': () => asPNG(still[0].url) }),
-    done: () => `Text and picture are copied. On X, choose + next to Post, press ${PASTE}, and check that both are there. ${after()}`,
-    sorry: ['Text and picture were not copied together. Copy them one by one.'] }, 'chip');
   const texts = alts.map(([m, n]) => item({ n, what: `Alt text ${n}`, label: `Copy alt text ${n}`, copy: () => copyWords(altOf(p, m), win),
     done: () => `Alt text ${n} is copied. On X, open the description of ${files.length > 1 ? `picture ${n}` : 'the picture'} and press ${PASTE}. ${after()}`,
     sorry: [`Alt text ${n} was not copied. Select it here: ${altOf(p, m)}`] }, 'chip'));
@@ -165,7 +160,7 @@ function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
     parts.length > 1 ? h('div', { class: 'copies' }, 'Go to part', h('div', {}, parts.map((_, k) => h('button', { type: 'button', class: 'chip', 'aria-label': `Part ${k + 1}`, 'aria-current': k === i && 'step', onclick: () => show(k) }, k + 1)))) : '',
     h('p', { class: 'quote' }, part.text || 'No text'),
     i ? '' : opener,
-    words ? h('div', { class: 'copies' }, 'Press to copy', h('div', {}, words.button, both && both.button)) : '',
+    words ? h('div', { class: 'copies' }, 'Press to copy', h('div', {}, words.button)) : '',
     files.length ? h('div', { class: 'copies' }, still.length ? words ? 'Pictures' : 'Press to copy' : 'Add on X', link(files.length > 1 ? 'Save all' : 'Save it', saveAll)) : '',
     shots.length ? h('div', { class: 'pics' }, shots.map(it => it.button)) : '',
     texts.length ? h('div', { class: 'copies' }, 'Alt text', h('div', {}, texts.map(it => it.button))) : '',
@@ -194,7 +189,7 @@ async function asPNG(url) {
 }
 const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
 const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(face('x', p)[0]);
-const copyPNG = (m, win = window) => copy(win, { 'image/png': () => asPNG(m.url) });
+const copyPNG = (m, win = window) => copy(win, 'image/png', () => asPNG(m.url));
 // A browser opens windows only shortly after a click, so a slow picture is not waited for.
 const briefly = job => Promise.race([job, new Promise(done => setTimeout(done, 2500))]);
 // Copies the first picture and opens X.
