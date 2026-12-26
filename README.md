@@ -191,17 +191,16 @@ systemctl enable --now tapal
 
 ## Run it on Dokploy
 
-[Dokploy](https://dokploy.com) builds Tapal from `docker-compose.yml`. Tapal itself stays private: only your own devices open it, through [Tailscale](https://tailscale.com/download). Only the files that Instagram and Threads fetch need a public address that leads to your Dokploy server, for example `media.example.com`.
+[Dokploy](https://dokploy.com) builds Tapal from `docker-compose.yml`. You need two addresses that lead to your Dokploy server, for example `tapal.example.com` for you and `media.example.com` for the files that Instagram and Threads fetch.
 
-1. Install Tailscale on the Dokploy server and on your own devices, and log in. On the server, run `sudo tailscale serve --bg 8090`. It prints the private address of Tapal, such as `https://server.example.ts.net`. The name of the server becomes public in a list of all such addresses, but only your devices can open it.
-2. In Dokploy, in a project, create a **Compose** service of the type **Docker Compose**, and choose this repository, or your own copy of it, with the branch `master` and the path `./docker-compose.yml`.
-3. Put the lines of `.env.example` under **Environment** and fill them in. If there is a switch **Create .env file**, turn it on. These matter most:
-   - `TAPAL_PASSWORD`: at least 8 characters, better a long one. No `$`, quotes or backslashes.
+1. In a project, create a **Compose** service of the type **Docker Compose**, and choose this repository, or your own copy of it, with the branch `master` and the path `./docker-compose.yml`.
+2. Put the lines of `.env.example` under **Environment** and fill them in. If there is a switch **Create .env file**, turn it on. These matter most:
+   - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
-   - `TAPAL_BASE_URL`: the private address from step 1. `TAPAL_MEDIA_URL`: `https://media.example.com`
+   - `TAPAL_BASE_URL=https://tapal.example.com` and `TAPAL_MEDIA_URL=https://media.example.com`
    - `TAPAL_SECRET_KEY`: `tapal key` on your computer prints one. Or start with `TAPAL_MOCK=true`, and run `tapal key` in the terminal of the service.
-4. Under **Domains**, add only the address for files, for the service `app`, with HTTPS and the container port `8081`. Never `8080`: that would open all of Tapal to the internet.
-5. Deploy. The address for files says **This address works.** Then log in at the private address, open **Settings** and choose **Check setup**.
+3. Under **Domains**, add both addresses for the service `app`, with HTTPS: yours with the container port `8080`, the one for files with `8081`. Never give the one for files `8080`.
+4. Deploy. The address for files says **This address works.** Then log in at the other one, open **Settings** and choose **Check setup**.
 
 **Keep only one copy.** Never run two with the same accounts and posts, and do not raise the number of replicas: a post could go out twice.
 
