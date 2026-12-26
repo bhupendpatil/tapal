@@ -283,6 +283,17 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .todo .pill { margin-top: .75rem; background: var(--soft); box-shadow: none; }
 .quote { color: var(--muted); overflow-wrap: anywhere; }
 
+/* The window above x.com */
+#float { display: grid; align-content: start; gap: .7rem; padding: 1rem; font-size: 1rem; overflow-wrap: anywhere; }
+#float .on { display: grid; justify-items: center; padding: .8rem; border-radius: var(--r-s); background: var(--card); box-shadow: var(--shadow); color: var(--muted); }
+#float .on b { color: var(--ink); font-size: 1.25rem; }
+#float .on strong { color: var(--main); font-size: 2.4rem; line-height: 1.15; }
+#float .quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#float .copies { display: flex; align-items: center; gap: .6rem; }
+#float .say { font-weight: 700; }
+#float .say:empty { display: none; }
+#float .left { color: var(--muted); text-align: center; }
+
 /* Message bar */
 #toast { position: fixed; z-index: 9; bottom: 1.5rem; left: 50%; translate: -50%; width: max-content; max-width: calc(100vw - 2rem); }
 #toast div { display: flex; align-items: center; gap: 1rem; min-height: 3.5rem; padding: .4rem .5rem .4rem 1.4rem; border-radius: 2rem; background: var(--ink); color: var(--bg); font-weight: 600; }

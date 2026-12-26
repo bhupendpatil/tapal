@@ -496,10 +496,10 @@ Then choose one of two ways for each post. Both open X with your text filled in.
 
 **Ahead of time, so that X posts by itself.** This works on x.com in a browser on a computer, not in the app on a phone.
 
-1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **…** menu.
-2. Choose **Open X**, and paste the picture there with `Cmd+V` or `Ctrl+V`.
-3. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it. X starts with a time of its own, and a link cannot change that.
-4. Choose **I scheduled it on X** in Tapal. If more posts wait for X, the next one opens.
+1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **…** menu. In Chrome and Edge, a small Tapal window opens and stays above x.com, with the day and time in big letters. Keep Tapal's own tab open, or the small window closes. Other browsers show the same steps inside Tapal.
+2. Choose **Open X** or **Open X and copy the picture**, and paste the picture there with `Cmd+V` or `Ctrl+V`.
+3. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it. X starts with a time of its own, and a link cannot change that. X lists a time every 15 minutes, so Tapal suggests one of those when you plan.
+4. Choose **I scheduled it** in the small window, or **I scheduled it on X** in Tapal. If more posts wait for X, the next one opens.
 
 A first reply cannot be scheduled with it. Tapal keeps it, and says **It is time to add your first reply on X** once the post is out.
 

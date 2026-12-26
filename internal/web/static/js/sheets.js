@@ -66,58 +66,6 @@ function check(p) {
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
     pill('Yes, it is there', answer(true), 'primary'), pill('No, it is not there', answer(false)), cancel());
 }
-// X by hand: at the planned time, or before it with the scheduler that x.com has itself.
-const early = p => ACC.x.hand && p.status !== 'draft' && p.date > now() && p.targets.x?.status === 'scheduled';
-const nextForX = () => posts.filter(early).sort((a, b) => a.date - b.date)[0];
-async function planOnX(p) {
-  onX(p, () => async () => {
-    try {
-      apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true })).state);
-      const next = nextForX();
-      if (next) { planOnX(next); return toast('Done. Here is the next one.'); }
-      $('sheet').close();
-      toast('Done. X posts it by itself.');
-    } catch (e) { tell(e); }
-  }, true);
-}
-async function asPNG(url) {
-  const blob = await (await fetch(url)).blob();
-  if (blob.type === 'image/png') return blob;
-  const pic = await createImageBitmap(blob), c = h('canvas', { width: pic.width, height: pic.height });
-  c.getContext('2d').drawImage(pic, 0, 0);
-  return new Promise(done => c.toBlob(done, 'image/png')); // the only kind that browsers copy
-}
-const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
-const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(textOf('x', p));
-// Copies the first picture and opens X. A browser lets a page do both only shortly after a click, so a slow picture is not waited for.
-async function goToX(p) {
-  const m = stills(p)[0];
-  if (m) await Promise.race([copyPicture(m), new Promise(done => setTimeout(done, 2500))]);
-  h('a', { href: intent(p), target: '_blank', rel: 'noopener' }).click(); // window.open is our own open() here
-}
-// After "Post now". Whoever closes this finds the post as "Post it now".
-function postOnX(p) {
-  onX(p, () => async () => {
-    try { apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true })).state); $('sheet').close(); toast('Marked as posted.'); } catch (e) { tell(e); }
-  }, false, false);
-  goToX(p);
-}
-const copyPicture = async m => { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': asPNG(m.url) })]); toast('Copied. Now paste it on X.'); } catch { toast('Your browser did not copy it. Save the file instead.'); } };
-function onX(p, answer, ahead, skip = !ahead) {
-  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = stills(p);
-  sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
-    h('p', {}, `1. Open X. Your text is filled in already${still.length ? `, and ${still.length > 1 ? 'the first picture' : 'the picture'} is copied` : ''}.`),
-    h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
-    all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with Cmd+V or Ctrl+V.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
-      still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture again', () => copyPicture(m))),
-      h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
-    ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon and set the time to `, h('b', {}, when(p.date)), '. X starts with a time of its own, which Tapal cannot change. Then schedule it.')
-      : p.comment ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, p.comment)), pill('Copy the reply', () => copyText(p.comment)), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
-      : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
-    ahead && p.comment && h('p', {}, 'Your first reply has to wait until the post is out. Tapal keeps it ready, and tells you when: ', h('q', {}, p.comment)),
-    (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
-    h('p', {}, 'Done? Then tell Tapal:'), pill(ahead ? 'I scheduled it on X' : 'I posted it', answer(true)), skip && pill('Skip this one', answer(false)), cancel());
-}
 // A chain that stopped after some of its parts.
 function stopped(p) {
   const id = begun(p), t = p.targets[id], n = partsOut(p, id);

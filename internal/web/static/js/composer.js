@@ -43,11 +43,17 @@ function changed() {
 function drawWhen() {
   $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7), h('p', { id: 'c-usual' }));
 }
+// x.com lists only these times, so any other has to be typed there.
+function quarter() {
+  const t = new Date(Math.ceil(w.date / 9e5) * 9e5);
+  return link(`Easier to schedule on X: ${clock(t)}`, () => { w.date = t; drawWhen(); changed(); $('c-when').querySelector('input').focus(); });
+}
 // One tap to the usual time of each picked place, on the day that is picked.
 function drawUsual() {
   const times = new Map();
   for (const id of w.acc) { const t = usualOn(id, key(w.date)); if (t && t > now() && hm(t) !== hm(w.date)) times.set(+t, [...(times.get(+t) || []), ACC[id].name]); }
   $('c-usual').replaceChildren(...[...times].map(([t, names]) => link(`Usual for ${new Intl.ListFormat('en').format(names)}: ${clock(new Date(t))}`, () => { w.date = new Date(t); drawWhen(); changed(); $('c-when').querySelector('input').focus(); })),
+    ...(ACC.x?.hand && w.acc.includes('x') && w.date.getMinutes() % 15 ? [quarter()] : []),
     ...(awayOn(w.date) ? [h('span', {}, `Shown in this computer's time zone. In ${place(zone)} it is ${w.date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone })}.`)] : []));
 }
 
