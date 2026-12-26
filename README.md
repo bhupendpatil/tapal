@@ -191,16 +191,16 @@ systemctl enable --now tapal
 
 ## Run it on Dokploy
 
-[Dokploy](https://dokploy.com) builds Tapal from `docker-compose.yml`. You need two addresses that lead to your Dokploy server, for example `tapal.example.com` for you and `media.example.com` for the files that Instagram and Threads fetch.
+[Dokploy](https://dokploy.com) builds Tapal from `docker-compose.yml`. You need one address that leads to your Dokploy server, for example `tapal.example.com`.
 
 1. In a project, create a **Compose** service of the type **Docker Compose**, and choose this repository, or your own copy of it, with the branch `master` and the path `./docker-compose.yml`.
 2. Put the lines of `.env.example` under **Environment** and fill them in. If there is a switch **Create .env file**, turn it on. These matter most:
    - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
-   - `TAPAL_BASE_URL=https://tapal.example.com` and `TAPAL_MEDIA_URL=https://media.example.com`
+   - `TAPAL_BASE_URL=https://tapal.example.com` and `TAPAL_MEDIA_URL=https://tapal.example.com/files`. Instagram and Threads fetch your files at the second one. It shows only what is being fetched right now, each under a long random name
    - `TAPAL_SECRET_KEY`: `tapal key` on your computer prints one. Or start with `TAPAL_MOCK=true`, and run `tapal key` in the terminal of the service.
-3. Under **Domains**, add both addresses for the service `app`, with HTTPS: yours with the container port `8080`, the one for files with `8081`. Never give the one for files `8080`.
-4. Deploy. The address for files says **This address works.** Then log in at the other one, open **Settings** and choose **Check setup**.
+3. Under **Domains**, add the address for the service `app`, with HTTPS and the container port `8080`.
+4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings** and choose **Check setup**.
 
 **Keep only one copy.** Never run two with the same accounts and posts, and do not raise the number of replicas: a post could go out twice.
 

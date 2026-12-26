@@ -15,6 +15,6 @@ COPY --from=builder /tapal /usr/local/bin/tapal
 USER tapal
 # Folders such as ./data and ./data-live in the settings are then inside the volume.
 WORKDIR /data
-ENV TAPAL_DATA_DIR=./data TAPAL_ADDR=0.0.0.0:8080 TAPAL_MEDIA_ADDR=0.0.0.0:8081
-EXPOSE 8080 8081
+ENV TAPAL_DATA_DIR=./data TAPAL_ADDR=0.0.0.0:8080
+EXPOSE 8080
 CMD ["tapal"]

@@ -457,7 +457,9 @@ Text works right away. For photos and videos you also need [a public address](#a
 
 Instagram does not take pictures directly, and Threads takes no files directly. They fetch them from an internet address. So Tapal has a second, separate door that shows nothing but the files being fetched right now, each under a long random name, and only for the few minutes it takes. Your calendar, posts and other files are not behind that door.
 
-Any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one on every Tailscale plan, also the free one, and without a domain. Tailscale still calls it a beta.
+**Does the internet reach your Tapal already,** at an `https://` address of its own, such as on Dokploy? Then you need no second address. Put that address with `/files` at the end in `.env`, such as `TAPAL_MEDIA_URL=https://tapal.example.com/files`, and restart Tapal. The rest of Tapal still asks for your password.
+
+Otherwise, any public `https://` address that leads to that door will do. **Tailscale Funnel** gives you one on every Tailscale plan, also the free one, and without a domain. Tailscale still calls it a beta.
 
 **The name of your machine becomes public** when it gets an `https://` address, in a list of all such addresses. If the name says something about you, change it in Tailscale first.
 

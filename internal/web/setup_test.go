@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -104,4 +106,35 @@ func TestSetupCheck(t *testing.T) {
 	check(`"Public address","state":"fix"`, "could not open")
 	w.Facebook = nil
 	check("META_APP_ID and META_SYSTEM_USER_TOKEN are missing")
+}
+
+// With a public address of its own, Tapal hands out the files that are being fetched under /files, and nothing else.
+func TestFilesWithoutSecondAddress(t *testing.T) {
+	links, err := public.New("https://tapal.example/files")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "a.jpg")
+	if err := os.WriteFile(path, []byte("the picture"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := (&Web{Links: links}).Handler()
+	get := func(to string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", to, nil))
+		return rec
+	}
+	address, remove := links.Share(path)
+	if rec := get(address); rec.Code != 200 || rec.Body.String() != "the picture" {
+		t.Error(rec.Code, rec.Body)
+	}
+	for _, to := range []string{"/files/a.jpg", "/files/login", "/files/state"} { // Check takes a login page there for the whole of Tapal
+		if rec := get(to); rec.Code != 404 {
+			t.Errorf("%s: %d", to, rec.Code)
+		}
+	}
+	remove()
+	if rec := get(address); rec.Code != 404 {
+		t.Error("still there afterwards", rec.Code)
+	}
 }

@@ -173,6 +173,9 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("DELETE /connect/x", w.private(w.disconnect("x")))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
+	if w.Links != nil { // open without a login, for a Tapal with a public address of its own: TAPAL_MEDIA_URL is then that address with /files
+		mux.Handle("GET /files/", http.StripPrefix("/files", w.Links))
+	}
 
 	// Refuses changes sent by other websites.
 	safe := http.NewCrossOriginProtection().Handler(mux)
