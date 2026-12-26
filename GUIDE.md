@@ -572,7 +572,7 @@ LinkedIn logins last 60 days, so you will connect again about every two months. 
 
 **Apply for your company Page**
 
-To post to a LinkedIn Page, LinkedIn has to approve you first. It does not say how long that takes. It approves only registered organisations, for commercial use.
+To post to a LinkedIn Page, LinkedIn has to approve you first. It does not promise a date, but says that it writes to your business email within 10 to 14 business days if it needs more documents. The status is under **Products** in the app. It approves only registered organisations, for commercial use.
 
 1. Have these ready: the organisation's legal name and registered address, its website, a privacy policy on that website, and an email address at your own domain. LinkedIn refuses personal addresses such as Gmail.
 2. Make a **second app**, as in **Make the app** above, with the same Page. Fill in the privacy policy this time. The name and logo must not contain any part of LinkedIn's or Microsoft's.
@@ -602,6 +602,7 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 | Threads says **URL blocked**, with `error_code` 1349168 | The redirect URL is missing in your Meta app, or was not saved. Add it in the settings of the Threads use case, as in step 4 of [Preparing Threads](#preparing-threads), then start again from Tapal. The settings of the whole app are the wrong place |
 | Threads says that the user **has not accepted the invite** | Invite your account as a Threads Tester and accept it in Threads: steps 6 and 7 of [Preparing Threads](#preparing-threads) |
 | LinkedIn says **The redirect_uri does not match the registered value** | The redirect URL is missing in your LinkedIn app, or differs a little. Add it under **Auth**, as in [Preparing LinkedIn](#preparing-linkedin), then start again from Tapal. The app for your company Page is a separate one, with an address that ends in `-page` |
+| LinkedIn says **The requested permission scope is not valid** | For a company Page: LinkedIn has not approved **Community Management API** for your second app yet. For your profile: one of the two products is missing in your first app. See [Preparing LinkedIn](#preparing-linkedin) |
 | **That login took too long or was already used** | Connect again, and finish within 10 minutes |
 | **… did not give every permission** | Connect again and leave everything switched on. If it happens again, a permission or product is missing in your app |
 | **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal |
