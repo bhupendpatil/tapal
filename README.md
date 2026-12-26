@@ -194,11 +194,11 @@ systemctl enable --now tapal
 [Dokploy](https://dokploy.com) builds Tapal from `docker-compose.yml`. You need one address that leads to your Dokploy server, for example `tapal.example.com`.
 
 1. In a project, create a **Compose** service of the type **Docker Compose**, and choose this repository, or your own copy of it, with the branch `master` and the path `./docker-compose.yml`.
-2. Put the lines of `.env.example` under **Environment** and fill them in. If there is a switch **Create .env file**, turn it on. These matter most:
+2. Put your settings under **Environment**, as in [Make your own `.env`](#make-your-own-env). If there is a switch **Create .env file**, turn it on. These matter most:
    - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
    - `TAPAL_BASE_URL=https://tapal.example.com`. Leave `TAPAL_MEDIA_URL` empty: Instagram and Threads then fetch your files under `/files` of the same address. Only what is being fetched right now is there, each under a long random name
-   - `TAPAL_SECRET_KEY`: `tapal key` on your computer prints one. Or start with `TAPAL_MOCK=true`, and run `tapal key` in the terminal of the service.
+   - `TAPAL_SECRET_KEY`: your own, see [Make your own `.env`](#make-your-own-env)
 3. Under **Domains**, add the address for the service `app`, with HTTPS and the container port `8080`.
 4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings** and choose **Check setup**.
 
@@ -207,6 +207,45 @@ systemctl enable --now tapal
 **Your data** is in the volume `tapal-data` and stays when you deploy again. Do not use **Deploy with fresh volumes**, which deletes it. For a backup, run `tapal backup my-backup.zip` in the terminal of the service. It lands in the same volume, so copy it to another machine.
 
 **Space:** plan for the files of all posts that are still to come, plus the same again for each backup you leave there. Tapal deletes a file a day after every post with it has gone out.
+
+## Make your own `.env`
+
+`.env` holds your password and your keys. Everyone who runs Tapal has their own, and nobody gives you one.
+
+**On your own computer,** you do not have to make it. Start Tapal, choose a password, and Tapal writes `.env` with a new `TAPAL_SECRET_KEY` in it. Add the keys of your platforms later.
+
+**On Dokploy or another server,** make it once by hand:
+
+1. Make a secret key. In a terminal on a Mac or on Linux, also the one of your server:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+   It prints 64 letters and digits. If you have Tapal on a computer, `tapal key` prints the whole line instead, also on Windows.
+2. Copy these lines, and fill in your own password, key and address:
+
+   ```sh
+   TAPAL_PASSWORD=
+   TAPAL_MOCK=true
+   TAPAL_SECRET_KEY=
+   TAPAL_BASE_URL=https://tapal.example.com
+   ```
+
+   With `TAPAL_MOCK=true` you can try everything, and nothing is really posted. Leave out `TAPAL_BASE_URL` if your server has no `https://` address.
+3. To post for real, change to `TAPAL_MOCK=false`, add `TAPAL_DATA_DIR=./data-live`, and add the keys of the platforms you use. You need at least one:
+
+   | Platform | Lines to add | How to get them |
+   |---|---|---|
+   | Facebook and Instagram | `META_APP_ID=`, `META_SYSTEM_USER_TOKEN=` | [Guide](GUIDE.md#preparing-facebook) |
+   | Threads | `THREADS_APP_ID=`, `THREADS_APP_SECRET=` | [Guide](GUIDE.md#preparing-threads) |
+   | X | `X_CLIENT_ID=`, `X_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-x) |
+   | LinkedIn profile | `LINKEDIN_CLIENT_ID=`, `LINKEDIN_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-linkedin) |
+   | LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID=`, `LINKEDIN_PAGE_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-linkedin) |
+
+4. Put the lines where your server reads them: on Dokploy under **Environment**, then deploy again. With the [server steps](#run-it-on-a-server) above, in `/etc/tapal.env`, then restart Tapal.
+
+**Keep it safe.** Never share it or add it to Git, and keep a copy with your backups. If `TAPAL_SECRET_KEY` is lost or changed, your posts are still there, but you have to connect your accounts again.
 
 ## Settings in `.env`
 
