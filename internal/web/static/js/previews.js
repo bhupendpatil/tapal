@@ -42,7 +42,7 @@ function shots(id, list, alt, options) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
   const box = h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
-    shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, poster: covers(id) && files.get(options?.cover)?.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
+    shown.map((m, i) => h('div', {}, m.gone ? pic(m) : m.kind === 'video' ? h('video', { src: m.url, poster: covers(id) && !files.get(options?.cover)?.gone && files.get(options?.cover)?.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
   return slide || id === 'ig' ? shaped(id, box, list) : box;
 }
 // How much of a text that is too long still fits.

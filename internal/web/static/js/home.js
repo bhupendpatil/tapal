@@ -25,6 +25,7 @@ function goDay(d) {
 const badge = id => h('span', { class: 'badge', 'data-p': id, title: ACC[id].name }, h('span', { 'aria-label': ACC[id].name, role: 'img' }, ACC[id].mark));
 const altOf = (p, m) => p.alt?.[m.id] || '';
 function pic(m, alt = '') {
+  if (m.gone) return h('div', { class: 'pic gone', title: m.name }, h('small', {}, `${{ image: 'Picture', video: 'Video' }[m.kind] || 'PDF'} deleted after posting`));
   if (m.kind === 'image') return h('img', { class: 'pic', loading: 'lazy', src: m.url, alt, draggable: 'false' });
   if (m.kind === 'video') return h('video', { class: 'pic', src: m.url, muted: true, playsinline: true, preload: 'metadata' });
   return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
@@ -63,7 +64,7 @@ const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p
 const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {
-  const cover = list.find(p => p.media[0]?.kind === 'image')?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
+  const cover = list.find(p => p.media[0]?.kind === 'image' && !p.media[0].gone)?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
   const worst = list.find(p => BAD.includes(p.status)) || (list.every(p => p.status === list[0].status) && list[0]);
   const free = list.some(movable), el = h('article', { class: 'card', draggable: String(free),
     ondragstart: e => { dragged = { whole: idea.id, date: list[0].date }; e.dataTransfer.setData('text/plain', idea.name); el.classList.add('dragging'); },

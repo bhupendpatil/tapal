@@ -1,0 +1,11 @@
+# Every dot-file and dot-folder: .git, .env and editor settings
+.*
+data*
+dist
+docs
+release
+*.zip
+tapal
+tapal.exe
+Dockerfile
+docker-compose.yml

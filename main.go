@@ -239,12 +239,14 @@ func serve(dir string) error {
 		}()
 	}
 	go func() {
-		for {
+		for hour := 0; ; hour++ {
 			if err := store.CleanMedia(db, filepath.Join(dir, "media"), time.Now()); err != nil {
 				log.Printf("cleaning up: %v", err)
 			}
-			site.CheckLogins(ctx)
-			time.Sleep(24 * time.Hour)
+			if hour%24 == 0 {
+				site.CheckLogins(ctx)
+			}
+			time.Sleep(time.Hour)
 		}
 	}()
 	log.Printf("Tapal is running at http://%s (%s)", ln.Addr(), says)

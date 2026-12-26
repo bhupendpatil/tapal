@@ -74,6 +74,7 @@ var migrations = []string{
 	`CREATE TABLE snippets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, text TEXT NOT NULL) STRICT`, // shortcut: capitals count as the same name only for A to Z, compare in Go if that confuses someone
 	`ALTER TABLE targets ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE ideas ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0`, // of a post: 1 once told; of an idea: the end of the last day that was told
+	`ALTER TABLE media ADD COLUMN gone INTEGER NOT NULL DEFAULT 0`, // 1 once the file is deleted, after every post with it went out
 }
 
 func (s *Store) migrate() error {

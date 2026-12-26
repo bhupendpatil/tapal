@@ -257,6 +257,8 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .shots.slide > div { aspect-ratio: var(--shape, 1); scroll-snap-align: start; }
 /* as in the PDF that Tapal makes of the photos */
 .pv-li .slide .pic { background: #fff; object-fit: contain; }
+.pic.gone { padding: .5rem; text-align: center; font-weight: 600; line-height: 1.2; }
+.shots .pic.gone { min-height: 9rem; }
 .pic.pdf { align-content: center; justify-items: center; gap: .2rem; padding: .5rem; text-align: center; overflow: hidden; }
 .pic.pdf b { padding: .1rem .5rem; border-radius: .4rem; background: var(--main); color: var(--on-main); font-size: .85rem; }
 .pic.pdf small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }

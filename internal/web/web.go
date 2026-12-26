@@ -75,6 +75,7 @@ type Media struct {
 	Name string `json:"name"`
 	Kind string `json:"kind"`
 	URL  string `json:"url"`
+	Gone bool   `json:"gone"` // deleted, as its posts are out
 }
 
 type State struct {
@@ -223,14 +224,14 @@ func (w *Web) state() (*State, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	media, err := w.Store.DB.Query(`SELECT id, name, kind, file FROM media ORDER BY id`)
+	media, err := w.Store.DB.Query(`SELECT id, name, kind, file, gone FROM media ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
 	defer media.Close()
 	for media.Next() {
 		var m Media
-		if err := media.Scan(&m.ID, &m.Name, &m.Kind, &m.URL); err != nil {
+		if err := media.Scan(&m.ID, &m.Name, &m.Kind, &m.URL, &m.Gone); err != nil {
 			return nil, err
 		}
 		m.URL = "/media/" + m.URL

@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    # Only ever one copy: two would send the same post twice. Compose stops the old one before it starts the new one.
+    # Longer than Tapal waits for a post that is being sent.
+    stop_grace_period: 45s
+    # Dokploy writes its Environment tab to this file.
+    env_file: .env
+    # These win over .env, where they are for a computer without Docker.
+    environment:
+      TAPAL_ADDR: 0.0.0.0:8080
+      TAPAL_MEDIA_ADDR: 0.0.0.0:8081
+    # Dokploy's Traefik routes the domains to app:8080 (Tapal) and app:8081 (files for Instagram and Threads), so no host port is opened.
+    expose:
+      - "8080"
+      - "8081"
+    volumes:
+      - tapal-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/login"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+volumes:
+  tapal-data:

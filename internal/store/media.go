@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"log"
 	"os"
 	"path/filepath"
@@ -23,9 +24,15 @@ func (s *Store) Files(dir string, ids []int64) (files []post.File, err error) {
 	return files, nil
 }
 
-const unusedFor = 24 * time.Hour
+// keepFor is how long an upload waits for a post, and how long a file stays after its last post went out.
+const keepFor = 24 * time.Hour
 
-// CleanMedia deletes uploads that are over a day old and not used by any post.
+// busy finds the posts that still need their files: not out everywhere, or only just.
+const busy = `SELECT p.id FROM posts p WHERE p.draft = 1 OR NOT EXISTS (SELECT 1 FROM targets t WHERE t.post_id = p.id)
+	OR EXISTS (SELECT 1 FROM targets t WHERE t.post_id = p.id AND (t.status <> 'published' OR max(t.attempt_at, p.run_at) > ?))`
+
+// CleanMedia deletes uploads that no post uses, and files whose posts all went out, a day later.
+// Of those the row stays, so the calendar still knows what was there.
 func CleanMedia(s *Store, mediaDir string, now time.Time) error {
 	// Kept until now so that undoing a delete still finds its idea.
 	if _, err := s.DB.Exec(`DELETE FROM ideas WHERE id NOT IN (SELECT idea_id FROM posts WHERE idea_id IS NOT NULL)`); err != nil {
@@ -37,17 +44,25 @@ func CleanMedia(s *Store, mediaDir string, now time.Time) error {
 	}
 	for _, f := range files {
 		info, err := f.Info()
-		if err != nil || now.Sub(info.ModTime()) < unusedFor {
+		if err != nil || now.Sub(info.ModTime()) < keepFor {
 			continue
 		}
-		if _, err := s.DB.Exec(`DELETE FROM media WHERE file = ? AND id NOT IN (SELECT media_id FROM post_media
-			UNION SELECT json_extract(sent, '$.options.cover') FROM targets WHERE sent <> '' AND json_extract(sent, '$.options.cover') IS NOT NULL
-			UNION SELECT j.value FROM targets, json_each(targets.sent, '$.media') j WHERE targets.sent <> ''
-			UNION SELECT j.value FROM targets, json_tree(targets.sent, '$.more') j WHERE targets.sent <> '' AND j.type = 'integer')`, f.Name()); err != nil {
-			return err
-		}
 		var n int
-		if err := s.DB.QueryRow(`SELECT count(*) FROM media WHERE file = ?`, f.Name()).Scan(&n); err != nil {
+		err = s.tx(func(tx *sql.Tx) error {
+			// What went out can differ from what the post has now, so both count.
+			if _, err := tx.Exec(`DELETE FROM media WHERE file = ? AND id NOT IN (SELECT media_id FROM post_media
+				UNION SELECT json_extract(sent, '$.options.cover') FROM targets WHERE sent <> '' AND json_extract(sent, '$.options.cover') IS NOT NULL
+				UNION SELECT j.value FROM targets, json_each(targets.sent, '$.media') j WHERE targets.sent <> ''
+				UNION SELECT j.value FROM targets, json_tree(targets.sent, '$.more') j WHERE targets.sent <> '' AND j.type = 'integer')`, f.Name()); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(`UPDATE media SET gone = 1 WHERE file = ? AND id NOT IN (SELECT media_id FROM post_media WHERE post_id IN (`+busy+`))`,
+				f.Name(), now.Add(-keepFor).UnixMilli()); err != nil {
+				return err
+			}
+			return tx.QueryRow(`SELECT count(*) FROM media WHERE file = ? AND gone = 0`, f.Name()).Scan(&n)
+		})
+		if err != nil {
 			return err
 		}
 		if n == 0 {

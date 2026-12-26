@@ -70,7 +70,7 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 	}
 	for _, id := range files {
 		var n int
-		if err := w.Store.DB.QueryRow(`SELECT count(*) FROM media WHERE id = ?`, id).Scan(&n); err != nil {
+		if err := w.Store.DB.QueryRow(`SELECT count(*) FROM media WHERE id = ? AND gone = 0`, id).Scan(&n); err != nil {
 			return err
 		}
 		if n == 0 {

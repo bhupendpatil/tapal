@@ -109,6 +109,8 @@ Tapal cannot put the two labels on an Instagram Story, so it stops you there ins
 
 **A monthly limit for X.** It starts at $5, and you can change it in **Settings**, under **X costs**. A post that would go over the limit is stopped, and Tapal tells you. With a limit of 0, nothing goes out on X. You also see there what you spent this month. That is Tapal's own estimate: the console of X has the real figure.
 
+**What happens to your files.** Tapal deletes its copy of a picture, video or PDF a day after every post with it has gone out, to save space. The post stays in your calendar, with a note in place of the file. Files of drafts, planned posts and posts that failed or need a look are kept. Keep the originals yourself: a copy of an old post needs its files added again.
+
 ## Moving, copying and deleting
 
 Tap **⋯** on a post to move, duplicate or delete it. On a computer you can also drag it to another day.

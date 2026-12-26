@@ -88,13 +88,13 @@ func (w *Web) upload(rw http.ResponseWriter, r *http.Request) error {
 		}
 		return err
 	}
-	return writeJSON(rw, Media{id, name, kind, "/media/" + file})
+	return writeJSON(rw, Media{ID: id, Name: name, Kind: kind, URL: "/media/" + file})
 }
 
 func (w *Web) serveMedia(rw http.ResponseWriter, r *http.Request) error {
 	file := r.PathValue("file")
 	var n int
-	if err := w.Store.DB.QueryRow(`SELECT count(*) FROM media WHERE file = ?`, file).Scan(&n); err != nil {
+	if err := w.Store.DB.QueryRow(`SELECT count(*) FROM media WHERE file = ? AND gone = 0`, file).Scan(&n); err != nil {
 		return err
 	}
 	if n == 0 {
