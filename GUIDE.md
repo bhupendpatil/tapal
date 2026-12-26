@@ -28,27 +28,29 @@ Not installed yet? Start with the [README](README.md).
 
 ## Your first post, in two minutes
 
-1. Tap **What do you want to post?**, or press `N`.
+1. Tap **New post**, or press `N`. Tapal asks one question at a time. **Next** goes on, and **Back** changes something.
 2. **Where should it go?** Pick the places, such as Facebook and Instagram.
 3. **What do you want to say?** Write your text. Add a photo with **+ Photo, video or PDF**, by dragging it in, or by pasting it. Instagram always needs one.
 4. Look at the preview. On a phone, tap **Preview**.
 5. **When should it go out?** Pick a day and a time.
-6. Read the line at the bottom: it says where and when your post goes out. Then tap the orange **Schedule** button next to it.
+6. Read the line at the bottom: it says where and when your post goes out. Then tap the **Schedule** button next to it.
 
 Nothing goes out before you tap that button. Until then, your post is a draft.
 
-The post now shows under its day, marked **Planned**. When it has gone out, it says **Posted**.
+**Want it faster?** Tap **Show everything at once** at the top. Tapal remembers your choice for new posts.
+
+The post now shows under its day in the **Calendar**, marked **Planned**. When it has gone out, it says **Posted**.
 
 **Post now** asks once, and then sends it straight away. You have about five seconds to tap **Undo**.
 
 ## A simple weekly routine
 
-**Once, at the start:** open **Settings** at the top of the page and choose **Times**. Check your time zone, and fill in the usual posting time for each platform. New posts then start at that time. Changes there are saved right away.
+**Once, at the start:** open **Settings**. Check your time zone, and fill in the usual posting time for each platform. New posts then start at that time. Changes there are saved right away.
 
 **Once a week, about half an hour:**
 
-1. **Look at the two weeks** at the top. A **+** marks a free day. **Month** shows further ahead: tap a day to see its posts.
-2. **Fill the gaps.** Tap a free day and write, or [import a folder](#importing-from-folders) you prepared. Unfinished posts are kept as drafts, so write first and polish later.
+1. **Look at your week** in the **Calendar**. The arrows show earlier and later days. **Month** shows further ahead: tap a day to see its posts.
+2. **Fill the gaps.** Tap **+ Add** under a day and write, or [import a folder](#importing-from-folders) you prepared. Unfinished posts are kept as drafts, so write first and polish later.
 3. **Adapt it.** Go through the preview of each platform. If one needs other words, tap **Make a separate version**.
 4. **Finish the details:** alt text, first comment, video cover.
 5. **Schedule.** Anything still marked **Draft** will not go out.
@@ -76,7 +78,7 @@ The post now shows under its day, marked **Planned**. When it has gone out, it s
 
 **First comment.** Tap **+ First comment** to add a link or more details right after the post goes out. On Threads and X it is a reply.
 
-**Saved texts.** Keep hashtags, your address or a signature under a name, and tap **+ Saved text** to put one into a post, where you were last typing. To save words you already wrote, select them first and tap the same button. Tap **⋯** next to a saved text to change or delete it, or use **Manage saved texts** in **Settings**, under **Other**. Changing a saved text does not change posts that already have it.
+**Saved texts.** Keep hashtags, your address or a signature under a name, and tap **+ Saved text** to put one into a post, where you were last typing. To save words you already wrote, select them first and tap the same button. Tap **⋯** next to a saved text to change or delete it, or use **Manage saved texts** in **Settings**, under **Tools**. Changing a saved text does not change posts that already have it.
 
 **More options.** What you rarely need is behind this one button, and it shows only what fits the places you picked.
 
@@ -112,7 +114,7 @@ Tapal cannot put the two labels on an Instagram Story, so it stops you there ins
 
 **X costs money.** X charges for each post made through an app: about $0.015, or $0.20 with a link. A first reply is charged like a post of its own, and alt text costs $0.005 for each picture. Connecting costs about $0.01. X does not say what it takes for a link, so Tapal counts any word with a dot in the middle, such as youtu.be. Tapal shows an estimate as you write, and warns you if it is more than you have left this month.
 
-**A monthly limit for X.** It starts at $5, and you can change it in **Settings**, under **Other**. A post that would go over the limit is stopped, and Tapal tells you. With a limit of 0, nothing goes out on X. You also see there what you spent this month. That is Tapal's own estimate: the console of X has the real figure.
+**A monthly limit for X.** It starts at $5, and you can change it in **Settings**, under **X costs**. A post that would go over the limit is stopped, and Tapal tells you. With a limit of 0, nothing goes out on X. You also see there what you spent this month. That is Tapal's own estimate: the console of X has the real figure.
 
 **What happens to your files.** Tapal deletes its copy of a picture, video or PDF a day after every post with it has gone out, to save space. The post stays in your calendar, with a note in place of the file. Files of drafts, planned posts and posts that failed or need a look are kept. Keep the originals yourself: a copy of an old post needs its files added again.
 
@@ -130,7 +132,7 @@ Nothing can be scheduled in the past. Deleting a post in Tapal does not remove i
 
 ## The posted log
 
-Tap **Past** on the home page, then **Download a list of everything posted**. It has everything that went out, newest first. It is a CSV file, which opens in Excel, Google Sheets and similar programs.
+Tap **Past** in the menu, then **Download a list of everything posted**. It has everything that went out, newest first. It is a CSV file, which opens in Excel, Google Sheets and similar programs.
 
 - Each line is one post on one platform, with its date, time, idea, kind, text, files, link and first comment.
 - It shows what was really sent, even if you changed the post in Tapal afterwards.
@@ -266,14 +268,14 @@ Tapal can send you a message when a post fails, is missed or needs a look, when 
 1. Install **ntfy** on your phone from [ntfy.sh](https://ntfy.sh).
 2. In the app, subscribe to a topic with a long name that nobody can guess, such as `tapal-` and twenty random letters. Use only letters, numbers, `-` and `_`, 64 at most. Anyone who knows the name can read the messages.
 3. In `.env`, put `https://ntfy.sh/` and that name after `TAPAL_ALERT_URL=`.
-4. Restart Tapal, open **Settings**, tap **Other** and choose **Check setup**. A test message arrives on your phone.
+4. Restart Tapal, open **Settings** and choose **Check setup**. A test message arrives on your phone.
 
 **With Slack:**
 
 1. Open [api.slack.com/apps](https://api.slack.com/apps), choose **Create New App** and follow the steps.
 2. Open **Incoming Webhooks** and turn on **Activate Incoming Webhooks**.
 3. Choose **Add New Webhook to Workspace**, pick a channel and choose **Authorize**.
-4. Copy the address, which starts with `https://hooks.slack.com/`, into `.env` after `TAPAL_ALERT_URL=`. Restart Tapal, open **Settings**, tap **Other** and choose **Check setup**.
+4. Copy the address, which starts with `https://hooks.slack.com/`, into `.env` after `TAPAL_ALERT_URL=`. Restart Tapal, open **Settings** and choose **Check setup**.
 
 **With Discord,** make a webhook in the settings of your own server, and use its address in the same way. You need the permission to manage webhooks there.
 
@@ -404,7 +406,7 @@ One of Meta's pages says that only apps with access to its advertising API can b
 
 **Connect your Page**
 
-1. Restart Tapal, open **Settings**, tap the platform and choose **Connect Facebook**. With more than one Page, Tapal asks which one.
+1. Restart Tapal, open **Accounts**, tap the platform and choose **Connect Facebook**. With more than one Page, Tapal asks which one.
 2. Did you make a new token later? Put it in `.env`, restart Tapal and choose **Connect again**.
 
 This works the same for Tapal on a server.
@@ -423,7 +425,7 @@ Instagram uses the same Meta app and token as Facebook, so follow [Preparing Fac
 2. Add these permissions: `instagram_basic`, `instagram_content_publish` and `instagram_manage_comments`. Meta also asks for `ads_management` and `ads_read` when a business portfolio gives access to the Page, as it does here. Tapal never makes ads and does not check for these two, so go on without them if Meta does not offer them.
 3. In [business.facebook.com/settings](https://business.facebook.com/settings/), check that the Instagram account belongs to the same portfolio as your Page. If your system user can be given the Instagram account too, do that.
 4. If your token does not have these permissions yet, make a new one for the system user, with those for Facebook and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
-5. Restart Tapal and open **Settings**. Tap **Facebook Page** and choose **Connect Facebook**, or **Connect again** if it is there, so that it uses the new token. Then go back, tap **Instagram** and choose **Connect Instagram**. With more than one account, Tapal asks which one.
+5. Restart Tapal and open **Accounts**. Tap **Facebook Page** and choose **Connect Facebook**, or **Connect again** if it is there, so that it uses the new token. Then go back, tap **Instagram** and choose **Connect Instagram**. With more than one account, Tapal asks which one.
 
 For pictures, you also need [a public address](#a-public-address-for-files). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
 
@@ -448,7 +450,7 @@ Threads has its own keys and login, inside a Meta app. First do the steps in [Co
 
 **Connect your account**
 
-1. Restart Tapal, open **Settings**, tap the platform and choose **Connect Threads**.
+1. Restart Tapal, open **Accounts**, tap the platform and choose **Connect Threads**.
 2. Open the link, log in and allow everything it asks for.
 3. With an `https://` address of its own, you come straight back to Tapal, and it shows your name. That is all.
 4. Otherwise you land on a page that does not open. That is meant to happen: Threads does not send people back to `localhost`, so you carry the answer over yourself. Copy the whole address of that page into Tapal and choose **Connect**, within 10 minutes of starting. The address `tapal.example` belongs to nobody, so no one else gets it.
@@ -476,7 +478,7 @@ Otherwise, any public `https://` address that leads to that door will do. **Tail
 3. Run `sudo tailscale funnel --bg --https=8443 127.0.0.1:8081`. As root, leave out `sudo`. The first time, it shows a link where you allow Funnel.
 4. It prints an address, such as `https://tapal.example.ts.net:8443`. Put it in `.env` after `TAPAL_MEDIA_URL=` and restart Tapal.
 5. Open that address on your phone, with Wi-Fi and any VPN off. It should say **This address works.** A new address can take 10 minutes.
-6. In Tapal, open **Settings**, tap **Other** and choose **Check setup**.
+6. In Tapal, open **Settings** and choose **Check setup**.
 
 It keeps working after a restart of the machine.
 
@@ -494,7 +496,7 @@ There are two ways to post to X: by hand, for free, or by Tapal itself, which X 
 
 X charges only when an app posts for you. If you press **Post** yourself, it is free, and you need no X app, no keys and none of the steps below.
 
-1. In Tapal, open **Settings**, choose **X** and tick **Post on X by hand, for free**.
+1. In Tapal, open **Accounts**, tap **X** and tick **Post on X by hand, for free**.
 2. Plan posts for X like all others.
 
 Then choose one of two ways for each post. Both open X with your text filled in. Links cannot carry pictures, so Tapal also copies the picture, and you paste it on X. A browser copies one picture at a time, so with several, copy and paste them one by one. The small window lists everything in the order you paste it. The orange button copies the next thing, and a tick marks what you had already. You can also choose **Save all pictures**, and then select them together with the picture icon on X. Their file names start with their number, to keep the order. **Alt text** comes right after its picture: on X, choose the description of the picture and paste it there. Videos you save and add there.
@@ -542,7 +544,7 @@ Tapal has a monthly limit of its own in **Settings**, which starts at $5. The li
 **Connect your account**
 
 1. Restart Tapal and open `http://127.0.0.1:8080`, or your own `https://` address. Tapal may ask for your password again, because your browser sees `127.0.0.1` and `localhost` as two different places.
-2. Open **Settings**, tap **X**, choose **Connect X** and allow everything it asks for. You come back to Tapal, and it shows your name. This costs about $0.01.
+2. Open **Accounts**, tap **X**, choose **Connect X** and allow everything it asks for. You come back to Tapal, and it shows your name. This costs about $0.01.
 
 Your login lasts about 6 months, and Tapal renews it by itself while it is running.
 
@@ -595,9 +597,9 @@ To post to LinkedIn, you make your own LinkedIn app and connect your profile. Fi
 **Connect your profile**
 
 1. Restart Tapal and open `http://localhost:8080`, or your own `https://` address.
-2. Open **Settings**, tap **LinkedIn profile**, choose **Connect LinkedIn** and allow it on LinkedIn's page. You come back to Tapal, and it shows your name.
+2. Open **Accounts**, tap **LinkedIn profile**, choose **Connect LinkedIn** and allow it on LinkedIn's page. You come back to Tapal, and it shows your name.
 
-LinkedIn logins last 60 days, so you will connect again about every two months. **Settings** shows the date.
+LinkedIn logins last 60 days, so you will connect again about every two months. **Accounts** shows the date.
 
 **Tapal on a server without an `https://` address.** LinkedIn sends your browser back to `localhost`, so the server has to answer there while you connect. This has not been tried on many setups yet.
 
@@ -624,11 +626,11 @@ Check everything before you send it. After a refusal you need a new app to apply
 
 1. In the second app, open **Auth** and add `http://localhost:8080/connect/linkedin-page` as a redirect URL. With an `https://` address in `TAPAL_BASE_URL`, use that address followed by `/connect/linkedin-page` instead.
 2. Copy its keys into `.env` after `LINKEDIN_PAGE_CLIENT_ID=` and `LINKEDIN_PAGE_CLIENT_SECRET=`. Leave the keys of your first app where they are.
-3. Restart Tapal, open **Settings**, tap the platform and choose **Connect LinkedIn Page**. Log in as an admin of the Page. With more than one Page, Tapal asks which one.
+3. Restart Tapal, open **Accounts**, tap the platform and choose **Connect LinkedIn Page**. Log in as an admin of the Page. With more than one Page, Tapal asks which one.
 
 ## If connecting does not work
 
-Start with **Settings**, then **Other** and **Check setup**. It tests every key and login, and says what to do. More details are in Tapal's log: the window where it runs, or `journalctl -u tapal` on a server.
+Start with **Settings**, then **Check setup**. It tests every key and login, and says what to do. More details are in Tapal's log: the window where it runs, or `journalctl -u tapal` on a server.
 
 | You see | What to do |
 |---|---|
@@ -659,7 +661,7 @@ This works for your Facebook Page, Instagram, Threads, X, your LinkedIn profile 
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
 3. In `.env`, change `TAPAL_DATA_DIR` to a new folder, `./data-live`. Practice posts stay behind in the old one, so they can never go out by accident.
 4. Start Tapal. **Practice mode** is gone from the top. From now on, **Post now** and **Schedule** really post.
-5. Open **Settings** and connect your accounts, also if you did so in practice mode, because this folder is new. Connecting X costs about $0.01 each time.
+5. Open **Accounts** and connect your accounts, also if you did so in practice mode, because this folder is new. Connecting X costs about $0.01 each time.
 
 To go back to practising, change both lines back.
 

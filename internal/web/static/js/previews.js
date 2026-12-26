@@ -9,12 +9,21 @@ const ICON = {
   share: 'm13 5 7 6-7 6v-4c-5 0-8 1.500-9 5 0-5 3-9 9-9.500z',
   camera: 'M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zm4 4.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 1 0 0-7zm4.700-1.200v.01',
   office: 'M5 20V4h9v16m0-10h5v10M3 20h18M8 8h3m-3 4h3m-3 4h3',
+  plus: 'M12 5v14M5 12h14',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4m8-4v4',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
+  sliders: 'M4 7h9m5 0h2M4 17h3m5 0h8M15.500 9.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5zM9.500 19.500a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .9-1 1.700M12 17v.01',
+  folder: 'M3 6h6l2 2h10v11H3z',
+  out: 'M10 4H5v16h5M15 8l4 4-4 4m4-4H10',
   send: 'M4 11 20 4l-6 16-3-7z',
 };
 function icon(name) {
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
   path.setAttribute('d', ICON[name]);
   svg.append(path);
   return svg;

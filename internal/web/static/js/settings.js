@@ -76,7 +76,7 @@ async function checkSetup() {
     const r = await api('POST', '/check');
     bar.replaceChildren();
     apply(r.state);
-    if ($('sheet').open) sheet('Setup check', r.found.map(f => h('div', { class: 'todo' }, h('strong', {}, `${f.name}: ${STATE[f.state]}`), h('p', {}, f.say))), pill('Back to Settings', settings), cancel());
+    sheet('Setup check', r.found.map(f => h('div', { class: 'todo' }, h('strong', {}, `${f.name}: ${STATE[f.state]}`), h('p', {}, f.say))), cancel());
   } catch (e) { tell(e); }
 }
 const spentSay = () => `${usd(xCosts.spent)} of ${usd(xCosts.cap)} this month.`;
@@ -108,8 +108,8 @@ function disconnect(id, path, name) {
 }
 const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'linkedin' };
 const titleOf = id => id === 'fb' ? 'Facebook Page' : ACC[id].name;
-const account = id => sheet(titleOf(id), id in DOOR ? login(id) : meta(id), h('a', { class: 'link', href: `/guide#preparing-${HELP[id]}` }, 'Help with this step'), pill('Back to Settings', settings));
-const accountsTab = () => [h('p', {}, 'Tapal posts only to the accounts you connect here.'), h('ul', { class: 'rows' }, Object.keys(ACC).map(id => {
+const account = id => sheet(titleOf(id), id in DOOR ? login(id) : meta(id), h('a', { class: 'link', href: `/guide#preparing-${HELP[id]}` }, 'Help with this step'), cancel());
+const accountsPage = () => [h('ul', { class: 'rows' }, Object.keys(ACC).map(id => {
   const { expires, who, hand } = ACC[id], ended = expires && expires < Date.now();
   return h('li', {}, h('button', { type: 'button', onclick: () => account(id) }, badge(id), h('span', {}, h('b', {}, titleOf(id)), h('small', {}, ended ? 'The login has ended' : expires ? who : hand ? 'You post by hand, for free' : 'Not connected')),
     h('span', { class: `tag ${ended ? 'bad' : expires || hand ? 'good' : ''}` }, ended ? 'Connect again' : expires ? '✓ Connected' : hand ? '✓ By hand' : 'Connect')));
@@ -134,11 +134,10 @@ const alertsTab = () => [h('p', {}, alerts ? '✓ Alerts are on. Tapal writes to
 const otherTab = () => [h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', savedSheet),
   h('h3', {}, 'Does everything work?'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
   !ACC.x.hand && xSection()];
-const TABS = { accounts: ['Accounts', accountsTab], times: ['Times', timesTab], alerts: ['Alerts', alertsTab], other: ['Other', otherTab] };
-let tab = 'accounts';
+const settingsPage = () => [['Usual posting times', timesTab], ['Alerts', alertsTab], ['Tools', otherTab]].map(([name, body]) => h('section', { class: 'box' }, h('h2', {}, name), body()))
+  .concat(h('form', { class: 'phone', method: 'post', action: '/logout' }, h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out'))); // the menu has no room for them there
+// Where every way to connect ends.
 function settings() {
-  sheet('Settings', h('div', { class: 'seg', role: 'group', 'aria-label': 'Settings' }, Object.entries(TABS).map(([id, [name]]) => h('button', { type: 'button', 'aria-pressed': String(id === tab), onclick: () => { tab = id; settings(); $('sheet').querySelector('.seg [aria-pressed=true]').focus(); } }, name))),
-    ...TABS[tab][1](), cancel());
+  $('sheet').close();
+  show('accounts');
 }
-$('sheet').addEventListener('close', () => { tab = 'accounts'; });
-$('settings').onclick = settings;

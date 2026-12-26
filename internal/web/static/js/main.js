@@ -1,6 +1,7 @@
 'use strict';
 // Starts the page. Loaded last.
 
+for (const el of document.querySelectorAll('[data-icon]')) el.prepend(icon(el.dataset.icon));
 $('write').onclick = () => compose();
 document.addEventListener('keydown', e => { if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('dialog[open]') && !e.target.closest('input, textarea')) { e.preventDefault(); compose(); } });
 apply(JSON.parse($('state').textContent));

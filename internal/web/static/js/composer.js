@@ -9,8 +9,33 @@ function mode(m) {
   for (const b of $('c-mode').children) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
 }
 $('c-mode').onclick = e => { if (e.target.dataset.mode) { mode(e.target.dataset.mode); $('composer').scrollTop = 0; } };
+// A new post asks one question at a time. Step 0 shows everything at once.
+let step = 0;
+const wantsAll = () => { try { return localStorage.getItem('all') === '1'; } catch { return false; } }; // storage can be blocked
+function goStep(n) {
+  step = n;
+  $('composer').dataset.step = n;
+  for (const b of $('c-steps').querySelectorAll('button')) b.dataset.step === String(n) ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current');
+  $('c-all').textContent = n ? 'Show everything at once' : 'One step at a time';
+  $('composer').scrollTop = 0;
+  drawPlan();
+}
+const stageFocus = () => ({ 1: $('c-acc').querySelector('button'), 2: $('c-text').disabled ? $('c-part') : $('c-text'), 3: $('c-when').querySelector('[aria-pressed=true]') || $('c-when').querySelector('input') })[step || 2]?.focus();
+function next() {
+  if (step === 1 && !w.acc.length) return toast('Pick at least one place first.', '', null, 3);
+  if (step === 2 && !ready(false)) return;
+  tried = false;
+  goStep(step + 1);
+  draw();
+  mode('write');
+  stageFocus();
+}
+$('c-next').onclick = next;
+$('c-back').onclick = () => { goStep(step - 1); mode('write'); stageFocus(); };
+$('c-steps').onclick = e => { const n = e.target.closest('button')?.dataset.step; if (n) { goStep(+n); mode('write'); stageFocus(); } };
+$('c-all').onclick = () => { const all = step > 0; try { localStorage.setItem('all', all ? '1' : ''); } catch { /* then it is asked again next time */ } goStep(all ? 0 : 1); stageFocus(); };
 function compose(from = {}, post = null) {
-  if (!post && !offered().length) return toast('Connect an account first.', 'Open Settings', settings);
+  if (!post && !offered().length) return toast('Connect an account first.', 'Open Accounts', settings);
   orig = post;
   w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
@@ -22,11 +47,12 @@ function compose(from = {}, post = null) {
   $('c-saved').textContent = drafting() ? 'Nothing goes out until you say so.' : '';
   drawWhen();
   mode('write');
+  goStep(post || from.text || wantsAll() ? 0 : 1);
   draw();
   $('c-extra').open = extras() > 0;
   if (!$('composer').open) $('composer').showModal();
   $('composer').scrollTop = 0;
-  (begun(orig) ? $('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part') : $('c-text')).focus();
+  begun(orig) ? ($('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part')).focus() : stageFocus();
 }
 const blank = v => !v.text.trim() && !v.more.some(p => p.text.trim() || p.media.length) && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
 const drafting = () => !orig || orig.status === 'draft';
@@ -202,7 +228,7 @@ function drawPlan() {
   const list = ids => new Intl.ListFormat('en').format(ids.map(id => ACC[id].name)), hand = w.acc.filter(id => ACC[id].hand && !ACC[id].expires), auto = w.acc.filter(id => !hand.includes(id));
   const day = dayName(w.date), short = /^[TY]o/.test(day) ? day : fmt(w.date, { weekday: 'short', day: 'numeric', month: 'short' });
   $('c-go').textContent = orig?.status === 'scheduled' ? 'Save changes' : `Schedule for ${short}, ${clock(w.date)}`;
-  $('c-plan').replaceChildren(...(!w.acc.length ? ['Pick where it should go first.'] : w.date < now() ? ['That time has already passed. Pick a later one.']
+  $('c-plan').replaceChildren(...(step === 1 || step === 2 ? [`Step ${step} of 3. Nothing goes out yet.`] : !w.acc.length ? ['Pick where it should go first.'] : w.date < now() ? ['That time has already passed. Pick a later one.']
     : [auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself. Tapal helps you.`)].filter(Boolean)));
 }
 // How many of the rare options are in use.
@@ -271,7 +297,7 @@ function describe(m) {
 function look() {
   const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.'];
   $('c-issue').hidden = !bad;
-  $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], bad[2])].filter(Boolean) : []));
+  $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], () => { if (step) goStep(2); bad[2](); })].filter(Boolean) : []));
   const again = repeats();
   if ($('c-same').textContent !== again) { $('c-same').textContent = again; $('c-same').className = again && 'issue'; } // read aloud only when it changes
   $('c-cost').hidden = !w.acc.includes('x') || ACC.x.hand;
@@ -324,7 +350,7 @@ async function commit(options) {
     return p;
   } catch (e) { tell(e); } finally { busy = false; }
 }
-$('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (!ready(true)) return; const p = await commit(); if (!p) return;
+$('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (step && step < 3) return next(); if (!ready(true)) return; const p = await commit(); if (!p) return;
   const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date);
   toast(`Scheduled for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), early(p) && 'Schedule it on X', () => planOnX(p), ends || early(p) ? 12 : 6);
 };

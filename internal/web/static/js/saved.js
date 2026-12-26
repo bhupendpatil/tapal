@@ -29,7 +29,7 @@ function savedSheet() {
       : h('p', {}, 'Nothing is saved yet. Keep hashtags, an address or a signature here, and add them to any post with two taps.'),
     writing && !chosen && h('p', { class: 'quote' }, 'To save words from your post, close this and select them first.'),
     pill(chosen ? 'Save the selected text' : 'New saved text', () => editSaved({ name: '', text: chosen }), snippets.length ? '' : 'primary'),
-    !writing && pill('Back to Settings', settings), cancel());
+    cancel());
 }
 async function keepSaved(method, path, body) {
   if (busy) return;

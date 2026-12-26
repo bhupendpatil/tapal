@@ -8,38 +8,44 @@
 <link rel="icon" href="/app/icon.svg">
 <link rel="apple-touch-icon" href="/app/icon-apple-180.png">
 <link rel="manifest" href="/app/manifest.json">
-<meta name="theme-color" content="#ffdf9e" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#4a2d10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffc93c" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#241a0c" media="(prefers-color-scheme: dark)">
 </head>
 <body>
-<header class="top">
-  <h1 class="brand"><span aria-hidden="true"></span>Tapal</h1>
-  <button id="import" class="link" type="button">Import</button>
+<div class="shell">
+<nav id="nav" aria-label="Main">
+  <p class="brand"><span aria-hidden="true"></span>Tapal</p>
+  <button id="write" type="button" data-icon="plus">New post</button>
+  <button type="button" data-go="week" data-icon="calendar">Calendar</button>
+  <button type="button" data-go="past" data-icon="clock">Past</button>
+  <button type="button" data-go="accounts" data-icon="person">Accounts</button>
+  <button type="button" data-go="settings" data-icon="sliders">Settings</button>
+  <a href="/guide" data-icon="help">Guide</a>
+  <button id="import" type="button" data-icon="folder">Import</button>
   <input id="import-dir" type="file" webkitdirectory hidden>
-  <a class="link" href="/guide">Guide</a>
-  <button id="settings" class="pill" type="button">Settings</button>
-</header>
+  <form method="post" action="/logout"><button data-icon="out">Log out</button></form>
+</nav>
 <main>
   <p id="practice" class="hint"><b>Practice mode.</b> Try anything you like. Tapal does not really post.</p>
-  <section id="welcome" aria-label="First steps" hidden></section>
+  <div id="head"></div>
   <section id="needs" aria-label="Needs you"></section>
-  <button id="write" type="button"><span>What do you want to post?</span><b aria-hidden="true">+</b></button>
-  <div id="pages" class="seg" role="group" aria-label="Show">
-    <button type="button" data-page="next">Coming up</button>
-    <button type="button" data-page="month">Month</button>
-    <button type="button" data-page="past">Past</button>
-  </div>
+  <div id="range" hidden></div>
   <section id="month" aria-label="Month" hidden></section>
-  <nav id="strip" aria-label="Next two weeks"></nav>
   <div id="feed"></div>
-  <form method="post" action="/logout"><button class="link">Log out</button></form>
 </main>
+</div>
 
 <dialog id="composer" aria-label="Write a post">
   <form>
     <header>
       <button id="c-close" class="round" type="button" aria-label="Close">✕</button>
+      <ol id="c-steps" aria-label="Steps">
+        <li><button type="button" data-step="1"><i>1</i>Where</button></li>
+        <li><button type="button" data-step="2"><i>2</i>What</button></li>
+        <li><button type="button" data-step="3"><i>3</i>When</button></li>
+      </ol>
       <span id="c-saved" role="status"></span>
+      <button id="c-all" class="link" type="button"></button>
     </header>
     <div id="c-mode" role="group" aria-label="Show">
       <button type="button" data-mode="write">Write</button>
@@ -47,10 +53,13 @@
     </div>
     <div class="cols">
       <div class="write">
-        <h2><i>1</i>Where should it go?</h2>
-        <div id="c-acc" role="group" aria-label="Post to"></div>
+        <section data-stage="1">
+          <h2><i>1</i>Where should it go?</h2>
+          <div id="c-acc" role="group" aria-label="Post to"></div>
+        </section>
         <div id="c-issue" class="issue" tabindex="-1" hidden></div>
         <p id="c-same" role="status"></p>
+        <section data-stage="2">
         <details id="c-notes" hidden><summary>Before posting</summary><p class="notes"></p></details>
         <h2><i>2</i>What do you want to say?</h2>
         <textarea id="c-text" aria-label="Post text" aria-describedby="c-same" placeholder="Write your post here"></textarea>
@@ -97,12 +106,15 @@
         </details>
         <p id="c-story" hidden>A Story has no text, so your words are left out there.</p>
         <p id="c-cost" hidden></p>
-        <fieldset id="c-when"></fieldset>
+        </section>
+        <fieldset id="c-when" data-stage="3"></fieldset>
       </div>
       <section class="look" aria-label="Preview"></section>
     </div>
     <footer>
       <p id="c-plan"></p>
+      <button id="c-back" class="pill" type="button">Back</button>
+      <button id="c-next" class="pill primary" type="button">Next</button>
       <button id="c-now" class="pill" type="button">Post now</button>
       <button id="c-go" class="pill primary" type="submit">Schedule</button>
     </footer>

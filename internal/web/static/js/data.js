@@ -43,7 +43,7 @@ async function save(p, { draft = false, now = false } = {}) {
   return posts.find(q => q.id === r.id);
 }
 const tell = e => toast(e.message);
-let page = 'next', picked = now(), month = now(), lastAcc = ['fb', 'ig'], dragged = null;
+let page = 'week', week = 0, picked = now(), month = now(), lastAcc = ['fb', 'ig'], dragged = null;
 const on = d => posts.filter(p => same(p.date, d)).sort((a, b) => a.date - b.date);
 
 /* Toast */

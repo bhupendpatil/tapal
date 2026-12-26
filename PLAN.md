@@ -142,13 +142,15 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 
 ## 4. Screens and UI
 
-The design is the user-approved **Day Strip**, in `internal/web/static/`: cream with the logo's orange and yellow, rounded shapes, one colour per platform, large pictures, few words.
+The design is a user-approved mix of two drawings, "Desk" and "One at a time" (2026-12-27), in `internal/web/static/`: the logo's yellow with dark brown, large plain sentences, rounded shapes, one colour per platform, large pictures. It replaces the Day Strip.
 
 1. **Login**
-2. **Home:** a write box, the Day Strip (the next 14 days, with dots for posts and **+** for free days), then the coming posts as cards. The strip stays visible while scrolling, so a card can be dragged onto a day. Problems show at the top, under "Needs you", each with its button. **Coming up**, **Month** and **Past** are one tap apart, and the month shows small pictures and times.
-3. **Composer:** full screen, in three numbered steps: where, what, when. Rare choices are behind **More options**. A bar at the bottom says in plain words where and when the post goes out, next to the button that does it. **Post now** asks first. Round account buttons, one preview at a time, and a mark on any account with a problem.
-4. **Accounts:** guided setup that checks each platform as it is connected, login expiry, and the exact redirect URL to copy
-5. **Settings:** four short tabs (Accounts, Times, Alerts, Other), with one row for each account. Changes are saved right away. It holds queue slots, saved hashtags and signatures, time zone, X cap, alerts
+2. **Menu:** on the left, with **New post** on top. On a phone it is a bar at the bottom.
+3. **Calendar:** one sentence that says what goes out next, then what **needs you**, each with its button, then the week as seven columns with picture cards. Cards can be dragged to another day. **Month** shows small pictures and times.
+4. **Composer:** a new post asks one question at a time: where, what, when. **Show everything at once** puts them on one page, and existing posts always open that way. Rare choices are behind **More options**. A bar at the bottom says in plain words where and when the post goes out. **Post now** asks first.
+5. **Past:** what went out, and the list to download
+6. **Accounts:** one row for each, with what is connected. Disconnecting asks first.
+7. **Settings:** usual times, time zone, alerts, saved texts, setup check, X limit. Every change is kept right away.
 
 UI rules:
 
