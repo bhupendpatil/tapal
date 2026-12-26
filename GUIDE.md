@@ -337,7 +337,7 @@ These steps come from the platforms' own pages, read on 24 December 2026. Most h
 **Do this once, before the first platform**
 
 1. Open [`.env`](README.md#settings-in-env), the file with Tapal's settings, and look at the line `TAPAL_SECRET_KEY=`. Tapal locks your logins with this key. If something follows the `=`, you are ready. Keep it: if you lose or change it, you connect everything again.
-2. If the line is empty, run `./tapal key` in the Tapal folder (on Windows `.\tapal.exe key`), put the line it prints in its place, and restart Tapal.
+2. If the line is empty, Tapal has made a key of its own, in the file `secret.key` in its data folder. That works too. Keep a copy of that file.
 
 If Tapal runs on a server, `.env` in this guide means `/etc/tapal.env` there, and `systemctl restart tapal` restarts it.
 
@@ -613,7 +613,7 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 
 ## Posting for real
 
-This works for your Facebook Page, Instagram, Threads, X, your LinkedIn profile and your LinkedIn Page. First [prepare the ones you use](#connecting-your-accounts). Tapal does not start this way without `TAPAL_SECRET_KEY` and the keys of at least one platform.
+This works for your Facebook Page, Instagram, Threads, X, your LinkedIn profile and your LinkedIn Page. First [prepare the ones you use](#connecting-your-accounts). Tapal does not start this way without the keys of at least one platform.
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.

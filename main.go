@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/cipher"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -145,15 +144,8 @@ func serve(dir string) error {
 			tell = func(ctx context.Context, text string) error { return send(ctx, "Practice mode. "+text) }
 		}
 	}
-	var vault cipher.AEAD
-	if key := os.Getenv("TAPAL_SECRET_KEY"); key != "" {
-		var err error
-		if vault, err = store.NewVault(key); err != nil {
-			return err
-		}
-	}
-	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil && !hasX || vault == nil) {
-		return errors.New("to post for real, fill in TAPAL_SECRET_KEY and the keys of a platform in .env: the guide shows how")
+	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil && !hasX) {
+		return errors.New("to post for real, fill in the keys of a platform in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
 		return err
@@ -180,6 +172,16 @@ func serve(dir string) error {
 		return err
 	}
 	if err := store.AddAccounts(db); err != nil {
+		return err
+	}
+	key := os.Getenv("TAPAL_SECRET_KEY")
+	if key == "" {
+		if key, err = db.OwnKey(filepath.Join(dir, "secret.key")); err != nil {
+			return err
+		}
+	}
+	vault, err := store.NewVault(key)
+	if err != nil {
 		return err
 	}
 	var xApp *x.App

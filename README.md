@@ -1,6 +1,6 @@
 # Tapal
 
-**Plan and schedule social posts from your own computer or home server.** Free and open source, one small program, no domain needed.
+**Plan and schedule social posts from your own computer or server.** Free and open source, one small program. On your own computer you need no domain.
 
 For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Page).
 
@@ -8,7 +8,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 > **Early version.** Tapal starts in practice mode: you can write, plan and schedule, and it pretends to post. Posting for real is built for Facebook Pages, Instagram, Threads, X, LinkedIn profiles and LinkedIn Pages, and it is new, so [start with a small post](GUIDE.md#posting-for-real).
 
-[What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Settings](#settings-in-env) · [Back up](#back-up) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
+[What it does](#what-it-does) · [Install](#install) · [Run it on a server](#run-it-on-a-server) · [Run it on Dokploy](#run-it-on-dokploy) · [Make your own `.env`](#make-your-own-env) · [Settings](#settings-in-env) · [Back up](#back-up) · [Restore](#restore) · [Update](#update) · [The code](#the-code) · [User guide](GUIDE.md) · [Plan](PLAN.md)
 
 ## What it does
 
@@ -46,12 +46,13 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 **Yours**
 
 - Your posts and files stay on your machine. No account with us, no tracking
+- Files do not pile up: Tapal deletes its copy a day after every post with it has gone out. Keep the originals
 - Works on Windows, macOS and Linux, and on your phone, where you can [put it on the home screen](GUIDE.md#tapal-on-your-home-screen)
 - For one person, with one password
 
 ## Install
 
-Nothing else is needed: no other programs, no account and no domain. Pick your computer: [Windows](#windows), [Mac](#mac) or [Linux](#linux). For a machine that is always on, see [Run it on a server](#run-it-on-a-server).
+Nothing else is needed: no other programs, no account with us and no domain. Pick your computer: [Windows](#windows), [Mac](#mac) or [Linux](#linux). For a machine that is always on, see [Run it on a server](#run-it-on-a-server) or [on Dokploy](#run-it-on-dokploy).
 
 ### Windows
 
@@ -198,13 +199,12 @@ systemctl enable --now tapal
    - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
    - `TAPAL_BASE_URL=https://tapal.example.com`. Leave `TAPAL_MEDIA_URL` empty: Instagram and Threads then fetch your files under `/files` of the same address. Only what is being fetched right now is there, each under a long random name
-   - `TAPAL_SECRET_KEY`: your own, see [Make your own `.env`](#make-your-own-env)
 3. Under **Domains**, add the address for the service `app`, with HTTPS and the container port `8080`.
 4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings** and choose **Check setup**.
 
 **Keep only one copy.** Never run two with the same accounts and posts, and do not raise the number of replicas: a post could go out twice.
 
-**Your data** is in the volume `tapal-data` and stays when you deploy again. Do not use **Deploy with fresh volumes**, which deletes it. For a backup, run `tapal backup my-backup.zip` in the terminal of the service. It lands in the same volume, so copy it to another machine.
+**Your data** is in the volume `tapal-data` and stays when you deploy again. Do not use **Deploy with fresh volumes**, which deletes it. For a backup, run `tapal backup my-backup.zip` in the terminal of the service. It lands in the same volume, so copy it to another machine. [Restore](#restore) and [Update](#update) have steps for Dokploy too.
 
 **Space:** plan for the files of all posts that are still to come, plus the same again for each backup you leave there. Tapal deletes a file a day after every post with it has gone out.
 
@@ -216,24 +216,16 @@ systemctl enable --now tapal
 
 **On Dokploy or another server,** make it once by hand:
 
-1. Make a secret key. In a terminal on a Mac or on Linux, also the one of your server:
-
-   ```sh
-   openssl rand -hex 32
-   ```
-
-   It prints 64 letters and digits. If you have Tapal on a computer, `tapal key` prints the whole line instead, also on Windows.
-2. Copy these lines, and fill in your own password, key and address:
+1. Copy these lines, and fill in your own password and address:
 
    ```sh
    TAPAL_PASSWORD=
    TAPAL_MOCK=true
-   TAPAL_SECRET_KEY=
    TAPAL_BASE_URL=https://tapal.example.com
    ```
 
    With `TAPAL_MOCK=true` you can try everything, and nothing is really posted. Leave out `TAPAL_BASE_URL` if your server has no `https://` address.
-3. To post for real, change to `TAPAL_MOCK=false`, add `TAPAL_DATA_DIR=./data-live`, and add the keys of the platforms you use. You need at least one:
+2. To post for real, change to `TAPAL_MOCK=false`, add `TAPAL_DATA_DIR=./data-live`, and add the keys of the platforms you use. You need at least one:
 
    | Platform | Lines to add | How to get them |
    |---|---|---|
@@ -243,9 +235,11 @@ systemctl enable --now tapal
    | LinkedIn profile | `LINKEDIN_CLIENT_ID=`, `LINKEDIN_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-linkedin) |
    | LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID=`, `LINKEDIN_PAGE_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-linkedin) |
 
-4. Put the lines where your server reads them: on Dokploy under **Environment**, then deploy again. With the [server steps](#run-it-on-a-server) above, in `/etc/tapal.env`, then restart Tapal.
+3. Put the lines where your server reads them: on Dokploy under **Environment**, then deploy again. With the [server steps](#run-it-on-a-server) above, in `/etc/tapal.env`, then restart Tapal.
 
-**Keep it safe.** Never share it or add it to Git, and keep a copy with your backups. If `TAPAL_SECRET_KEY` is lost or changed, your posts are still there, but you have to connect your accounts again.
+**The secret key** locks your platform logins. Without `TAPAL_SECRET_KEY`, Tapal makes one at the first start and keeps it in its data folder, in the file `secret.key`. Someone who copies that whole folder then has your logins and their key. To keep the two apart, make the key yourself before you connect an account: run `openssl rand -hex 32`, and put the result after `TAPAL_SECRET_KEY=`. If you have Tapal on a computer, `tapal key` prints the whole line.
+
+**Keep it safe.** Never share it or add it to Git, and keep a copy with your backups, also of `secret.key` if you have that file: it is not in a backup. If the key is lost or changed, your posts are still there, but you have to connect your accounts again.
 
 ## Settings in `.env`
 
@@ -254,6 +248,7 @@ systemctl enable --now tapal
 - **Windows:** right-click it, choose **Open with** and pick **Notepad**.
 - **Mac:** Finder hides files that start with a dot. Open **Terminal** and run `open -e ~/tapal/.env`, if the folder is in your home folder.
 - **Server:** the file is `/etc/tapal.env`. Run `nano /etc/tapal.env`
+- **Dokploy:** there is no file to open. Change the lines under **Environment**, then deploy again
 
 Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with `Ctrl+C` and start it again, or run `systemctl restart tapal` on a server. Never share this file or add it to Git.
 
@@ -264,14 +259,14 @@ Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with
 | `TAPAL_ADDR` | `127.0.0.1:8080` for this computer only, `0.0.0.0:8080` for your network. Change `8080` if another program uses it |
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
-| `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram and Threads fetch your files, and where Tapal waits for it. The [guide](GUIDE.md#a-public-address-for-files) shows how to make one |
+| `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram and Threads fetch your files, and where Tapal waits for it. Leave them as they are if the internet reaches Tapal itself at `TAPAL_BASE_URL`: that address is then used. Otherwise the [guide](GUIDE.md#a-public-address-for-files) shows how to make one |
 | `TAPAL_ALERT_URL` | Where Tapal sends a message when a post fails or a login ends. Empty is off. The [guide](GUIDE.md#getting-alerts-on-your-phone) shows how |
 | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-linkedin) |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `META_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` | Keys of your own X app. X charges for each post. The [guide](GUIDE.md#preparing-x) shows how to get them |
-| `TAPAL_SECRET_KEY` | Locks your platform logins. Tapal fills it in at the first start, and `tapal key` prints a new one. Keep it with your backups: without it, you connect your accounts again |
+| `TAPAL_SECRET_KEY` | Locks your platform logins. Tapal fills it in at the first start. If it is empty, Tapal uses a key of its own in `secret.key` in the data folder. Keep it with your backups: without it, you connect your accounts again |
 
 ## Back up
 
@@ -292,14 +287,15 @@ cd /var/lib/tapal && runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal backup 
 
 If you changed `TAPAL_DATA_DIR`, for example to `./data-live`, put that folder in this command and the ones below. Tapal says which folder it saved.
 
-Each backup needs a new file name. Keep it on another machine, together with a copy of your `.env`, which is not inside.
+Each backup needs a new file name. Keep it on another machine, together with a copy of your `.env`, and of `secret.key` if your data folder has one. Neither is inside, because they open your logins.
 
 ## Restore
 
 1. Stop Tapal.
 2. Rename your data folder, for example from `data` to `data-old`. Tapal never restores over existing posts.
 3. Run `./tapal restore my-backup.zip`. Only if nothing has been posted since the backup, add `keep-schedule` at the end, and what was scheduled stays scheduled.
-4. Start Tapal. Without `keep-schedule`, posts still to come are now drafts, so nothing goes out twice. Schedule them again, and look at anything marked **Check this**.
+4. If the old data folder has a file `secret.key`, copy it into the new one.
+5. Start Tapal. Without `keep-schedule`, posts still to come are now drafts, so nothing goes out twice. Schedule them again, and look at anything marked **Check this**.
 
 If you post to X, Tapal has forgotten what it cost since the backup. Compare with the console of X, and lower your limit in **Settings** for the rest of the month.
 
@@ -311,8 +307,17 @@ cd /var/lib/tapal
 mv data data-old
 chown tapal my-backup.zip
 runuser -u tapal -- env TAPAL_DATA_DIR=./data tapal restore my-backup.zip
+[ -f data-old/secret.key ] && cp -p data-old/secret.key data/
 systemctl start tapal
 ```
+
+On Dokploy, restore into a new folder beside the old one. With the zip in the volume, run this in the terminal of the service:
+
+```sh
+TAPAL_DATA_DIR=./data-new tapal restore my-backup.zip
+```
+
+If your old data folder, such as `data`, has a `secret.key`, also run `cp -p data/secret.key data-new/`. Then put `TAPAL_DATA_DIR=./data-new` under **Environment** and deploy again.
 
 ## Update
 
@@ -334,6 +339,8 @@ install -m 755 tapal/tapal /usr/local/bin/tapal
 systemctl restart tapal
 ```
 
+**On Dokploy,** make a backup, then choose **Deploy**. It builds the newest version, and your data stays.
+
 An older Tapal cannot open data from a newer one, so keep that backup until you are happy.
 
 ## The code
@@ -348,13 +355,14 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
 | `internal/meta/`, `internal/linkedin/`, `internal/x/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
-| `internal/public/` | The only part the internet may reach: it hands pictures to platforms that fetch them |
+| `internal/public/` | Handing files to platforms that fetch them. Nothing else in Tapal opens without a login |
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |
 | `internal/web/` | The web server: login, and every request from the page |
 | `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order. `app/` has the icons, and the manifest that lets a phone install Tapal |
 | `internal/testkit/` | What the tests share: a pretend platform, a clock, test pictures |
 | `docs/api/` | What each platform's API allows, with sources |
+| `Dockerfile`, `docker-compose.yml` | Running Tapal in a container, such as on Dokploy |
 | `deploy/` | The service file for a server |
 | `release/`, `.github/workflows/` | Making the downloads, and the tests that GitHub runs on Windows, macOS and Linux |
 

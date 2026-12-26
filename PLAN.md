@@ -282,12 +282,12 @@ The database has a version number. A new Tapal upgrades older data on start; an 
 
 ```
 TAPAL_PASSWORD=
-TAPAL_SECRET_KEY=            # encrypts tokens; 32 random bytes, made by Tapal on request
+TAPAL_SECRET_KEY=            # encrypts tokens; 32 random bytes. Empty = Tapal makes its own, in secret.key in the data folder
 TAPAL_API_TOKEN=             # empty = API off
 TAPAL_ADDR=127.0.0.1:8080    # dashboard
 TAPAL_MEDIA_ADDR=127.0.0.1:8081
 TAPAL_BASE_URL=              # HTTPS address of the dashboard, used for logins
-TAPAL_MEDIA_URL=             # public HTTPS address of the media port
+TAPAL_MEDIA_URL=             # public HTTPS address of the media port. Empty = TAPAL_BASE_URL/files, unless that is a private Tailscale address
 TAPAL_DATA_DIR=./data
 TAPAL_MOCK=true              # pretend to publish
 TAPAL_ALERT_URL=             # where alerts go; a secret, so not in the database
@@ -310,6 +310,8 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 ## 9. Network and security
 
 - Everything runs locally. **No domain is needed.**
+- **Or one domain,** such as on Dokploy: Tapal then answers there, and hands out files under `/files` without a second address. Everything else needs the password.
+- Two copies must never run on the same data. On one machine the port prevents that. In containers it does not, so there is one replica, and the old one stops first.
 - **Two ports.** Tailscale Serve gives the dashboard on 443, private. Tailscale Funnel makes only the media port public, on 8443, for Instagram and Threads. Funnel opens a whole port, so the setup checker fails if the public address ever answers `/login`. Tailscale's pages disagree on whether Funnel works with its normal Mac app; on Linux it does.
 - Media files have random names and are public only while a post using them is being prepared or published.
 - Addresses for platform logins, which only the user's own browser visits:
@@ -324,7 +326,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
   If none works, the user pastes the final address into Tapal, which reads it but never opens it. This is no use for X, whose codes last 30 seconds.
 - Each login starts on the same address it returns to, because the browser keeps `localhost` and `127.0.0.1` apart.
 - The login's `state` is kept on the server, works once, lasts 10 minutes and belongs to one session and one platform. Tapal shows the account's name after connecting, and a different account never replaces the connected one: it has to be disconnected first.
-- Tapal refuses to start without a password and key. Login attempts are rate limited.
+- Tapal refuses to start without a password. Without a key it makes one, but never beside logins that were locked with another. The key is not in a backup. Login attempts are rate limited.
 - Forms are protected against cross-site requests, and platform logins check `state`.
 - Tokens are encrypted with AES-GCM and never logged. Anyone with root on the CT can still read them.
 
@@ -401,6 +403,13 @@ Left: nothing.
 1. **Guides for each platform, checked** on 2026-12-24 against the official pages: an overview, every step, and what to do when connecting fails. **Left:** following them with real accounts.
 2. **Downloads, built:** `go run ./release` makes one file each for Windows, macOS and Linux, on Intel or AMD and on ARM, with checksums and the licences of everything inside. The version comes from the Git tag. GitHub tests every push on all three systems, and a tag such as `v0.1.0` also makes a draft release, which the owner publishes by hand. **Left:** the first run on GitHub, which is also the first on Windows. The programs are not signed, because that costs money every year, so Windows and macOS warn at the first start.
 3. **Easy first start, built:** without settings, Tapal asks for a password and writes `.env` next to the program. Settings that exist already are used as before. The server steps were followed in Debian 13 and Ubuntu 26.04 containers, and in a real Proxmox CT, where Tapal came back after a restart and sent the post that was waiting. **Left:** a real Windows computer, a downloaded copy on a Mac, and someone else who installs it with only the guide.
+
+### Real tests, from 2026-12-26
+
+- One Meta app holds Facebook, Instagram and Threads. The system user token works for Facebook and Instagram. Text posts with a first comment or reply went out on a Facebook Page and on Threads.
+- **Files, built:** a file is deleted a day after every post with it has gone out. Its row stays, marked `gone`, so the calendar still shows what was there.
+- **Docker, written:** `Dockerfile` and `docker-compose.yml` for Dokploy. **Left:** the first real build there.
+- **Left:** pictures and videos on every platform, a Threads chain, LinkedIn, X, and whether others see posts while the Meta app is unpublished.
 
 ### Phase 0 checklist
 
