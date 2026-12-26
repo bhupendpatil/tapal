@@ -1,7 +1,7 @@
 'use strict';
 // What the page knows, talking to the server, and the message bar.
 
-let posts = [], ideas = new Map(), files = new Map(), snippets = [], xCosts = { spent: 0, cap: 0 }, alerts = false, remind = {}, seen = '';
+let posts = [], ideas = new Map(), files = new Map(), snippets = [], watched = 0, xCosts = { spent: 0, cap: 0 }, alerts = false, remind = {}, seen = ''; // watched: sent just now, to say when it is out
 function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x, alerts: canTell, remind: told }) {
   const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x, canTell, told]); // the day, so "Today" is right after midnight
   if (text === seen) return;
@@ -20,6 +20,12 @@ function apply({ live: real, zone: home, accounts, media, ideas: names, posts: l
   posts = list.map(p => ({ ...p, date: new Date(p.date), media: found(p.media), more: p.more.map(x => ({ ...x, media: found(x.media) })) }));
   for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: found(t.sent.media), more: (t.sent.more || []).map(x => ({ ...x, media: found(x.media) })) };
   render();
+  const q = posts.find(p => p.id === watched);
+  if (q && q.status !== 'published') { if (!['scheduled', 'publishing'].includes(q.status)) watched = 0; } else if (q) {
+    watched = 0;
+    const url = Object.values(q.targets).find(t => t.url)?.url;
+    toast(`Posted on ${which(q, 'published')}.${live ? '' : ' This was practice, so nobody sees it.'}`, live && url && 'See it', () => window.open(url, '_blank', 'noopener'));
+  }
 }
 async function api(method, path, body) {
   let r;
@@ -47,13 +53,18 @@ let page = 'week', week = 0, picked = now(), month = now(), lastAcc = ['fb', 'ig
 const on = d => posts.filter(p => same(p.date, d)).sort((a, b) => a.date - b.date);
 
 /* Toast */
-let toastTimer;
+let toastTimer, toastSec = 6;
 const bar = $('toast');
 const frontmost = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.body; // the sheet can be open over the composer
-function toast(msg, label, run, sec = 6) {
+function toast(msg, label, run, sec = label ? 12 : 6) {
   frontmost().append(bar);
-  clearTimeout(toastTimer);
   bar.replaceChildren(h('div', {}, msg, label && pill(label, () => { bar.replaceChildren(); run(); })));
-  toastTimer = setTimeout(() => bar.replaceChildren(), sec * 1000);
+  toastSec = sec;
+  waitToast();
+}
+// It never goes away under someone's hand.
+function waitToast() {
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => bar.matches(':hover, :focus-within') ? waitToast() : bar.replaceChildren(), toastSec * 1000);
 }
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => frontmost().append(bar));

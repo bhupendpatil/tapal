@@ -20,9 +20,16 @@ const LOGIN = {
   none: id => id === 'lp' ? 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.' : `${DOOR[id].on} did not give every permission. Connect again, and allow everything it asks for.`,
   failed: id => `${DOOR[id].on} could not be connected. Try again. Tapal's log has the details.`,
 };
+// Keys that are missing are explained in a window that stays, as a message would be gone before it is read.
+function cannot(id, e) {
+  if (!e.message.includes('.env')) return tell(e);
+  const on = DOOR[id]?.on || ACC[id].name;
+  sheet(`${on} needs a one-time setup first`, h('p', {}, `Tapal posts with your own key from ${on}, so nobody else stands in between. You make the key once, and it takes some time. Whoever installed Tapal can do it for you.`),
+    h('a', { class: 'pill primary', href: `/guide#preparing-${HELP[id]}` }, 'Show me the steps'), h('details', {}, h('summary', {}, 'What exactly is missing'), h('p', { class: 'quote' }, e.message)), pill('Back', () => account(id)));
+}
 function login(id) {
   const { who, expires } = ACC[id], d = DOOR[id], ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' });
-  const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { tell(e); } };
+  const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { cannot(id, e); } };
   const forget = () => disconnect(id, d.at, d.it);
   return [    h('p', {}, !expires ? ACC[id].hand ? 'You post here by hand.' : 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
     !expires && h('p', { class: 'quote' }, `You log in on the page of ${d.on} itself. Tapal never sees your password.`),
@@ -62,7 +69,7 @@ function meta(id) {
       const r = await api('POST', path, { page });
       if (r.pages) return whichPage(name, r.pages, connect, id === 'fb' ? 'Page' : 'account');
       apply(r.state); settings(); toast(`${name} is connected as ${ACC[id].who}.`);
-    } catch (e) { tell(e); }
+    } catch (e) { cannot(id, e); }
   };
   const forget = () => disconnect(id, path, name);
   return [
@@ -87,17 +94,14 @@ async function saveLimit() {
 }
 const xSection = () => [h('h3', {}, 'X costs'), h('p', { id: 's-spent' }, spentSay()),
   h('p', {}, "This is Tapal's own estimate. The console of X has the real figure. Posts that would go over your limit are stopped. With a limit of 0, nothing goes out on X.", ACC.x.hand && ' You post on X by hand, so it costs nothing.', !live && ' Tapal is in practice mode, so posts cost nothing. Connecting X costs about $0.01.'),
-  h('label', { class: 'field' }, 'Monthly limit in dollars', h('input', { id: 's-limit', type: 'number', inputmode: 'decimal', min: 0, max: 10000, step: 0.01, value: (xCosts.cap / 1e6).toFixed(2) })),
-  pill('Save limit', () => saveLimit().then(() => toast('Limit saved.'), tell))];
+  h('label', { class: 'field' }, 'Monthly limit in dollars', h('input', { id: 's-limit', type: 'number', inputmode: 'decimal', min: 0, max: 10000, step: 0.01, value: (xCosts.cap / 1e6).toFixed(2), onchange: () => { if ($('s-limit').checkValidity() && $('s-limit').value) saveLimit().then(() => toast('Saved.', '', null, 2), tell); } }))];
 function reminder(what, name, say) {
   const box = h('input', { type: 'checkbox', checked: remind[what], disabled: !alerts && !remind[what], onchange: async () => {
     try { apply((await api('POST', '/settings/reminder', { what, on: box.checked })).state); toast(box.checked ? 'Reminder is on.' : 'Reminder is off.', null, null, 2); } catch (e) { box.checked = !box.checked; tell(e); }
   } });
   return h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, name), h('small', {}, say)));
 }
-const reminders = () => [h('h3', {}, 'Reminders'),
-  alerts ? h('p', {}, 'They go where your alerts go, and never say what is in a post or a note.')
-    : h('p', { id: 's-no-alerts' }, 'Reminders need an address to go to, and there is none yet. Put one in .env after TAPAL_ALERT_URL, and restart Tapal. ', h('a', { class: 'link', href: '/guide#getting-alerts-on-your-phone' }, 'See how')),
+const reminders = () => [h('h3', {}, 'Reminders'), h('p', {}, 'They go where your alerts go, and never say what is in a post or a note.'),
   h('div', { class: 'picks' }, reminder('comments', 'Answer comments', 'An hour after a post is out'), reminder('notes', 'Read your notes', 'In the morning, when an idea with notes has posts that day'))];
 // Asks first, as planned posts lose this place.
 function disconnect(id, path, name) {
@@ -130,12 +134,13 @@ function timesTab() {
     h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el))),
     h('label', { class: 'field' }, 'Time zone', pick), away];
 }
-const alertsTab = () => [h('p', {}, alerts ? '✓ Alerts are on. Tapal writes to you when a post needs you.' : 'Alerts are off. Tapal can write to your phone when a post fails or needs you.'), reminders()];
+const alertsTab = () => [h('p', {}, alerts ? '✓ Alerts are on. Tapal writes to you when a post needs you.' : 'Alerts are off. Tapal can write to your phone when a post fails or needs you.'),
+  alerts || Object.values(remind).some(Boolean) ? reminders() : h('a', { class: 'pill', href: '/guide#getting-alerts-on-your-phone' }, 'Set up alerts')];
 const otherTab = () => [h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', savedSheet),
   h('h3', {}, 'Does everything work?'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
   !ACC.x.hand && xSection()];
-const settingsPage = () => [['Usual posting times', timesTab], ['Alerts', alertsTab], ['Tools', otherTab]].map(([name, body]) => h('section', { class: 'box' }, h('h2', {}, name), body()))
-  .concat(h('form', { class: 'phone', method: 'post', action: '/logout' }, h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out'))); // the menu has no room for them there
+const settingsPage = () => [h('form', { class: 'phone', method: 'post', action: '/logout' }, h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out')), // the menu has no room for them on a phone
+  ...[['Usual posting times', timesTab], ['Alerts', alertsTab], ['Tools', otherTab]].map(([name, body]) => h('section', { class: 'box' }, h('h2', {}, name), body()))];
 // Where every way to connect ends.
 function settings() {
   $('sheet').close();

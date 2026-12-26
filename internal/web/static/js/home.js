@@ -39,7 +39,7 @@ function pic(m, alt = '') {
   return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
 }
 
-const TAG = { draft: 'Draft, will not go out', scheduled: 'Planned', publishing: 'Sending', published: 'Posted', missed: 'Missed', failed: 'Failed', unknown: 'Check this' };
+const TAG = { draft: 'Draft', scheduled: 'Planned', publishing: 'Sending', published: 'Posted', missed: 'Missed', failed: 'Failed', unknown: 'Check this' };
 const BAD = ['missed', 'failed', 'unknown'];
 const which = (p, status) => new Intl.ListFormat('en').format(p.acc.filter(id => p.targets[id].status === status).map(id => ACC[id].name));
 // What the user wanted to remember on the day itself, until the posts are out.
@@ -48,19 +48,19 @@ function noteOf(list) {
   return notes && h('span', { class: 'words note' }, h('b', {}, 'Before posting: '), notes.slice(0, 300)); // the rest is one tap away
 }
 function card(p) {
-  const el = h('article', { class: 'card', draggable: String(canMove(p)),
+  const el = h('article', { class: `card ${p.status === 'draft' ? 'draft' : ''}`, draggable: String(canMove(p)),
     ondragstart: e => { dragged = p; e.dataTransfer.setData('text/plain', p.text); el.classList.add('dragging'); },
     ondragend: () => { dragged = null; el.classList.remove('dragging'); } },
     p.media[0] && pic(p.media[0]),
     h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
       h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), p.acc.length < 4 && h('span', { class: 'names', 'aria-hidden': 'true' }, p.acc.map(id => ACC[id].name).join(', ')), tagOf(p), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
       h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet')), noteOf([p])),
-    h('button', { type: 'button', class: 'round more', 'aria-label': 'More for this post', onclick: () => menu(p) }, '⋯'));
+    h('button', { type: 'button', class: 'round more', 'aria-label': `More for ${when(p.date)}, ${p.text.slice(0, 40)}`, onclick: () => menu(p) }, '⋯'));
   return el;
 }
 // Posts from one idea share one card on each day.
-function cards(d) {
-  const list = on(d), mine = i => list.filter(p => p.idea === i), done = new Set();
+function cards(d, list = on(d)) {
+  const mine = i => list.filter(p => p.idea === i), done = new Set();
   return list.map(p => {
     if (!p.idea || mine(p.idea).length < 2) return card(p);
     if (done.has(p.idea)) return null;
@@ -71,7 +71,7 @@ function cards(d) {
 const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p);
 const handed = p => p.status === 'unknown' && p.targets[p.acc.find(id => p.targets[id].status === 'unknown')].hand;
 const ahead = p => p.status === 'published' && p.date - now() > 6e4; // only the scheduler of X has a post before its time; "Post now" is a few seconds ahead
-const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : ahead(p) ? 'Scheduled on X' : TAG[p.status]);
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : { published: 'good', scheduled: 'plain' }[p.status] || '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : ahead(p) ? 'Scheduled on X' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {
   const cover = list.find(p => p.media[0]?.kind === 'image' && !p.media[0].gone)?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
@@ -85,7 +85,9 @@ function ideaCard(idea, list) {
   return el;
 }
 
-const group = d => dropOn(h('section', { class: 'group', id: 'd' + key(d) }, h('h2', {}, dayName(d)), cards(d)), d);
+const addTo = d => key(d) >= key(now()) && h('button', { type: 'button', class: 'add', 'aria-label': `Add a post, ${dayName(d)}`, onclick: () => compose({ date: slot(d) }) }, '+ Add');
+const group = (d, list) => dropOn(h('section', { class: 'group', id: 'd' + key(d) }, h('h2', {}, dayName(d)), cards(d, list), !list && addTo(d)), d);
+const isOut = p => !ahead(p) && p.acc.some(id => sent(p, id));
 const badComments = p => p.acc.filter(id => ['failed', 'unknown'].includes(p.targets[id].comment));
 function todo() {
   return [...posts.filter(p => BAD.includes(p.status)).map(p => {
@@ -105,8 +107,10 @@ function todo() {
 function render() {
   const el = document.activeElement, box = el?.closest('.card'), n = box && [...box.querySelectorAll('a, button')].indexOf(el);
   const post = box?.querySelector('.open')?.dataset, day = box?.closest('[id]')?.id;
+  const area = el?.closest('#needs, #head, #range, #month, #feed'), all = () => [...area.querySelectorAll('a, button')], said = b => b?.getAttribute('aria-label') || b?.textContent, i = area && all().indexOf(el);
   drawHome();
-  if (!box || el.isConnected) return;
+  if (!area || el.isConnected) return;
+  if (!box) return [all()[i], ...all()].find(b => said(b) === said(el))?.focus({ preventScroll: true });
   document.querySelector(post.id ? `.card:has([data-id="${post.id}"])` : `#${day} .card:has([data-idea="${post.idea}"])`)?.querySelectorAll('a, button')[n]?.focus({ preventScroll: true });
 }
 const calendar = () => page === 'week' || page === 'month';
@@ -122,15 +126,15 @@ function show(to) {
 const title = (text, ...more) => [h('h1', { tabindex: '-1' }, text), ...more];
 // The first thing to read: what happens next, in one sentence.
 function hero() {
-  if (live && !offered().length) return [h('div', {}, ...title('Welcome to Tapal.', h('p', {}, 'Connect one account, then write your first post. Nothing goes out until you say so.')),
+  if (live && !offered().length) return [h('div', {}, ...title('Welcome to Tapal.', h('p', {}, 'Connect Facebook, Instagram or another account, then write your first post. Nothing goes out until you say so.')),
     h('div', { class: 'doing' }, pill('Connect an account', settings, 'primary'), h('a', { class: 'pill', href: '/guide' }, 'Read the guide')))];
   const p = posts.filter(q => q.status === 'scheduled' && q.date > now()).sort((a, b) => a.date - b.date)[0];
-  if (!p) return [h('div', {}, ...title('Nothing is planned yet.', h('p', {}, 'Write a post, pick a day, and Tapal sends it for you.')), h('div', { class: 'doing' }, pill('Write a post', () => compose(), 'primary'), !posts.length && h('a', { class: 'pill', href: '/guide' }, 'New here? Read the guide')))];
+  if (!p) return [h('div', {}, ...title(posts.some(isOut) ? 'All done. Nothing more is planned.' : 'Nothing is planned yet.', h('p', {}, 'Write a post, pick a day, and Tapal sends it for you.')), h('div', { class: 'doing' }, pill('Write a post', () => compose(), 'primary'), !posts.length && h('a', { class: 'pill', href: '/guide' }, 'New here? Read the guide')))];
   const hand = p.acc.filter(id => ACC[id].hand && !ACC[id].expires), auto = p.acc.filter(id => !hand.includes(id)), list = ids => new Intl.ListFormat('en').format(ids.map(id => ACC[id].name));
   const day = dayName(p.date).replace(/^To/, 'to'), more = posts.filter(q => q.status === 'scheduled' && q.date > now()).length - 1;
   return [h('div', {}, ...title(auto.length ? `Your next post goes out ${/^to/.test(day) ? '' : 'on '}${day} at ${clock(p.date)}.` : `Your next post is for ${list(hand)}, ${day} at ${clock(p.date)}.`,
     h('p', { class: 'words' }, p.text && `“${p.text}”`), h('p', {}, auto.length > 0 && `It goes to ${list(auto)} by itself. `, hand.length > 0 && `On ${list(hand)}, you post it yourself, and Tapal helps you. `, more > 0 && `${more} more ${more === 1 ? 'is' : 'are'} planned after it.`)),
-    h('div', { class: 'doing' }, pill('Look at it', () => open(p), 'primary'), pill('More', () => menu(p)))), p.media[0]?.kind === 'image' && !p.media[0].gone && pic(p.media[0])].filter(Boolean);
+    h('div', { class: 'doing' }, pill('See or change it', () => open(p), 'primary'), pill('More', () => menu(p)))), p.media[0]?.kind === 'image' && !p.media[0].gone && pic(p.media[0])].filter(Boolean);
 }
 const todoList = list => list.map(([t, d, l, run]) => h('div', { class: 'todo' }, h('div', {}, h('strong', {}, t), h('p', { class: 'quote' }, d)), pill(l, run)));
 function drawNeeds() {
@@ -139,8 +143,7 @@ function drawNeeds() {
 }
 // One day of the week: its posts, and a place to add one.
 const column = d => dropOn(h('section', { class: `col ${same(d, now()) ? 'today' : ''} ${on(d).length ? '' : 'free'}`, id: 'd' + key(d), 'aria-label': dayName(d) },
-  h('h2', {}, h('span', {}, same(d, now()) ? 'Today' : fmt(d, { weekday: 'short' })), h('b', {}, d.getDate())), cards(d),
-  key(d) >= key(now()) && h('button', { type: 'button', class: 'add', 'aria-label': `Add a post, ${dayName(d)}`, onclick: () => compose({ date: slot(d) }) }, '+ Add')), d);
+  h('h2', {}, h('span', {}, same(d, now()) ? 'Today' : fmt(d, { weekday: 'short' })), h('b', {}, d.getDate())), cards(d), addTo(d)), d);
 function drawRange() {
   const step = n => () => { week += n; render(); $('range').querySelectorAll('.round')[n < 0 ? 0 : 1].focus(); }, a = at(week, 0), b = at(week + 6, 0);
   const span = a.getMonth() === b.getMonth() ? `${a.getDate()} to ${fmt(b, { day: 'numeric', month: 'long' })}` : `${fmt(a, { day: 'numeric', month: 'long' })} to ${fmt(b, { day: 'numeric', month: 'long' })}`;
@@ -151,19 +154,19 @@ function drawRange() {
 }
 function drawHome() {
   if (page === 'settings' && $('feed').firstChild) return; // someone may be typing there
-  for (const b of $('nav').querySelectorAll('[data-go]')) b.toggleAttribute('aria-current', b.dataset.go === (page === 'month' ? 'week' : page));
-  $('head').className = calendar() ? 'hero' : '';
+  for (const b of $('nav').querySelectorAll('[data-go]')) b.dataset.go === (page === 'month' ? 'week' : page) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  $('head').className = { week: 'hero', month: 'hero slim' }[page] || '';
   $('month').hidden = page !== 'month';
   drawNeeds();
   drawRange();
   const say = (...kids) => h('p', { class: 'group empty' }, ...kids);
-  const past = () => [...new Map(posts.filter(p => key(p.date) < key(now())).map(p => [key(p.date), p.date])).entries()].sort().reverse().map(e => e[1]);
+  const past = () => [...new Map(posts.filter(isOut).map(p => [key(p.date), p.date])).entries()].sort().reverse().map(e => e[1]);
   $('head').replaceChildren(...{ week: hero, month: hero, past: () => title('What went out', h('p', {}, h('a', { class: 'link', href: '/log.csv' }, 'Download a list of everything posted'))), accounts: () => title('Your accounts', h('p', {}, 'Tapal posts only to the accounts you connect here.')), settings: () => title('Settings', h('p', {}, 'Every change is kept right away.')) }[page]());
   $('feed').className = page;
   $('feed').replaceChildren(...{
     week: () => Array.from({ length: 7 }, (_, i) => column(at(week + i, 0))),
     month: () => [on(picked).length ? group(picked) : say('Tap a day to see its posts, or a free day to fill it.')],
-    past: () => past().length ? past().map(group) : [say('Nothing here yet. Posts move here the day after they go out.')],
+    past: () => past().length ? past().map(d => group(d, on(d).filter(isOut))) : [say('Nothing here yet. Posts show up here as soon as they are out.')],
     accounts: accountsPage,
     settings: settingsPage,
   }[page]());
@@ -176,9 +179,9 @@ function drawMonth() {
   $('month').replaceChildren(h('header', {}, h('h2', {}, fmt(first, { month: 'long', year: 'numeric' })),
     h('button', { type: 'button', class: 'round', 'aria-label': 'Previous month', onclick: () => go(-1) }, '‹'), h('button', { type: 'button', class: 'round', 'aria-label': 'Next month', onclick: () => go(1) }, '›')),
     h('div', { class: 'grid', 'aria-hidden': 'true' }, Array.from({ length: 7 }, (_, i) => h('small', {}, fmt(plus(start, i), { weekday: 'short' })))),
-    h('div', { class: 'grid' }, Array.from({ length: 42 }, (_, i) => plus(start, i)).filter((d, i) => i < 35 || plus(start, 35).getMonth() === first.getMonth()).map(d => { const b = dropOn(dayButton(d, () => goDay(d), null, true), d); if (d.getMonth() !== first.getMonth()) b.classList.add('out'); if (same(d, picked)) b.classList.add('picked'); return b; })));
+    h('div', { class: 'grid' }, Array.from({ length: 42 }, (_, i) => plus(start, i)).filter((d, i) => i < 35 || plus(start, 35).getMonth() === first.getMonth()).map(d => { const b = dropOn(dayButton(d, () => goDay(d), null, true), d); if (d.getMonth() !== first.getMonth()) b.classList.add('out'); if (same(d, picked)) b.classList.add('picked'); b.setAttribute('aria-pressed', String(same(d, picked))); if (same(d, now())) b.setAttribute('aria-current', 'date'); return b; })));
 }
-const focusPost = p => { reveal(p.date); (document.querySelector(`[data-id="${p.id}"]`) || document.querySelector(`#d${key(p.date)} [data-idea="${p.idea}"]`) || $('write')).focus(); };
+const focusPost = p => { if (page === 'past' && !isOut(p)) page = 'week'; reveal(p.date); (document.querySelector(`[data-id="${p.id}"]`) || document.querySelector(`#d${key(p.date)} [data-idea="${p.idea}"]`) || $('write')).focus(); };
 async function move(p, date) {
   if (date < now()) return toast('That time has already passed. Pick a later one.', 'Pick a time', () => mover(p));
   const draft = p.status === 'draft', old = p.date, undo = draft || p.status === 'scheduled';

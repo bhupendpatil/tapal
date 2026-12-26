@@ -18,7 +18,7 @@
   <button id="fold" type="button" data-icon="menu">Hide menu</button>
   <button id="write" type="button" data-icon="plus">New post</button>
   <button type="button" data-go="week" data-icon="calendar">Calendar</button>
-  <button type="button" data-go="past" data-icon="clock">Past</button>
+  <button type="button" data-go="past" data-icon="clock">Posted</button>
   <button type="button" data-go="accounts" data-icon="person">Accounts</button>
   <button type="button" data-go="settings" data-icon="sliders">Settings</button>
   <a href="/guide" data-icon="help">Guide</a>
@@ -27,9 +27,9 @@
   <form method="post" action="/logout"><button data-icon="out">Log out</button></form>
 </nav>
 <main>
-  <p id="practice" class="hint"><b>Practice mode.</b> Try anything you like. Tapal does not really post.</p>
-  <div id="head"></div>
+  <p id="practice" class="hint"><b>Practice mode.</b> Try anything you like. Tapal does not really post. <a href="/guide#posting-for-real">How to post for real</a></p>
   <section id="needs" aria-label="Needs you"></section>
+  <div id="head"></div>
   <div id="range" hidden></div>
   <section id="month" aria-label="Month" hidden></section>
   <div id="feed"></div>
@@ -54,6 +54,7 @@
     </div>
     <div class="cols">
       <div class="write">
+        <p id="c-why" class="issue" hidden></p>
         <section data-stage="1">
           <h2><i>1</i>Where should it go?</h2>
           <div id="c-acc" role="group" aria-label="Post to"></div>
@@ -67,14 +68,14 @@
         <ul id="c-media" aria-label="Attached files"></ul>
         <div class="tools">
           <button id="c-add" class="pill" type="button">+ Photo, video or PDF</button>
-          <button id="c-first" class="pill" type="button">+ First comment</button>
-          <button id="c-snippet" class="pill" type="button">+ Saved text</button>
+          <button id="c-first" class="link" type="button">+ First comment</button>
+          <button id="c-snippet" class="link" type="button">+ Saved text</button>
           <span id="c-count"></span>
           <input id="c-file" type="file" accept="image/*,video/*,application/pdf" multiple hidden>
         </div>
         <div id="c-chain" hidden>
           <div id="c-parts"></div>
-          <button id="c-part" class="pill" type="button">+ Add to thread</button>
+          <button id="c-part" class="link" type="button"></button>
           <p id="c-chain-note"></p>
         </div>
         <div id="c-comment-box" hidden>

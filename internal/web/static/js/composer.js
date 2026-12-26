@@ -37,13 +37,16 @@ $('c-all').onclick = () => { const all = step > 0; try { localStorage.setItem('a
 function compose(from = {}, post = null) {
   if (!post && !offered().length) return toast('Connect an account first.', 'Open Accounts', settings);
   orig = post;
-  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
+  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date ? nextUsual() || nine() : soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   const notes = ideas.get(w.idea)?.notes;
   $('c-notes').hidden = !notes;
   $('c-notes').open = true;
   $('c-notes').querySelector('p').textContent = notes || '';
+  const stuck = post && post.acc.find(id => ['failed', 'missed'].includes(post.targets[id].status));
+  $('c-why').hidden = !stuck;
+  if (stuck) $('c-why').replaceChildren(h('b', {}, `This did not go out on ${which(post, post.targets[stuck].status)}. `), `${post.targets[stuck].error} Change what is needed, then schedule it again.`);
   $('c-saved').textContent = drafting() ? 'Nothing goes out until you say so.' : '';
   drawWhen();
   mode('write');
@@ -51,6 +54,7 @@ function compose(from = {}, post = null) {
   draw();
   $('c-extra').open = extras() > 0;
   if (!$('composer').open) $('composer').showModal();
+  if (!history.state?.writing) history.pushState({ writing: true }, ''); // so that Back closes this window, and not Tapal
   $('composer').scrollTop = 0;
   begun(orig) ? ($('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part')).focus() : stageFocus();
 }
@@ -165,6 +169,7 @@ function drawParts(out) {
     if (count) count.textContent = left > 300 ? '' : left < 0 ? `${-left} too many` : `${left} left`;
   });
   $('c-part').hidden = w.more.length > 23;
+  $('c-part').textContent = w.more.length ? '+ Add another part' : '+ Make it a thread';
   $('c-chain-note').hidden = !w.more.length;
   $('c-chain-note').textContent = !id ? '' : out ? `The parts that are out stay as they are. The rest goes out from part ${out + 1}.` : `The parts are one thread on ${new Intl.ListFormat('en').format(on.map(a => ACC[a].name))}.${w.acc.length > on.length ? ' The other places get only the first text.' : ''}${on.includes('x') ? ' X cannot schedule a thread. Tapal tells you when it is time, and helps you post it there.' : ''}`;
 }
@@ -198,6 +203,7 @@ function draw() {
   const tight = w.acc.filter(a => !(a in w.per)).sort((a, b) => ACC[a].limit - size(a, t) - ACC[b].limit + size(b, t))[0];
   const left = tight && ACC[tight].limit - size(tight, t);
   $('c-count').textContent = !tight || left > 300 ? '' : left < 0 ? `${-left} too many for ${ACC[tight].name}` : `${left} left for ${ACC[tight].name}`;
+  $('c-count').className = left < 0 ? 'over' : '';
   const out = partsOut(orig, begun(orig));
   $('c-text').disabled = $('c-add').disabled = out > 0;
   $('c-media').replaceChildren(...thumbs(w, out > 0));
@@ -227,9 +233,9 @@ function draw() {
 function drawPlan() {
   const list = ids => new Intl.ListFormat('en').format(ids.map(id => ACC[id].name)), hand = w.acc.filter(id => ACC[id].hand && !ACC[id].expires), auto = w.acc.filter(id => !hand.includes(id));
   const day = dayName(w.date), short = /^[TY]o/.test(day) ? day : fmt(w.date, { weekday: 'short', day: 'numeric', month: 'short' });
-  $('c-go').textContent = orig?.status === 'scheduled' ? 'Save changes' : `Schedule for ${short}, ${clock(w.date)}`;
+  $('c-go').replaceChildren(...(orig?.status === 'scheduled' ? ['Save changes'] : [auto.length ? 'Schedule' : 'Plan', h('span', {}, ` for ${short}, ${clock(w.date)}`)]));
   $('c-plan').replaceChildren(...(step === 1 || step === 2 ? [`Step ${step} of 3. Nothing goes out yet.`] : !w.acc.length ? ['Pick where it should go first.'] : w.date < now() ? ['That time has already passed. Pick a later one.']
-    : [auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself. Tapal helps you.`)].filter(Boolean)));
+    : [!live && h('b', {}, 'Practice: '), auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself${auto.length ? '' : `, ${when(w.date).replace(/^To/, 'to')}`}. Tapal helps you.`)].filter(Boolean)));
 }
 // How many of the rare options are in use.
 const extras = () => [...$('c-extra').querySelectorAll('select, input')].filter(el => el.value && !el.closest('[hidden]')).length;
@@ -290,7 +296,7 @@ function describe(m) {
   box.value = altOf(mine, m);
   box.oninput = () => { mine.alt[m.id] = box.value; count(); changed(); };
   count();
-  sheet('Alt text', pic(m), h('label', { for: 'alt', id: 'alt-help' }, 'Say what is in the picture, for people who cannot see it.'), box, left, pill('Done', () => $('sheet').close(), 'primary'));
+  sheet('Describe this picture', pic(m), h('label', { for: 'alt', id: 'alt-help' }, 'Say what is in it, for people who cannot see it. This is called alt text.'), box, left, pill('Done', () => $('sheet').close(), 'primary'));
   $('sheet').addEventListener('close', () => $('composer').querySelector(`[data-alt="${m.id}"]`)?.focus(), { once: true });
   box.focus();
 }
@@ -307,7 +313,7 @@ function look() {
   $('c-cost').className = over && 'issue';
   $('c-cost').textContent = `X charges about ${usd(cost)} for this${[textOf('x'), w.comment].some(hasLink) ? ', mostly for the link' : [textOf('x'), w.comment].some(t => MAYBE_LINK.test(t)) ? ', because X may take a word with a dot in it for a link' : ''}. ${over}`;
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
-  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), w.options, w.date.toDateString()]);
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), w.options, w.date.toDateString(), blank(w)]);
   if (w.acc.length && box.dataset.key === key) {
     const fresh = postView(view, face(view, w)[0], [], w.date, {}, face(view, w)[1], w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
     for (const part of ['.say', '.reply']) { const now = all(fresh, part); all(box, part).forEach((el, i) => el?.replaceWith(now[i])); }
@@ -318,7 +324,7 @@ function look() {
   const pick = id => { view = id; draw(); box.querySelector(`[data-tab=${id}]`)?.focus(); }, i = w.acc.indexOf(view), many = w.acc.length > 1;
   const keep = box.querySelector('.slide')?.scrollLeft;
   box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, face(view, w)[0], w.media, w.date, w.alt, face(view, w)[1], w.options, w.more),
-    many && !partsOut(orig, view) && link(`Make a separate version for ${ACC[view].name}`, () => separate(view))].filter(Boolean));
+    many && !blank(w) && !partsOut(orig, view) && link(`Make a separate version for ${ACC[view].name}`, () => separate(view))].filter(Boolean));
   if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
   let from;
   const pv = box.querySelector('.chain, .pv');
@@ -350,10 +356,14 @@ async function commit(options) {
     return p;
   } catch (e) { tell(e); } finally { busy = false; }
 }
-$('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); if (step && step < 3) return next(); if (!ready(true)) return; const p = await commit(); if (!p) return;
+$('composer').querySelector('form').onsubmit = e => { e.preventDefault(); step && step < 3 ? next() : schedule(); };
+async function schedule() {
+  if (!ready(true)) return;
+  const p = await commit();
+  if (!p) return;
   const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date);
-  toast(`Scheduled for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), early(p) && 'Schedule it on X', () => planOnX(p), ends || early(p) ? 12 : 6);
-};
+  toast(`${p.acc.every(id => ACC[id].hand && !ACC[id].expires) ? 'Planned' : 'Scheduled'} for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), early(p) && 'Schedule it on X', () => planOnX(p), ends || early(p) ? 12 : 6);
+}
 $('c-now').onclick = () => {
   if (!ready(false)) return;
   const names = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name)), hand = w.acc.includes('x') && ACC.x.hand;
@@ -365,6 +375,7 @@ async function sendNow() {
   const p = await commit({ now: true });
   if (!p) return;
   const byHand = ACC.x.hand && p.acc.includes('x') && !sent(p, 'x');
+  watched = p.id;
   if (byHand) postOnX(p);
   if (!byHand || p.acc.length > 1) toast('Posting in a few seconds…', 'Undo', () => {
     $('sheet').close();
@@ -380,14 +391,23 @@ $('composer').addEventListener('close', async () => {
   if (!blank(kept) || kept.adding) {
     // Saving again for nothing would make the post look changed to someone who opens it right away.
     const ok = $('c-saved').textContent === 'Draft saved' || await autosave(kept);
-    return toast(ok ? `Kept as a draft for ${when(kept.date)}.` : 'Your last changes could not be saved.', !ok && 'Open it again', () => { compose(kept, was); changed(); }, ok ? 6 : 30);
+    return toast(ok ? 'Saved as a draft. It does not go out until you schedule it.' : 'Your last changes could not be saved.', !ok && 'Open it again', () => { compose(kept, was); changed(); }, ok ? 6 : 30);
   }
   clearTimeout(saveTimer);
   await queue;
   if (kept.id) api('DELETE', '/posts/' + kept.id).then(r => apply(r.state), tell);
 });
 addEventListener('beforeunload', e => { if (uploads || $('composer').open && dirty && !finished && !(drafting() && $('c-saved').textContent === 'Draft saved')) e.preventDefault(); });
-$('c-close').onclick = () => $('composer').close();
+// Drafts save themselves. Changes to a planned post do not, so nothing is thrown away without asking.
+function leave() {
+  if (finished || !dirty || drafting()) return $('composer').close();
+  sheet('Save your changes?', h('p', {}, 'This post is already planned. Without saving, it goes out as it was before.'), pill('Save changes', closing(schedule), 'primary'),
+    pill('Keep editing', () => $('sheet').close()), pill('Throw the changes away', closing(() => { dirty = false; clearTimeout(saveTimer); $('composer').close(); }), 'warn'));
+}
+$('composer').addEventListener('cancel', e => { if (e.target === $('composer')) { e.preventDefault(); leave(); } }); // a file picker sends one too
+$('c-close').onclick = leave;
+addEventListener('popstate', () => { if (!$('composer').open) return; leave(); if ($('composer').open) history.pushState({ writing: true }, ''); });
+new ResizeObserver(([e]) => $('composer').style.setProperty('--foot', `${e.target.offsetHeight}px`)).observe($('composer').querySelector('footer')); // what must stay clear of it
 $('c-text').oninput = e => { w.text = e.target.value; changed(); };
 $('c-comment').oninput = e => { w.comment = e.target.value; changed(); };
 $('c-first').onclick = () => { commenting = true; draw(); $('c-comment').focus(); };

@@ -45,7 +45,7 @@ function ideaDay(id, copying) {
   draw();
   sheet(copying ? 'Copy this idea' : 'Move this idea', h('p', {}, `Pick the day for the first post. ${list.length > 1 ? 'The others keep their distance, and every' : 'The'} post keeps its time.`),
     stay > 0 && h('p', {}, `${stay} ${stay === 1 ? 'post stays where it is, because it has' : 'posts stay where they are, because they have'} already gone out or ${stay === 1 ? 'needs' : 'need'} your attention.`),
-    box, h('div', { class: 'time' }, 'or on', date), pill(copying ? 'Copy as drafts' : 'Move', () => (copying ? copyIdea : moveIdea)(id, from, to), 'primary'), cancel());
+    box, h('div', { class: 'time' }, h('label', {}, 'Another day', date)), pill(copying ? 'Copy as drafts' : 'Move', () => (copying ? copyIdea : moveIdea)(id, from, to), 'primary'), cancel());
 }
 function ideaSheet(id) {
   const idea = ideas.get(id), list = ofIdea(id), drafts = list.filter(p => p.status === 'draft');

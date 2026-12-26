@@ -16,6 +16,9 @@ func TestLogin(t *testing.T) {
 	}
 	c.login("correct horse")
 	c.want(c.do("GET", "/state", ""), 200, `"posts":[]`)
+	if rec := c.do("GET", "/login", ""); rec.Code != 303 || rec.Header().Get("Location") != "/" {
+		t.Fatal("someone who is logged in is asked for the password", rec.Code)
+	}
 	if !c.cookie.HttpOnly || c.cookie.SameSite != http.SameSiteLaxMode {
 		t.Fatal(c.cookie)
 	}

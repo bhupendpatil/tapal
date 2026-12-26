@@ -54,6 +54,7 @@ const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 let zone = hereZone();
 const awayOn = d => wall(d.getTime(), zone) !== wall(d.getTime(), hereZone()) && d;
 const usualOn = (id, day) => ACC[id].usual ? zoned(day, ACC[id].usual, zone) : null;
+const nine = () => at(0, 9) > now() ? at(0, 9) : at(1, 9); // what an empty usual time means
 const nextUsual = () => [0, 1].flatMap(n => picks(lastAcc).map(id => usualOn(id, key(at(n, 0))))).find(d => d > now());
 function slot(day) {
   const usual = picks(lastAcc).map(id => usualOn(id, key(day))).find(Boolean), d = usual || setDay(at(0, 9), day);

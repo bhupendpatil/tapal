@@ -41,7 +41,7 @@ Nothing goes out before you tap that button. Until then, your post is a draft.
 
 The post now shows under its day in the **Calendar**, marked **Planned**. When it has gone out, it says **Posted**.
 
-**Post now** asks once, and then sends it straight away. You have about five seconds to tap **Undo**.
+**Post now** asks once, and then sends it straight away. You have about five seconds to tap **Undo**. Tapal then tells you when it is out.
 
 ## A simple weekly routine
 
@@ -68,7 +68,7 @@ The post now shows under its day in the **Calendar**, marked **Planned**. When i
 
 ## Writing a post
 
-**Drafts save themselves.** Close the window at any time. A post that is already scheduled is different: tap **Save changes**, or your changes are lost.
+**Drafts save themselves.** Close the window at any time. A post that is already scheduled is different: tap **Save changes**, and if you forget, Tapal asks before it closes.
 
 **Different words per platform.** Tap **Make a separate version** under a preview. That platform gets its own copy, with its own text, files and time. Both stay together as one idea.
 
@@ -90,7 +90,7 @@ The post now shows under its day in the **Calendar**, marked **Planned**. When i
 
 This works on Threads, with 500 characters in each part, and on X if you post there [by hand](#preparing-x), with 280.
 
-- Tap **+ Add to thread** under your text. Every part can have its own words, photos and videos.
+- Tap **+ Make it a thread** under your text, and **+ Add another part** for more. Every part can have its own words, photos and videos.
 - Is your text too long? Choose **Split it into parts**. Tapal cuts it between paragraphs or sentences where it can. Read it once afterwards.
 - Other places get only the first text. To give them the whole text, use **Make a separate version for Threads** first, and split that one.
 - The first reply goes under the last part. The topic and who can reply belong to the first part.
@@ -120,7 +120,7 @@ Tapal cannot put the two labels on an Instagram Story, so it stops you there ins
 
 ## Moving, copying and deleting
 
-Tap **⋯** on a post to move, duplicate or delete it. On a computer you can also drag it to another day.
+Tap **⋯** on a post to move, copy, stop or delete it. A post you stop becomes a draft. In the week, you can also drag it to another day on a computer.
 
 Posts from one idea share a card. Tap it to see them all, and to:
 
@@ -128,11 +128,11 @@ Posts from one idea share a card. Tap it to see them all, and to:
 - **Move to another day** or **Copy to another day.** Posts keep their times and their distance from each other. Copies are drafts.
 - **Edit name and notes.** Notes are for you and are never posted. They show again while you write, and on the day itself.
 
-Nothing can be scheduled in the past. Deleting a post in Tapal does not remove it from the platform.
+Nothing can be scheduled in the past. Deleting a post in Tapal does not remove it from the platform: open it there and delete it.
 
 ## The posted log
 
-Tap **Past** in the menu, then **Download a list of everything posted**. It has everything that went out, newest first. It is a CSV file, which opens in Excel, Google Sheets and similar programs.
+Tap **Posted** in the menu, then **Download a list of everything posted**. It has everything that went out, newest first. It is a CSV file, which opens in Excel, Google Sheets and similar programs.
 
 - Each line is one post on one platform, with its date, time, idea, kind, text, files, link and first comment.
 - It shows what was really sent, even if you changed the post in Tapal afterwards.
@@ -196,7 +196,7 @@ Check the prices with the kitchen.
 
 **Then import it:**
 
-1. Tap **Import** and pick one idea folder, or a folder that holds many.
+1. Tap **Import**, then **Choose a folder**, and pick one idea folder, or a folder that holds many.
 2. Check the list. It says what was left out, what is in the past and what had no time.
 3. Tap the **Add … as drafts** button. Nothing goes out yet.
 4. Open each idea, check it, and tap **Schedule all**.
