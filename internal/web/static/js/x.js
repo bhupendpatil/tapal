@@ -22,7 +22,62 @@ function xChoice(p) {
       try { await postOnX(await save(p, { now: true })); } catch (e) { tell(e); }
     }, 'primary'));
 }
-async function planOnX(p) {
+/* Several pictures as one, so the user pastes once on X. Only the page does this; the other places get the pictures themselves. */
+const joinable = list => list.length > 1 && list.length < 10 && list.every(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url));
+const joins = (options, list) => ACC.x.hand && !!options?.onePicture && joinable(list);
+const altTogether = (p, list) => list.map((m, i) => altOf(p, m).trim() && `Picture ${i + 1}: ${altOf(p, m).trim()}`).filter(Boolean).join('\n');
+// Puts pictures into rows without cutting anything off, in their order. Gives the rows whose shape is best for a post on X.
+function rowsOf(ratios) {
+  let best;
+  for (let cuts = 0; cuts < 1 << ratios.length - 1; cuts++) {
+    const rows = [[]];
+    ratios.forEach((r, i) => { rows.at(-1).push(i); if (cuts >> i & 1) rows.push([]); });
+    const highs = rows.map(row => 1 / row.reduce((sum, i) => sum + ratios[i], 0)), high = highs.reduce((a, b) => a + b);
+    const off = Math.abs(Math.log(1 / high / 1.3)) + .4 * highs.reduce((sum, x) => sum + Math.abs(Math.log(x * rows.length / high)), 0) / rows.length;
+    if (!best || off < best.off) best = { off, rows };
+  }
+  return best.rows;
+}
+async function drawJoined(list) {
+  const pics = await Promise.all(list.map(async m => createImageBitmap(await (await fetch(m.url)).blob()))), ratios = pics.map(b => b.width / b.height), rows = rowsOf(ratios);
+  for (const width of [2400, 1800, 1200]) {
+    const gap = Math.round(width / 120), highs = rows.map(row => Math.round((width - gap * (row.length - 1)) / row.reduce((sum, i) => sum + ratios[i], 0)));
+    const c = h('canvas', { width, height: highs.reduce((a, b) => a + b) + gap * (rows.length - 1) }), g = c.getContext('2d');
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    let y = 0;
+    rows.forEach((row, r) => {
+      let x = 0;
+      for (const i of row) { g.drawImage(pics[i], x, y, highs[r] * ratios[i], highs[r]); x += highs[r] * ratios[i] + gap; }
+      y += highs[r] + gap;
+    });
+    const blob = await new Promise(done => c.toBlob(done, 'image/png'));
+    if (blob.size < 5e6 || width === 1200) return { id: 'joined-' + list.map(m => m.id).join('-'), kind: 'image', name: 'joined.png', url: URL.createObjectURL(blob), blob }; // X takes pictures up to 5 MB
+  }
+}
+const joined = new Map();
+function join(list) {
+  const key = list.map(m => m.url).join();
+  if (!joined.has(key)) {
+    const job = drawJoined(list).then(one => job.one = one);
+    job.catch(() => joined.delete(key));
+    joined.set(key, job);
+  }
+  return joined.get(key);
+}
+// The post with its pictures as the user wants them on X.
+async function forX(p) {
+  const alt = { ...p.alt }, media = async list => {
+    if (!joins(p.options, list)) return list;
+    const one = await join(list);
+    alt[one.id] = altTogether(p, list).slice(0, ALT_MAX);
+    return [one];
+  };
+  try { return { ...p, media: await media(p.media), more: await Promise.all(p.more.map(async v => ({ ...v, media: await media(v.media) }))), alt }; } catch { toast('Tapal could not join the pictures, so they stay apart.'); return p; }
+}
+async function planOnX(post) {
+  const p = await forX(post);
   if (await floatOnX(p)) return $('sheet').close();
   onX(p, () => async () => {
     try {
@@ -35,9 +90,10 @@ async function planOnX(p) {
   }, true);
 }
 // With more to paste than one picture, the small window helps at the planned time too.
-async function handOver(p, otherwise) {
+async function handOver(post, otherwise) {
+  const p = await forX(post);
   if ((partsOnX(p).length > 1 || stills(p).length > 1 || altsOn(p).length) && await floatOnX(p)) return $('sheet').close();
-  otherwise();
+  otherwise(p);
 }
 // A small window that stays above x.com while the user posts or schedules there. Chrome and Edge on a computer have it; elsewhere the sheet above does the same.
 // It only shows and copies. Never let it touch x.com: the rules of X forbid scripts on its website.
@@ -151,7 +207,7 @@ function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
     try {
       await markOnX(p);
       const next = ahead && nextForX();
-      if (next) { fillFloat(win, next)('Next post. '); return; }
+      if (next) { fillFloat(win, await forX(next))('Next post. '); return; }
       win.document.body.replaceChildren(h('h1', {}, 'All done'), h('p', {}, ahead ? 'X posts them by itself. To change or stop one, do that on X too.' : 'It is marked as posted.'), pill('Close', () => win.close(), 'primary'));
     } catch (e) { say(e.message); done.disabled = false; }
   });
@@ -180,8 +236,8 @@ function fillFloat(win, p, { first, blocked, i = 0, back } = {}) {
   return go;
 }
 const PASTE = /Mac|iP/.test(navigator.platform) ? 'Cmd+V' : 'Ctrl+V';
-async function asPNG(url) {
-  const blob = await (await fetch(url)).blob();
+async function asPNG(m) {
+  const blob = m.blob || await (await fetch(m.url)).blob();
   if (blob.type === 'image/png') return blob;
   const pic = await createImageBitmap(blob), c = h('canvas', { width: pic.width, height: pic.height });
   c.getContext('2d').drawImage(pic, 0, 0);
@@ -189,7 +245,7 @@ async function asPNG(url) {
 }
 const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
 const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(face('x', p)[0]);
-const copyPNG = (m, win = window) => copy(win, 'image/png', () => asPNG(m.url));
+const copyPNG = (m, win = window) => copy(win, 'image/png', () => asPNG(m));
 // A browser opens windows only shortly after a click, so a slow picture is not waited for.
 const briefly = job => Promise.race([job, new Promise(done => setTimeout(done, 2500))]);
 // Copies the first picture and opens X.
@@ -201,8 +257,8 @@ async function goToX(p, win = window, job = stills(p)[0] && copyPicture(p, still
   a.remove();
 }
 // After "Post now". Whoever closes this finds the post as "Post it now".
-function postOnX(p) {
-  return handOver(p, () => {
+function postOnX(post) {
+  return handOver(post, p => {
     onX(p, () => async () => {
       try { await markOnX(p); $('sheet').close(); toast('Marked as posted.'); } catch (e) { tell(e); }
     }, false, false);

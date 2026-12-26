@@ -198,7 +198,7 @@ function draw() {
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
   look();
 }
-const META = [['c-feed', 'reelsOnly'], ['c-ai', 'ai'], ['c-paid', 'paid']];
+const META = [['c-join', 'onePicture'], ['c-feed', 'reelsOnly'], ['c-ai', 'ai'], ['c-paid', 'paid']];
 function drawOptions() {
   const o = w.options, meta = w.acc.some(id => id === 'fb' || id === 'ig'), video = w.media.some(m => m.kind === 'video'), cover = files.get(o.cover);
   $('c-kind-box').hidden = !meta;
@@ -207,6 +207,9 @@ function drawOptions() {
   const swipe = w.acc.some(id => swipes(id, o, w.media));
   $('c-photos-box').hidden = !(w.acc.some(linked) && slides(w.media));
   $('c-photos').value = o.carousel ? '1' : '';
+  $('c-join-box').hidden = !(w.acc.includes('x') && ACC.x.hand && [w, ...w.more].some(v => joinable(v.media)));
+  $('c-join-note').hidden = $('c-join-box').hidden || !o.onePicture;
+  $('c-join-note').textContent = 'You paste only once on X. Look at the preview: small words can get hard to read on a phone.' + ([w, ...w.more].some(v => joinable(v.media) && altTogether(w, v.media).length > ALT_MAX) ? ` The alt texts are over ${ALT_MAX} characters together, so shorten them, or the end is cut on X.` : '');
   $('c-title-label').textContent = swipe ? 'Carousel title' : 'PDF title';
   $('c-title-box').hidden = !(swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
   $('c-topic-box').hidden = !w.acc.includes('th');

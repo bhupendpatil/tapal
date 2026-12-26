@@ -39,6 +39,11 @@ function shaped(id, box, list) {
   return box;
 }
 function shots(id, list, alt, options) {
+  if (id === 'x' && joins(options, list)) {
+    const job = join(list);
+    if (job.one) [list, alt] = [[job.one], { [job.one.id]: altTogether({ alt }, list) }];
+    else job.then(() => { if ($('composer').open) { document.querySelector('.look').dataset.key = ''; look(); } }, () => {});
+  }
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
   const box = h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
@@ -56,7 +61,7 @@ function fitting(id, text) {
 function postView(id, text, list, date, alt, comment, options, more = []) {
   if (!chains(id) || !more.length) return onePost(id, text, list, date, alt, comment, options);
   const all = [{ text, media: list }, ...more];
-  return h('div', { class: 'chain' }, all.map((p, i) => onePost(id, p.text, p.media, date, alt, i === all.length - 1 ? comment : '', i ? { ai: options?.ai } : options, `, part ${i + 1} of ${all.length}`)));
+  return h('div', { class: 'chain' }, all.map((p, i) => onePost(id, p.text, p.media, date, alt, i === all.length - 1 ? comment : '', i ? { ai: options?.ai, onePicture: options?.onePicture } : options, `, part ${i + 1} of ${all.length}`)));
 }
 function onePost(id, text, list, date, alt, comment, options, part = '') {
   const kind = kindOf(id, options);
