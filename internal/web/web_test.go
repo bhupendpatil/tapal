@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -229,4 +230,16 @@ func TestReminderSettings(t *testing.T) {
 	c.want(c.do("POST", path, `{"what":"mode","on":false}`), 400, "does not know")
 	w.Alert = nil // off still works without an address
 	c.want(c.do("POST", path, `{"what":"notes","on":false}`), 200, `"alerts":false,"remind":{"comments":true,"notes":false}`)
+}
+
+// Without this, Cloudflare keeps scripts and pictures of the page for hours after an update.
+func TestNothingOldAfterAnUpdate(t *testing.T) {
+	h := (&Web{}).Handler()
+	for _, path := range []string{"/login", "/style.css", "/js/main.js", "/app/icon.svg"} {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if got := rec.Header().Get("Cache-Control"); rec.Code != 200 || got != "private, no-cache" {
+			t.Errorf("%s: %d, %q", path, rec.Code, got)
+		}
+	}
 }

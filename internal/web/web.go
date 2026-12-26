@@ -184,6 +184,7 @@ func (w *Web) Handler() http.Handler {
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Cache-Control", "private, no-cache") // or a browser, or Cloudflare in between, mixes the old and the new page after an update
 		safe.ServeHTTP(rw, r)
 	})
 }
