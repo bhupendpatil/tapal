@@ -23,10 +23,10 @@ const LOGIN = {
 function login(id) {
   const { who, expires } = ACC[id], d = DOOR[id], ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' });
   const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { tell(e); } };
-  const forget = async () => { try { apply((await api('DELETE', d.at)).state); settings(); toast(`${d.it} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
-  return [h('h3', {}, d.title),
-    h('p', {}, !expires ? ACC[id].hand ? 'You post here by hand.' : 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
-    pill(expires ? 'Connect again' : d.button, connect), expires > 0 && pill('Disconnect', forget), id === 'x' && !expires && byHand()];
+  const forget = () => disconnect(id, d.at, d.it);
+  return [    h('p', {}, !expires ? ACC[id].hand ? 'You post here by hand.' : 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
+    !expires && h('p', { class: 'quote' }, `You log in on the page of ${d.on} itself. Tapal never sees your password.`),
+    pill(expires ? 'Connect again' : d.button, connect, expires ? '' : 'primary'), expires > 0 && pill('Disconnect', forget), id === 'x' && !expires && byHand()];
 }
 // X charges for posts from apps, but not for its links that open with the text filled in.
 function byHand() {
@@ -64,10 +64,10 @@ function meta(id) {
       apply(r.state); settings(); toast(`${name} is connected as ${ACC[id].who}.`);
     } catch (e) { tell(e); }
   };
-  const forget = async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } };
-  return [h('h3', {}, id === 'fb' ? 'Facebook Page' : name),
+  const forget = () => disconnect(id, path, name);
+  return [
     h('p', {}, !expires ? 'Not connected.' : ended ? `The login of ${who} has ended. Put a new token in .env, restart Tapal and connect again.` : `Connected as ${who}.${forever ? '' : ` The token ends on ${fmt(new Date(expires), { day: 'numeric', month: 'long' })}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
-    pill(expires ? 'Connect again' : `Connect ${name}`, () => connect('')), expires > 0 && pill('Disconnect', forget)];
+    pill(expires ? 'Connect again' : `Connect ${name}`, () => connect(''), expires ? '' : 'primary'), expires > 0 && pill('Disconnect', forget)];
 }
 const STATE = { ok: 'works', fix: 'needs a fix', off: 'not set up' };
 async function checkSetup() {
@@ -99,25 +99,46 @@ const reminders = () => [h('h3', {}, 'Reminders'),
   alerts ? h('p', {}, 'They go where your alerts go, and never say what is in a post or a note.')
     : h('p', { id: 's-no-alerts' }, 'Reminders need an address to go to, and there is none yet. Put one in .env after TAPAL_ALERT_URL, and restart Tapal. ', h('a', { class: 'link', href: '/guide#getting-alerts-on-your-phone' }, 'See how')),
   h('div', { class: 'picks' }, reminder('comments', 'Answer comments', 'An hour after a post is out'), reminder('notes', 'Read your notes', 'In the morning, when an idea with notes has posts that day'))];
-function settings() {
-  const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort();
-  const pick = h('select', { id: 's-zone' }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
-  const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}` })]);
-  const was = pick.value;
-  const leave = f => () => pick.value !== was || $('s-limit').value !== $('s-limit').defaultValue || times.some(([id, el]) => el.value !== (ACC[id].usual || '') || el.validity.badInput) ? toast('You changed a setting. Tap Save first.') : f();
-  sheet('Settings',
-    h('label', { class: 'field' }, 'Time zone', pick),
-    awayOn(now()) && h('p', {}, `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.`),
-    times.length > 0 && [h('h3', {}, 'Usual posting times'), h('p', {}, 'New posts start at this time, and so do imported posts that have none. Leave one empty for 9:00.'),
-    h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el)))],
-    meta('fb'), meta('ig'), login('th'), login('x'), login('li'), login('lp'),
-    xSection(),
-    h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', leave(savedSheet)),
-    reminders(),
-    h('h3', {}, 'Setup'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', leave(checkSetup)),
-    pill('Save', async () => {
-      if (times.some(([, el]) => el.validity.badInput)) return toast('Finish the time, or clear it.');
-      try { if ($('s-limit').value !== $('s-limit').defaultValue || $('s-limit').validity.badInput) await saveLimit(); apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); $('sheet').close(); toast('Settings saved.'); } catch (e) { tell(e); }
-    }, 'primary'), cancel());
+// Asks first, as planned posts lose this place.
+function disconnect(id, path, name) {
+  const n = posts.filter(p => p.status === 'scheduled' && p.acc.includes(id)).length;
+  sheet(`Disconnect ${name}?`, h('p', {}, `${n ? `${n} planned ${n === 1 ? 'post does' : 'posts do'} not go out there any more. ` : ''}What is already posted stays online. You can connect again at any time.`),
+    pill('Disconnect', async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } }),
+    pill('Keep it connected', () => account(id), 'primary'));
 }
+const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'linkedin' };
+const titleOf = id => id === 'fb' ? 'Facebook Page' : ACC[id].name;
+const account = id => sheet(titleOf(id), id in DOOR ? login(id) : meta(id), h('a', { class: 'link', href: `/guide#preparing-${HELP[id]}` }, 'Help with this step'), pill('Back to Settings', settings));
+const accountsTab = () => [h('p', {}, 'Tapal posts only to the accounts you connect here.'), h('ul', { class: 'rows' }, Object.keys(ACC).map(id => {
+  const { expires, who, hand } = ACC[id], ended = expires && expires < Date.now();
+  return h('li', {}, h('button', { type: 'button', onclick: () => account(id) }, badge(id), h('span', {}, h('b', {}, titleOf(id)), h('small', {}, ended ? 'The login has ended' : expires ? who : hand ? 'You post by hand, for free' : 'Not connected')),
+    h('span', { class: `tag ${ended ? 'bad' : expires || hand ? 'good' : ''}` }, ended ? 'Connect again' : expires ? '✓ Connected' : hand ? '✓ By hand' : 'Connect')));
+}))];
+// Every change here is kept right away, one after another.
+let keeping = Promise.resolve();
+function timesTab() {
+  const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort(), away = h('p', { class: 'quote' });
+  const keep = () => { keeping = keeping.then(async () => {
+    if (times.some(([, el]) => el.validity.badInput)) return; // still being typed
+    try { apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); tellAway(); toast('Saved.', '', null, 2); } catch (e) { tell(e); }
+  }); };
+  const pick = h('select', { id: 's-zone', onchange: keep }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
+  const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}`, onchange: keep })]);
+  const tellAway = () => { away.textContent = awayOn(now()) ? `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.` : ''; away.hidden = !away.textContent; };
+  tellAway();
+  return [h('p', {}, 'New posts start at these times, so you pick less each time. An empty one means 9:00.'),
+    h('div', { class: 'usual' }, times.map(([id, el]) => h('label', {}, badge(id), h('span', {}, ACC[id].name), el))),
+    h('label', { class: 'field' }, 'Time zone', pick), away];
+}
+const alertsTab = () => [h('p', {}, alerts ? '✓ Alerts are on. Tapal writes to you when a post needs you.' : 'Alerts are off. Tapal can write to your phone when a post fails or needs you.'), reminders()];
+const otherTab = () => [h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', savedSheet),
+  h('h3', {}, 'Does everything work?'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
+  !ACC.x.hand && xSection()];
+const TABS = { accounts: ['Accounts', accountsTab], times: ['Times', timesTab], alerts: ['Alerts', alertsTab], other: ['Other', otherTab] };
+let tab = 'accounts';
+function settings() {
+  sheet('Settings', h('div', { class: 'seg', role: 'group', 'aria-label': 'Settings' }, Object.entries(TABS).map(([id, [name]]) => h('button', { type: 'button', 'aria-pressed': String(id === tab), onclick: () => { tab = id; settings(); $('sheet').querySelector('.seg [aria-pressed=true]').focus(); } }, name))),
+    ...TABS[tab][1](), cancel());
+}
+$('sheet').addEventListener('close', () => { tab = 'accounts'; });
 $('settings').onclick = settings;

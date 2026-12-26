@@ -62,5 +62,5 @@ async function bringIn(list, picked) {
   const said = `Added ${added} ${added === 1 ? 'idea' : 'ideas'} as drafts.`;
   if (failed.length) return sheet(said, failed.map(([name, why]) => h('div', { class: 'todo' }, h('strong', {}, `${name} was not added`), h('p', {}, why))), cancel());
   $('sheet').close();
-  toast(stop ? `Stopped. ${said}` : said, first && 'Show', () => { if (key(first) < key(now())) showEarlier = true; render(); $('d' + key(first))?.scrollIntoView(); });
+  toast(stop ? `Stopped. ${said}` : said, first && 'Show', () => { reveal(first); $('d' + key(first))?.scrollIntoView(); });
 }

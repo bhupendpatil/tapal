@@ -95,7 +95,7 @@ Choose a password, then open <http://localhost:8080> and log in.
 - **To start it again,** double-click `tapal` again, or run `./tapal`. Everything it keeps is in the `tapal` folder.
 - **Tapal has to be running when a post is due.** If your computer sleeps or is switched off at that time, the post waits. More than an hour late, it is marked as missed instead of being sent. For a schedule you can rely on, use a machine that is always on.
 
-Next: [make your first post](GUIDE.md#your-first-post-in-two-minutes). The guide is also in Tapal itself, at the bottom of the page.
+Next: [make your first post](GUIDE.md#your-first-post-in-two-minutes). The guide is also in Tapal itself, at the top of the page.
 
 ### Start it by itself
 
@@ -200,7 +200,7 @@ systemctl enable --now tapal
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
    - `TAPAL_BASE_URL=https://tapal.example.com`. Leave `TAPAL_MEDIA_URL` empty: Instagram and Threads then fetch your files under `/files` of the same address. Only what is being fetched right now is there, each under a long random name
 3. Under **Domains**, add the address for the service `app`, with HTTPS and the container port `8080`.
-4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings** and choose **Check setup**.
+4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings**, tap **Other** and choose **Check setup**.
 
 **Keep only one copy.** Never run two with the same accounts and posts, and do not raise the number of replicas: a post could go out twice.
 

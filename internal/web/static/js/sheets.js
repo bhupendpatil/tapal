@@ -113,4 +113,3 @@ function open(p) {
   if (p.status === 'published') return sheet(ahead(p) ? 'Scheduled on X' : 'Posted', shown(p), h('p', {}, ahead(p) ? `X posts it ${when(p.date)}. To change or stop it, do that on X too.` : `Went out ${when(p.date)} on ${which(p, 'published')}.`), p.acc.filter(id => p.targets[id].error).map(id => h('p', {}, `${ACC[id].name}: ${p.targets[id].error}`)), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
   compose(p, p);
 }
-$('fix').onclick = () => sheet('To fix', todo().map(([t, d, l, run]) => h('div', { class: 'todo' }, h('strong', {}, t), h('p', { class: 'quote' }, d), pill(l, run))), cancel());

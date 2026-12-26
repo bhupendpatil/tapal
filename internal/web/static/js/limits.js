@@ -35,7 +35,7 @@ function issue(id, v = w, strict = tried) {
   if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];
   if (swipes(id, v.options, v.media) && !v.options.title?.trim()) return ['LinkedIn needs a title for the carousel.', 'Write one', () => $('c-title').focus()];
   if (pdf && v.media.length > 1) return ['LinkedIn takes a PDF on its own.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
-  if (id === 'th' && v.options?.replies === 'verified' || id === 'x' && v.options?.replies === 'followers') return [`${ACC[id].name} cannot limit replies to ${id === 'x' ? 'your followers' : 'verified accounts'}. Choose someone else who can reply${v.acc.length > 1 ? `, or make a separate version for ${ACC[id].name}` : ''}.`, 'Choose again', () => { $('c-meta').open = true; $('c-replies').focus(); }];
+  if (id === 'th' && v.options?.replies === 'verified' || id === 'x' && v.options?.replies === 'followers') return [`${ACC[id].name} cannot limit replies to ${id === 'x' ? 'your followers' : 'verified accounts'}. Choose someone else who can reply${v.acc.length > 1 ? `, or make a separate version for ${ACC[id].name}` : ''}.`, 'Choose again', () => { $('c-extra').open = true; $('c-replies').focus(); }];
   const has = f => v.media.some(f), name = linked(id) ? 'LinkedIn' : ACC[id].name, gif = m => /\.gif$/.test(m.url), video = m => m.kind === 'video';
   const no = has(gif) && !linked(id) && id !== 'x' ? `A GIF does not move on ${name}. Use a video or a picture.`
     : has(gif) && id === 'x' && v.media.length > 1 ? 'X takes a GIF on its own.'

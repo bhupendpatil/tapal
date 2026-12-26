@@ -12,7 +12,6 @@ async function moveIdea(id, from, to) {
     apply((await send(Object.fromEntries(list.map(p => [p.id, shift(p.date, from, to)])))).state);
     if ($('sheet').open) $('sheet').close();
     const near = posts.find(p => p.id === list[0].id);
-    if (key(near.date) < key(now())) { showEarlier = true; render(); }
     focusPost(near);
     toast(`Moved ${list.length} ${list.length === 1 ? 'post' : 'posts'}.`, back && 'Undo', () => send(Object.fromEntries(list.map(p => [p.id, p.date]))).then(r => apply(r.state), tell));
   } catch (e) { tell(e); }

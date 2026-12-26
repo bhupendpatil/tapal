@@ -142,13 +142,13 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 
 ## 4. Screens and UI
 
-The design is the user-approved **Day Strip**, in `internal/web/static/`: cream and postbox red, rounded shapes, one colour per platform, large pictures, few words.
+The design is the user-approved **Day Strip**, in `internal/web/static/`: cream with the logo's orange and yellow, rounded shapes, one colour per platform, large pictures, few words.
 
 1. **Login**
-2. **Home:** a write box, the Day Strip (the next 14 days, with dots for posts and **+** for free days), then the coming posts as cards. The strip stays visible while scrolling, so a card can be dragged onto a day. Problems sit behind one small "to fix" button. Month view is one tap away.
-3. **Composer:** full screen. Round account buttons, one preview at a time, and a mark on any account with a problem.
+2. **Home:** a write box, the Day Strip (the next 14 days, with dots for posts and **+** for free days), then the coming posts as cards. The strip stays visible while scrolling, so a card can be dragged onto a day. Problems show at the top, under "Needs you", each with its button. **Coming up**, **Month** and **Past** are one tap apart, and the month shows small pictures and times.
+3. **Composer:** full screen, in three numbered steps: where, what, when. Rare choices are behind **More options**. A bar at the bottom says in plain words where and when the post goes out, next to the button that does it. **Post now** asks first. Round account buttons, one preview at a time, and a mark on any account with a problem.
 4. **Accounts:** guided setup that checks each platform as it is connected, login expiry, and the exact redirect URL to copy
-5. **Settings:** queue slots, saved hashtags and signatures, time zone, X cap, alerts
+5. **Settings:** four short tabs (Accounts, Times, Alerts, Other), with one row for each account. Changes are saved right away. It holds queue slots, saved hashtags and signatures, time zone, X cap, alerts
 
 UI rules:
 

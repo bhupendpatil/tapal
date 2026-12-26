@@ -6,7 +6,7 @@ const ACC = {
   ig: { mark: 'ig', name: 'Instagram', who: '@fernandkiln', limit: 2200 },
   th: { mark: '@', name: 'Threads', who: '@fernandkiln', limit: 500 },
   x: { mark: 'X', name: 'X', who: '@fernandkiln', limit: 280 },
-  li: { mark: 'in', name: 'LinkedIn me', who: 'Maya Rao', limit: 3000 },
+  li: { mark: 'in', name: 'LinkedIn profile', who: 'Maya Rao', limit: 3000 },
   lp: { mark: 'co', name: 'LinkedIn Page', who: 'Fern & Kiln Studio', limit: 3000 },
 };
 let live = false; // posts for real

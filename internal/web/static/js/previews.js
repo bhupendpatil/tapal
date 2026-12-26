@@ -7,6 +7,8 @@ const ICON = {
   talk: 'M12 4a8 8 0 1 0 4.200 14.800L20 20l-1.200-3.600A8 8 0 0 0 12 4z',
   again: 'm4 9 3-3 3 3M7 6v9a3 3 0 0 0 3 3h3m7-3-3 3-3-3m3 3V9a3 3 0 0 0-3-3h-3',
   share: 'm13 5 7 6-7 6v-4c-5 0-8 1.500-9 5 0-5 3-9 9-9.500z',
+  camera: 'M8 4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4zm4 4.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 1 0 0-7zm4.700-1.200v.01',
+  office: 'M5 20V4h9v16m0-10h5v10M3 20h18M8 8h3m-3 4h3m-3 4h3',
   send: 'M4 11 20 4l-6 16-3-7z',
 };
 function icon(name) {
@@ -17,6 +19,7 @@ function icon(name) {
   svg.append(path);
   return svg;
 }
+const sign = id => ({ ig: icon('camera'), lp: icon('office') })[id] || ACC[id].mark; // letters alone do not say Instagram or a company
 const row = (...items) => h('div', { class: 'acts', 'aria-hidden': 'true' }, items.map(([i, label]) => h('span', {}, icon(i), label)));
 const KIND = { reel: 'Reel', story: 'Story' };
 const kindOf = (id, o) => (id === 'fb' || id === 'ig') && KIND[o?.kind] || '';
@@ -85,7 +88,7 @@ function onePost(id, text, list, date, alt, comment, options, part = '') {
   return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview${part}` }, body, reply);
 }
 const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', { class: 'tabs', role: 'group', 'aria-label': 'Preview for' }, ids.map(id =>
-  h('button', { type: 'button', 'data-p': id, 'data-tab': id, 'aria-pressed': String(id === now), 'aria-label': ACC[id].name + (bad(id) ? ', needs a fix' : ''), onclick: () => pick(id) }, h('span', { class: 'badge' }, ACC[id].mark), id === now && ACC[id].name, bad(id) && h('b', {}, '!'))));
+  h('button', { type: 'button', 'data-p': id, 'data-tab': id, 'aria-pressed': String(id === now), 'aria-label': ACC[id].name + (bad(id) ? ', needs a fix' : ''), onclick: () => pick(id) }, h('span', { class: 'badge' }, sign(id)), id === now && ACC[id].name, bad(id) && h('b', {}, '!'))));
 // A preview that is only for looking at, for posts that can no longer be changed.
 function shown(p) {
   const box = h('div', { class: 'shown' });

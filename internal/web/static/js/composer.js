@@ -15,16 +15,15 @@ function compose(from = {}, post = null) {
   w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date && nextUsual() || soon() };
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
-  $('c-more').open = !!(w.options.connections || w.options.noReposts);
-  $('c-meta').open = !!(w.options.reelsOnly || w.options.ai || w.options.paid || w.options.replies);
   const notes = ideas.get(w.idea)?.notes;
   $('c-notes').hidden = !notes;
   $('c-notes').open = true;
   $('c-notes').querySelector('p').textContent = notes || '';
-  $('c-saved').textContent = '';
+  $('c-saved').textContent = drafting() ? 'Nothing goes out until you say so.' : '';
   drawWhen();
   mode('write');
   draw();
+  $('c-extra').open = extras() > 0;
   if (!$('composer').open) $('composer').showModal();
   $('composer').scrollTop = 0;
   (begun(orig) ? $('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part') : $('c-text')).focus();
@@ -41,7 +40,7 @@ function changed() {
 }
 // Saves run one after another, so a slow early save can never overwrite a later one.
 function drawWhen() {
-  $('c-when').replaceChildren(h('legend', {}, 'When'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7), h('p', { id: 'c-usual' }));
+  $('c-when').replaceChildren(h('legend', {}, h('i', {}, '3'), 'When should it go out?'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7), h('p', { id: 'c-usual' }));
 }
 // x.com lists only these times, so any other has to be typed there.
 function quarter() {
@@ -166,7 +165,7 @@ function toggle(id) {
 }
 function draw() {
   const keep = document.activeElement?.dataset?.acc;
-  $('c-acc').replaceChildren(...Object.entries(ACC).filter(([id]) => offered().includes(id) || w.acc.includes(id) || orig?.acc.includes(id)).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id), fixed = partsOut(orig, id) > 0; return h('button', { type: 'button', class: 'acc', disabled: had || fixed, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : fixed ? ', partly posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : a.mark), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
+  $('c-acc').replaceChildren(...Object.entries(ACC).filter(([id]) => offered().includes(id) || w.acc.includes(id) || orig?.acc.includes(id)).map(([id, a]) => { const bad = w.acc.includes(id) && issue(id), had = orig && sent(orig, id), fixed = partsOut(orig, id) > 0; return h('button', { type: 'button', class: 'acc', disabled: had || fixed, 'data-p': id, 'data-acc': id, 'aria-pressed': String(w.acc.includes(id)), 'aria-label': a.name + (had ? ', already posted' : fixed ? ', partly posted' : bad ? ', needs a fix' : ''), onclick: () => toggle(id) }, h('span', {}, had ? '✓' : sign(id)), had ? `${a.name}: posted` : a.name, bad && h('b', {}, '!')); }));
   if (keep) $('c-acc').querySelector(`[data-acc=${keep}]`)?.focus();
   const t = w.text;
   if ($('c-text').value !== t) $('c-text').value = t;
@@ -195,9 +194,19 @@ function draw() {
     }) : '');
   drawOptions();
   drawUsual();
-  $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
+  drawPlan();
   look();
 }
+// Says in plain words what the big button will do.
+function drawPlan() {
+  const list = ids => new Intl.ListFormat('en').format(ids.map(id => ACC[id].name)), hand = w.acc.filter(id => ACC[id].hand && !ACC[id].expires), auto = w.acc.filter(id => !hand.includes(id));
+  const day = dayName(w.date), short = /^[TY]o/.test(day) ? day : fmt(w.date, { weekday: 'short', day: 'numeric', month: 'short' });
+  $('c-go').textContent = orig?.status === 'scheduled' ? 'Save changes' : `Schedule for ${short}, ${clock(w.date)}`;
+  $('c-plan').replaceChildren(...(!w.acc.length ? ['Pick where it should go first.'] : w.date < now() ? ['That time has already passed. Pick a later one.']
+    : [auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself. Tapal helps you.`)].filter(Boolean)));
+}
+// How many of the rare options are in use.
+const extras = () => [...$('c-extra').querySelectorAll('select, input')].filter(el => el.value && !el.closest('[hidden]')).length;
 const META = [['c-join', 'onePicture'], ['c-feed', 'reelsOnly'], ['c-ai', 'ai'], ['c-paid', 'paid']];
 function drawOptions() {
   const o = w.options, meta = w.acc.some(id => id === 'fb' || id === 'ig'), video = w.media.some(m => m.kind === 'video'), cover = files.get(o.cover);
@@ -221,7 +230,6 @@ function drawOptions() {
   $('c-reposts').value = o.noReposts ? '1' : '';
   const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media), th = w.acc.includes('th'), x = w.acc.includes('x'), list = names => new Intl.ListFormat('en').format(names.filter(Boolean));
   $('c-meta').hidden = !(ig || th || x || fbAI);
-  $('c-meta').querySelector('summary').textContent = `More ${list([ig && 'Instagram', th && 'Threads', x && 'X', fbAI && 'Facebook'])} options`;
   $('c-feed-box').hidden = !(ig && video && w.media.length === 1 && o.kind !== 'story');
   $('c-paid-box').hidden = !(ig || x);
   $('c-replies-box').hidden = !(th || x);
@@ -232,8 +240,11 @@ function drawOptions() {
   $('c-ai-note').hidden = !(o.ai && fb && !fbAI);
   $('c-ai-x').hidden = !(o.ai && x && !w.media.length);
   for (const [id, k] of META) $(id).value = o[k] ? '1' : '';
+  $('c-extra').hidden = !w.acc.length;
+  $('c-extra-on').textContent = extras() ? `${extras()} in use` : '';
   $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
 }
+$('c-extra').ontoggle = () => { if ($('c-extra').contains(document.activeElement)) $('c-extra').scrollIntoView({ block: 'nearest' }); }; // not when it opens with the post
 $('c-replies').onchange = e => { w.options.replies = e.target.value; changed(); };
 $('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
 $('c-photos').onchange = e => { w.options.carousel = !!e.target.value; if (w.options.carousel) w.options.title ||= w.text.trim().split('\n')[0].slice(0, 100); changed(); };
@@ -317,8 +328,13 @@ $('composer').querySelector('form').onsubmit = async e => { e.preventDefault(); 
   const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date);
   toast(`Scheduled for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), early(p) && 'Schedule it on X', () => planOnX(p), ends || early(p) ? 12 : 6);
 };
-$('c-now').onclick = async () => {
+$('c-now').onclick = () => {
   if (!ready(false)) return;
+  const names = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name)), hand = w.acc.includes('x') && ACC.x.hand;
+  sheet('Post this now?', h('p', {}, `It goes to ${names} right away, and not at the time you picked.`, hand && ' X opens, and you post it there yourself.', !live && ' This is practice mode, so Tapal does not really post.'),
+    pill('Yes, post it now', closing(sendNow), 'primary'), pill('Not yet', () => $('sheet').close()));
+};
+async function sendNow() {
   const date = w.date, planned = orig?.status === 'scheduled';
   const p = await commit({ now: true });
   if (!p) return;
@@ -329,7 +345,7 @@ $('c-now').onclick = async () => {
     const draft = !planned || date < now();
     save({ ...p, date }, { draft }).then(q => { if (draft) compose(q, q); else focusPost(q); toast(draft ? 'Stopped. It is a draft now.' : `Stopped. It is planned for ${when(date)} again.`); }, tell);
   }, 5);
-};
+}
 $('composer').addEventListener('close', async () => {
   const kept = w, was = orig;
   was ? focusPost(was) : $('write').focus();
