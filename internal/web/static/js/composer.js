@@ -185,7 +185,7 @@ function draw() {
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
   const byHand = ACC.x?.hand && w.acc.includes('x'), auto = w.acc.filter(id => id !== 'x' || !byHand);
   $('c-comment-on').textContent = [auto.length && `Added right after the post goes out on ${new Intl.ListFormat('en').format(auto.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')))}.`,
-    byHand && 'On X you add it yourself: together with the post if you post now, or once a scheduled post is out. Tapal tells you when, and copies it for you.'].filter(Boolean).join(' ');
+    byHand && (withReply(w) || !w.comment.trim() ? 'On X it goes into the post itself, at the end.' : 'It does not fit into the post on X, so you add it there yourself. Tapal tells you when, and copies it for you.')].filter(Boolean).join(' ');
   drawOptions();
   drawUsual();
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
@@ -262,7 +262,7 @@ function look() {
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
   const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), w.options, w.date.toDateString()]);
   if (w.acc.length && box.dataset.key === key) {
-    const fresh = postView(view, textOf(view), [], w.date, {}, w.comment, w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
+    const fresh = postView(view, face(view, w)[0], [], w.date, {}, face(view, w)[1], w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
     for (const part of ['.say', '.reply']) { const now = all(fresh, part); all(box, part).forEach((el, i) => el?.replaceWith(now[i])); }
     return;
   }
@@ -270,7 +270,7 @@ function look() {
   if (!w.acc.length) return box.replaceChildren(h('p', { class: 'quote' }, 'Pick a place to post, and its preview shows here.'));
   const pick = id => { view = id; draw(); box.querySelector(`[data-tab=${id}]`)?.focus(); }, i = w.acc.indexOf(view), many = w.acc.length > 1;
   const keep = box.querySelector('.slide')?.scrollLeft;
-  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, textOf(view), w.media, w.date, w.alt, w.comment, w.options, w.more),
+  box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, face(view, w)[0], w.media, w.date, w.alt, face(view, w)[1], w.options, w.more),
     many && !partsOut(orig, view) && link(`Make a separate version for ${ACC[view].name}`, () => separate(view))].filter(Boolean));
   if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
   let from;

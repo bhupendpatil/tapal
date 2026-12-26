@@ -242,6 +242,15 @@ func (s *Store) DeletePost(id int64) error {
 // If it is not there, it counts as failed, so nothing is sent until they schedule it again.
 // A chain that stopped halfway can also be left like that, and a post for X by hand can be put there before its time, with the scheduler of X.
 func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
+	return s.resolve(id, account, wasPosted, false)
+}
+
+// ResolveWithReply is Resolve for a post by hand that had its first reply inside.
+func (s *Store) ResolveWithReply(id int64, account string, wasPosted bool) error {
+	return s.resolve(id, account, wasPosted, true)
+}
+
+func (s *Store) resolve(id int64, account string, wasPosted, withReply bool) error {
 	return s.tx(func(tx *sql.Tx) error {
 		p, err := findPost(tx, id)
 		if errors.Is(err, ErrNotFound) {
@@ -285,6 +294,9 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 				to, why = Failed, NoLink
 			} else {
 				sent.Comment = p.Comment
+				if withReply && (early || t.Hand) {
+					sent.Text, sent.Comment = strings.TrimSpace(strings.TrimRight(sent.Text, " \t\n")+"\n\n"+strings.TrimSpace(p.Comment)), ""
+				}
 			}
 			copy, err := json.Marshal(sent)
 			if err != nil {
@@ -297,7 +309,7 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ?`, to, why, id, account); err != nil {
 			return err
 		}
-		if early && strings.TrimSpace(p.Comment) != "" { // x.com cannot schedule the reply, so the user hears when the post is out
+		if early && !withReply && strings.TrimSpace(p.Comment) != "" { // x.com cannot schedule the reply, so the user hears when the post is out
 			_, err := tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = '', next_try = ? WHERE post_id = ? AND account_id = ?`, Scheduled, p.Date.Add(time.Minute).UnixMilli(), id, account)
 			return err
 		}

@@ -77,6 +77,23 @@ func TestByHand(t *testing.T) {
 	if len(told) != before+1 {
 		t.Error("the reply was asked for again:", told[before:])
 	}
+	// With the reply inside the post, nothing is left to do.
+	joined := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "Joined ", Comment: "More", Acc: []string{"fb", "x"}}
+	r.Must(r.Store.SavePost(joined, false))
+	r.Must(r.Store.ResolveWithReply(joined.ID, "x", true))
+	before = len(told)
+	r.Clock = joined.Date.Add(2 * time.Minute)
+	ticks(r, 3)
+	posts, err = r.Store.Posts()
+	r.Must(err)
+	for _, q := range posts {
+		if x := q.Targets["x"]; q.ID == joined.ID && (x.Comment != "" || x.Sent == nil || x.Sent.Text != "Joined\n\nMore" || x.Sent.Comment != "") {
+			t.Errorf("joined: %+v %+v", x, x.Sent)
+		}
+	}
+	if len(told) != before {
+		t.Error("asked for a reply that is out:", told[before:])
+	}
 	draft := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "Draft", Acc: []string{"x"}}
 	r.Must(r.Store.SavePost(draft, true))
 	if err := r.Store.Resolve(draft.ID, "x", true); err == nil {

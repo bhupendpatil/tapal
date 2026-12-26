@@ -52,7 +52,7 @@ function check(p) {
   const answer = posted => async () => {
     $('sheet').close();
     try {
-      apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted })).state);
+      apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted, reply: hand && !!withReply(p) })).state);
       const q = posts.find(x => x.id === p.id);
       if (q.status === 'unknown') return check(q);
       if (q.status === 'failed' && !hand) return open(q);

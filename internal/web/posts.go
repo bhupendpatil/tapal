@@ -164,6 +164,7 @@ func (w *Web) resolvePost(rw http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		Account string `json:"account"`
 		Posted  *bool  `json:"posted"`
+		Reply   bool   `json:"reply"` // on X by hand, the first reply went out inside the post
 	}
 	if err := readJSON(rw, r, &in); err != nil {
 		return err
@@ -171,7 +172,11 @@ func (w *Web) resolvePost(rw http.ResponseWriter, r *http.Request) error {
 	if in.Posted == nil {
 		return userError{"Say whether the post is there."}
 	}
-	if err := w.Store.Resolve(id, in.Account, *in.Posted); err != nil {
+	settle := w.Store.Resolve
+	if in.Reply {
+		settle = w.Store.ResolveWithReply
+	}
+	if err := settle(id, in.Account, *in.Posted); err != nil {
 		return err
 	}
 	return w.reply(rw, id)

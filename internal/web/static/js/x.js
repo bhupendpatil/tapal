@@ -1,7 +1,13 @@
 // X by hand: at the planned time, or before it with the scheduler that x.com has itself.
 const early = p => ACC.x.hand && p.status !== 'draft' && p.date > now() && p.targets.x?.status === 'scheduled';
 const nextForX = () => posts.filter(early).sort((a, b) => a.date - b.date)[0];
-const markOnX = async p => apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true })).state);
+// X schedules no reply. So by hand, the first reply goes into the post itself, or stays apart if the two do not fit.
+function withReply(v) {
+  const reply = v.comment.trim(), both = [textOf('x', v).trimEnd(), reply].filter(Boolean).join('\n\n');
+  return ACC.x.hand && reply && size('x', both) <= ACC.x.limit ? both : '';
+}
+const face = (id, v) => id === 'x' && withReply(v) ? [withReply(v), ''] : [textOf(id, v), v.comment]; // text and comment as they go out
+const markOnX = async p => apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true, reply: !!withReply(p) })).state);
 async function planOnX(p) {
   if (await floatOnX(p)) return $('sheet').close();
   onX(p, () => async () => {
@@ -51,12 +57,12 @@ function fillFloat(win, p, first) {
   });
   win.document.body.replaceChildren(
     h('p', { class: 'on' }, 'Set this on X', h('b', {}, fmt(p.date, { weekday: 'long', day: 'numeric', month: 'long' })), h('strong', {}, x12), clock(p.date) !== x12 && h('span', {}, `or ${clock(p.date)}`)),
-    h('p', { class: 'quote' }, textOf('x', p) || 'No text'),
+    h('p', { class: 'quote' }, face('x', p)[0] || 'No text'),
     pill(still.length ? 'Open X and copy the picture' : 'Open X', () => goToX(p, win, say), 'primary'),
     still.length > 1 ? h('div', { class: 'copies' }, 'Copy picture', still.map((m, i) => h('button', { type: 'button', class: 'round', 'aria-label': `Copy picture ${i + 1}`, onclick: () => copyPicture(m, win, say) }, i + 1))) : '',
     ...(files.length > still.length ? [h('p', {}, 'Save and add on X: ', files.filter(m => !still.includes(m)).map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())] : []),
     h('p', {}, `${still.length ? 'Paste the picture there. Then choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`),
-    p.comment ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
+    face('x', p)[1] ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
     p.options.replies || p.options.ai || p.options.paid ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
     status, done, left ? h('p', { class: 'left' }, `${left} more after this`) : '');
   return say;
@@ -69,7 +75,7 @@ async function asPNG(url) {
   return new Promise(done => c.toBlob(done, 'image/png')); // the only kind that browsers copy
 }
 const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
-const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(textOf('x', p));
+const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(face('x', p)[0]);
 // A browser opens windows only shortly after a click, so a slow picture is not waited for.
 const copyFirst = (p, win, say) => Promise.race([copyPicture(stills(p)[0], win, say), new Promise(done => setTimeout(done, 2500))]);
 // Copies the first picture and opens X.
@@ -89,7 +95,7 @@ function postOnX(p) {
 }
 const copyPicture = async (m, win = window, say = toast) => { try { await win.navigator.clipboard.write([new win.ClipboardItem({ 'image/png': asPNG(m.url) })]); say('Copied. Now paste it on X.'); } catch { say('Your browser did not copy it. Save the file instead.'); } };
 function onX(p, answer, ahead, skip = !ahead) {
-  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = stills(p);
+  const all = p.media.filter(m => !m.gone), many = all.length > 1, still = stills(p), reply = face('x', p)[1];
   sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
     h('p', {}, `1. Open X. Your text is filled in already${still.length ? `, and ${still.length > 1 ? 'the first picture' : 'the picture'} is copied` : ''}.`),
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
@@ -97,9 +103,9 @@ function onX(p, answer, ahead, skip = !ahead) {
       still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture again', () => copyPicture(m))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
     ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon and set the time to `, h('b', {}, when(p.date)), '. X starts with a time of its own, which Tapal cannot change. Then schedule it.')
-      : p.comment ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, p.comment)), pill('Copy the reply', () => copyText(p.comment)), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
+      : reply ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, reply)), pill('Copy the reply', () => copyText(reply)), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
       : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
-    ahead && p.comment && h('p', {}, 'Your first reply has to wait until the post is out. Tapal keeps it ready, and tells you when: ', h('q', {}, p.comment)),
+    ahead && reply && h('p', {}, 'Your first reply has to wait until the post is out. Tapal keeps it ready, and tells you when: ', h('q', {}, reply)),
     (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
     h('p', {}, 'Done? Then tell Tapal:'), pill(ahead ? 'I scheduled it on X' : 'I posted it', answer(true)), skip && pill('Skip this one', answer(false)), cancel());
 }

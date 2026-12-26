@@ -84,7 +84,7 @@ const tabs = (ids, now, pick, bad = () => false) => ids.length > 1 && h('div', {
 // A preview that is only for looking at, for posts that can no longer be changed.
 function shown(p) {
   const box = h('div', { class: 'shown' });
-  const view = id => { const s = sent(p, id) && p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment, s.options, s.more) : postView(id, p.per[id] ?? p.text, p.media, p.date, p.alt, p.comment, p.options, p.more); };
+  const view = id => { const s = sent(p, id) && p.targets[id].sent; return s ? postView(id, s.text, s.media, s.at, s.alt, s.comment, s.options, s.more) : postView(id, face(id, p)[0], p.media, p.date, p.alt, face(id, p)[1], p.options, p.more); };
   const draw = id => { box.replaceChildren(...[tabs(p.acc, id, x => { draw(x); box.querySelector(`[data-tab=${x}]`).focus(); }), view(id)].filter(Boolean)); };
   draw(p.acc[0]);
   return box;
