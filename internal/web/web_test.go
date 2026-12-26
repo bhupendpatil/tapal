@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -240,6 +241,20 @@ func TestNothingOldAfterAnUpdate(t *testing.T) {
 		h.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
 		if got := rec.Header().Get("Cache-Control"); rec.Code != 200 || got != "private, no-cache" {
 			t.Errorf("%s: %d, %q", path, rec.Code, got)
+		}
+	}
+	// Some browsers still keep files from before that header, so each version has its own addresses.
+	page, err := homePage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := regexp.MustCompile(`/(style\.css|js/\w+\.js)[^"]*"`).FindAllString(string(page), -1)
+	if len(all) < 10 {
+		t.Fatal("found only", all)
+	}
+	for _, link := range all {
+		if !regexp.MustCompile(`\?v=[0-9a-f]{12}"$`).MatchString(link) {
+			t.Error("no version:", link)
 		}
 	}
 }

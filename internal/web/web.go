@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/cipher"
+	"crypto/sha256"
 	"embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"math"
@@ -274,13 +276,33 @@ func (w *Web) state() (*State, error) {
 	return st, err
 }
 
+// homePage gives scripts and styles an address of their own in every version of Tapal, so a browser never uses the ones it kept from an old version.
+var homePage = sync.OnceValues(func() ([]byte, error) {
+	sum := sha256.New()
+	err := fs.WalkDir(embedded, "static", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := embedded.ReadFile(path)
+		sum.Write(data)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	page, err := embedded.ReadFile("static/index.html")
+	version := fmt.Sprintf("?v=%x\"", sum.Sum(nil)[:6])
+	page = bytes.ReplaceAll(page, []byte(`.js"`), []byte(".js"+version))
+	return bytes.ReplaceAll(page, []byte(`.css"`), []byte(".css"+version)), err
+})
+
 // home sends the page with its posts already inside, so there is no loading screen.
 func (w *Web) home(rw http.ResponseWriter, r *http.Request) error {
 	st, err := w.state()
 	if err != nil {
 		return err
 	}
-	page, err := embedded.ReadFile("static/index.html")
+	page, err := homePage()
 	if err != nil {
 		return err
 	}
