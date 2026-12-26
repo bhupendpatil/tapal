@@ -18,7 +18,9 @@ async function planOnX(p) {
 // It only shows and copies. Never let it touch x.com: the rules of X forbid scripts on its website.
 async function floatOnX(p) {
   if (!window.documentPictureInPicture) return false;
+  let said = '';
   try {
+    if (stills(p)[0]) await copyFirst(p, window, text => { said = text; }); // first, as X takes the focus
     const win = await documentPictureInPicture.requestWindow({ width: 360, height: 600 }), d = win.document;
     d.documentElement.lang = 'en';
     d.title = 'Schedule on X';
@@ -26,7 +28,10 @@ async function floatOnX(p) {
     css.replaceSync([...document.styleSheets[0].cssRules].map(r => r.cssText).join('\n')); // at once, without loading it again
     d.adoptedStyleSheets = [css];
     d.body.id = 'float';
-    fillFloat(win, p);
+    // A browser opens one window for each click, so X opens too only if the user allows pop-ups for Tapal. Our own open() hides window.open.
+    const tab = document.open(intent(p), '_blank', '');
+    if (tab) tab.opener = null;
+    fillFloat(win, p, tab ? said : 'Choose Open X. To skip this click next time, allow pop-ups for Tapal in your browser.');
     return true;
   } catch { return false; }
 }
@@ -51,7 +56,7 @@ function fillFloat(win, p, first) {
     still.length > 1 ? h('div', { class: 'copies' }, 'Copy picture', still.map((m, i) => h('button', { type: 'button', class: 'round', 'aria-label': `Copy picture ${i + 1}`, onclick: () => copyPicture(m, win, say) }, i + 1))) : '',
     ...(files.length > still.length ? [h('p', {}, 'Save and add on X: ', files.filter(m => !still.includes(m)).map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())] : []),
     h('p', {}, `${still.length ? 'Paste the picture there. Then choose' : 'Choose'} the calendar icon on X, this day and time, and Schedule.`),
-    p.comment ? h('p', {}, 'Tapal keeps your first reply until the post is out.') : '',
+    p.comment ? h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.') : '',
     p.options.replies || p.options.ai || p.options.paid ? h('p', {}, 'Who can reply and labels do not go along. Set them on X.') : '',
     status, done, left ? h('p', { class: 'left' }, `${left} more after this`) : '');
   return say;
@@ -65,10 +70,11 @@ async function asPNG(url) {
 }
 const stills = p => navigator.clipboard?.write ? p.media.filter(m => !m.gone && m.kind === 'image' && !/\.gif$/.test(m.url)) : [];
 const intent = p => 'https://x.com/intent/tweet?text=' + encodeURIComponent(textOf('x', p));
-// Copies the first picture and opens X. A browser lets a page do both only shortly after a click, so a slow picture is not waited for.
+// A browser opens windows only shortly after a click, so a slow picture is not waited for.
+const copyFirst = (p, win, say) => Promise.race([copyPicture(stills(p)[0], win, say), new Promise(done => setTimeout(done, 2500))]);
+// Copies the first picture and opens X.
 async function goToX(p, win = window, say = toast) {
-  const m = stills(p)[0];
-  if (m) await Promise.race([copyPicture(m, win, say), new Promise(done => setTimeout(done, 2500))]);
+  if (stills(p)[0]) await copyFirst(p, win, say);
   const a = h('a', { href: intent(p), target: '_blank', rel: 'noopener' });
   if (win !== window) win.document.body.append(a); // so that the click there counts
   a.click(); // window.open is our own open() here

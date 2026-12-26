@@ -183,7 +183,9 @@ function draw() {
   $('c-first').hidden = !can || commenting;
   $('c-comment-box').hidden = !can || !commenting;
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
-  $('c-comment-on').textContent = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')));
+  const byHand = ACC.x?.hand && w.acc.includes('x'), auto = w.acc.filter(id => id !== 'x' || !byHand);
+  $('c-comment-on').textContent = [auto.length && `Added right after the post goes out on ${new Intl.ListFormat('en').format(auto.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')))}.`,
+    byHand && 'On X you add it yourself: together with the post if you post now, or once a scheduled post is out. Tapal tells you when, and copies it for you.'].filter(Boolean).join(' ');
   drawOptions();
   drawUsual();
   $('c-go').textContent = orig && orig.status === 'scheduled' ? 'Save changes' : 'Schedule';
