@@ -38,6 +38,14 @@ func (p ByHand) Publish(ctx context.Context, j post.Job) (post.Receipt, error) {
 	return p.Publisher.Publish(ctx, j)
 }
 
+// Comment is only asked for after the user put a post into the scheduler of X.
+func (p ByHand) Comment(ctx context.Context, j post.Job) error {
+	if j.Platform == "x" && j.RemoteID == "" {
+		return post.ByHand{}
+	}
+	return p.Publisher.Comment(ctx, j)
+}
+
 func (p ByHand) on(j post.Job) (bool, error) {
 	if j.Platform != "x" {
 		return false, nil

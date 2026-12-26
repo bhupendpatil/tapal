@@ -498,14 +498,16 @@ Then choose one of two ways for each post. Both open X with your text filled in.
 
 1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **…** menu.
 2. Choose **Open X**, and paste the picture there with `Cmd+V` or `Ctrl+V`.
-3. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it.
+3. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it. X starts with a time of its own, and a link cannot change that.
 4. Choose **I scheduled it on X** in Tapal. If more posts wait for X, the next one opens.
+
+A first reply cannot be scheduled with it. Tapal keeps it, and says **It is time to add your first reply on X** once the post is out.
 
 From then on, X has the post. To move or stop it, do that on X, because Tapal cannot.
 
 **At the planned time.** The post says **Post it now**, and [an alert](#getting-alerts-on-your-phone) tells you, if you have set those up. Open it, choose **Open X**, press **Post** there, then choose **I posted it** in Tapal.
 
-**Right now.** **Post now** opens X straight away. Your other platforms go out by themselves. If X does not open, your browser blocked it: choose **Open X** in Tapal.
+**Right now.** **Post now** opens X straight away. Your other platforms go out by themselves. For a first reply, choose **+** next to **Post** on X, paste the reply that Tapal copies for you, and post both together. If X does not open, your browser blocked it: choose **Open X** in Tapal.
 
 Tapal cannot press **Post** for you this way. Letting a program click through X's website instead is against X's rules, and can cost you your account. If you connect X later with the steps below, Tapal posts by itself.
 

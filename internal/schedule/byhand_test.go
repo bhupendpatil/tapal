@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bhupendpatil/tapal/internal/post"
 	"github.com/bhupendpatil/tapal/internal/schedule"
@@ -58,12 +59,23 @@ func TestByHand(t *testing.T) {
 	posts, err = r.Store.Posts()
 	r.Must(err)
 	for _, q := range posts {
-		if q.ID == ahead.ID && (q.Targets["x"].Status != store.Published || q.Targets["x"].Comment != "" || q.Targets["fb"].Status != store.Published) {
+		if q.ID == ahead.ID && (q.Targets["x"].Status != store.Published || q.Targets["x"].Comment != store.Scheduled || q.Targets["fb"].Status != store.Published) {
 			t.Errorf("ahead of time: %+v", q.Targets)
 		}
 	}
 	if len(told) != before {
 		t.Error("asked again:", told[before:])
+	}
+	// The scheduler of X takes no reply, so that comes back once the post is out.
+	r.Clock = r.Clock.Add(2 * time.Minute)
+	ticks(r, 3)
+	if len(told) != before+1 || !strings.Contains(told[before], "first reply by hand") {
+		t.Error("the reply:", told[before:])
+	}
+	r.Must(r.Store.ResolveComment(ahead.ID, "x", true))
+	ticks(r, 2)
+	if len(told) != before+1 {
+		t.Error("the reply was asked for again:", told[before:])
 	}
 	draft := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "Draft", Acc: []string{"x"}}
 	r.Must(r.Store.SavePost(draft, true))

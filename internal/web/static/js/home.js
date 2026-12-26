@@ -91,7 +91,7 @@ function todo() {
     const on = fmt(new Date(ACC[id].expires), { day: 'numeric', month: 'long' });
     return ACC[id].expires < Date.now() ? [`Your ${ACC[id].name} login has ended`, `It ended on ${on}. Nothing goes out there until you connect again.`, 'Open Settings', settings]
       : [`Your ${ACC[id].name} login ends soon`, `It ends on ${on}. Connect again before then.`, 'Open Settings', settings];
-  }), ...posts.flatMap(p => badComments(p).map(id => [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
+  }), ...posts.flatMap(p => badComments(p).map(id => handReply(p, id) ? ['It is time to add your first reply on X', p.comment, 'Add it', () => checkComment(p, id)] : [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
 }
 // Drawing again must not lose the place of someone who uses the keyboard.
 function render() {

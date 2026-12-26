@@ -111,9 +111,10 @@ function onX(p, answer, ahead, skip = !ahead) {
     all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with Cmd+V or Ctrl+V.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
       still.map((m, i) => pill(still.length > 1 ? `Copy picture ${i + 1}` : 'Copy the picture again', () => copyPicture(m))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),
-    ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon, set `, h('b', {}, when(p.date)), ', and schedule it. Only x.com in a browser has this, not the app on a phone.')
+    ahead ? h('p', {}, `${all.length ? 3 : 2}. On X, choose the calendar icon and set the time to `, h('b', {}, when(p.date)), '. X starts with a time of its own, which Tapal cannot change. Then schedule it.')
+      : p.comment ? [h('p', {}, `${all.length ? 3 : 2}. For your first reply, choose + next to Post on X, and paste it there: `, h('q', {}, p.comment)), pill('Copy the reply', () => copyText(p.comment)), h('p', {}, `${all.length ? 4 : 3}. Post both together.`)]
       : h('p', {}, `${all.length ? 3 : 2}. Press Post there.`),
-    p.comment && h('p', {}, ahead ? 'X cannot plan your first reply, so add it yourself once the post is out: ' : 'Then add this as a reply: ', h('q', {}, p.comment)),
+    ahead && p.comment && h('p', {}, 'Your first reply has to wait until the post is out. Tapal keeps it ready, and tells you when: ', h('q', {}, p.comment)),
     (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.'),
     h('p', {}, 'Done? Then tell Tapal:'), pill(ahead ? 'I scheduled it on X' : 'I posted it', answer(true)), skip && pill('Skip this one', answer(false)), cancel());
 }
@@ -128,11 +129,15 @@ function stopped(p) {
       try { apply((await api('POST', `/posts/${p.id}/resolve`, { account: id, posted: true })).state); focusPost(p); toast('Done. The rest is not sent.'); } catch (e) { tell(e); }
     }), cancel());
 }
+const handReply = (p, id) => id === 'x' && p.targets.x.comment === 'unknown' && !p.targets.x.url;
+const copyText = async text => { try { await navigator.clipboard.writeText(text); toast('Copied. Now paste it on X.'); } catch { toast('Your browser did not copy it. Select the text and copy it yourself.'); } };
 function checkComment(p, id) {
   const answer = there => async () => {
     $('sheet').close();
     try { apply((await api('POST', `/posts/${p.id}/comment`, { account: id, there })).state); focusPost(p); toast(there ? 'Marked as done.' : 'Adding the comment…'); } catch (e) { tell(e); }
   };
+  if (handReply(p, id)) return sheet('Add your first reply on X', shown({ ...p, acc: [id] }), h('p', {}, 'X has posted this by now. Copy your reply, open your post on X and paste it there.'),
+    pill('Copy the reply', () => copyText(p.comment), 'primary'), h('a', { class: 'pill', href: 'https://x.com/home', target: '_blank', rel: 'noopener' }, 'Open X'), pill('I added it', answer(true)), pill('Skip it', answer(true)), cancel());
   const unsure = p.targets[id].comment === 'unknown';
   sheet(unsure ? `Is your comment on ${ACC[id].name}?` : 'The first comment is missing', shown({ ...p, acc: [id] }),
     h('p', {}, `Your post is on ${ACC[id].name}. ${p.targets[id].commentError}`), unsure && h('p', {}, 'Look there first, so it is not added twice.'),

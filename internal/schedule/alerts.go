@@ -82,7 +82,7 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status, t.sent <> '', t.error = ? FROM targets t
+	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, p.run_at, t.status, t.comment_status, t.sent <> '', ? IN (t.error, t.comment_error) FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id
 		WHERE p.draft = 0 AND `+needsUser+` AND t.alerted <> t.status || ' ' || t.comment_status ORDER BY p.run_at, t.id`, post.ByHand{}.Error())
 	if err != nil {
@@ -108,6 +108,8 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 			what = "it is time to post this by hand, and Tapal has it ready for you"
 		case status == store.Unknown:
 			what = "the post may or may not be out, so look there first"
+		case hand:
+			what = "the post is out, and it is time to add your first reply by hand"
 		case comment == store.Failed:
 			what = "the post is out, but not its first comment"
 		}

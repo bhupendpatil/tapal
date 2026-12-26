@@ -297,6 +297,10 @@ func (s *Store) Resolve(id int64, account string, wasPosted bool) error {
 		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ?`, to, why, id, account); err != nil {
 			return err
 		}
+		if early && strings.TrimSpace(p.Comment) != "" { // x.com cannot schedule the reply, so the user hears when the post is out
+			_, err := tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = '', next_try = ? WHERE post_id = ? AND account_id = ?`, Scheduled, p.Date.Add(time.Minute).UnixMilli(), id, account)
+			return err
+		}
 		if to != Published || t.Status != Unknown || t.Hand { // by hand, the user adds the comment too
 			return nil
 		}
