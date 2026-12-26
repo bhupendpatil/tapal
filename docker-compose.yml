@@ -11,9 +11,11 @@ services:
     environment:
       TAPAL_ADDR: 0.0.0.0:8080
       TAPAL_MEDIA_ADDR: 0.0.0.0:8081
-    # Dokploy's Traefik routes the domains to app:8080 (Tapal) and app:8081 (files for Instagram and Threads), so no host port is opened.
+    # Tapal itself stays private: only the server can open this port, and Tailscale Serve brings it to your own devices.
+    ports:
+      - "127.0.0.1:8090:8080"
+    # The only public part: Dokploy's Traefik routes a domain to app:8081, where Instagram and Threads fetch files.
     expose:
-      - "8080"
       - "8081"
     volumes:
       - tapal-data:/data
