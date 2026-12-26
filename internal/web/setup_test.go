@@ -103,5 +103,5 @@ func TestSetupCheck(t *testing.T) {
 	}
 	check(`"Public address","state":"fix"`, "could not open")
 	w.Facebook = nil
-	check("FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN are missing")
+	check("META_APP_ID and META_SYSTEM_USER_TOKEN are missing")
 }

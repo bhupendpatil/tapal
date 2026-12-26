@@ -364,7 +364,7 @@ To post to your Facebook Page, you make your own Meta app and a **token** for it
 3. **Use cases:** choose **Manage everything on your Page**, then **Next**.
 4. **Business:** choose the portfolio that owns your Page. It does not have to be verified for this step. Choose **Next** until you see **Go to dashboard**, and choose that.
 5. Open **Use cases** and choose **Customize the Manage everything on your Page use case**. Choose **Add** next to each of these permissions, if it is not there already: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `pages_manage_engagement`, `pages_read_user_content` and `business_management`.
-6. Copy the **App ID** into `.env` after `FACEBOOK_APP_ID=`.
+6. Copy the **App ID** into `.env` after `META_APP_ID=`.
 
 **Make a privacy page.** Meta wants one before you publish the app. You do not need a website of your own: Meta asks for a public address that opens without a login, in every country, also for Meta's own programs. It does not say where the page has to be. A free page at Google Sites or a public GitHub repository should do, but we have not tried either with Meta. The page has to say which data your app uses, how, why, and how to get it deleted. Write what is true for you, for example:
 

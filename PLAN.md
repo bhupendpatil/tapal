@@ -293,8 +293,8 @@ TAPAL_MOCK=true              # pretend to publish
 TAPAL_ALERT_URL=             # where alerts go; a secret, so not in the database
 
 META_SYSTEM_USER_TOKEN=      # Facebook and Instagram, tried first; needs no login address
-FACEBOOK_APP_ID=             # uploads videos; also for the fallback, Facebook Login for Business
-FACEBOOK_APP_SECRET=         # only for that fallback
+META_APP_ID=                 # uploads videos; also for the fallback, Facebook Login for Business
+META_APP_SECRET=             # only for that fallback
 THREADS_APP_ID=
 THREADS_APP_SECRET=
 LINKEDIN_CLIENT_ID=          # personal profile

@@ -281,7 +281,7 @@ func (w *Web) connectMeta(account string) func(http.ResponseWriter, *http.Reques
 			return err
 		}
 		if w.Facebook == nil {
-			return userError{"Add FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN to .env, then restart Tapal. The guide shows how to get them."}
+			return userError{"Add META_APP_ID and META_SYSTEM_USER_TOKEN to .env, then restart Tapal. The guide shows how to get them."}
 		}
 		if w.Vault == nil {
 			return noKey

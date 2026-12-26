@@ -28,7 +28,7 @@ type platform struct {
 }
 
 func (w *Web) platforms() []platform {
-	fb := platform{account: "fb", name: "Facebook", title: "Facebook Page", keys: "FACEBOOK_APP_ID and META_SYSTEM_USER_TOKEN", connect: "Your keys are there. Go back and choose Connect Facebook."}
+	fb := platform{account: "fb", name: "Facebook", title: "Facebook Page", keys: "META_APP_ID and META_SYSTEM_USER_TOKEN", connect: "Your keys are there. Go back and choose Connect Facebook."}
 	ig := platform{account: "ig", name: "Instagram", title: "Instagram", keys: fb.keys, connect: "Your keys are there. Go back and choose Connect Instagram."}
 	if w.Facebook != nil {
 		fb.check, ig.check = w.Facebook.Check, w.Facebook.Instagram().Check

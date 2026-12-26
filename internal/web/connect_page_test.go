@@ -31,7 +31,7 @@ func TestConnectFacebook(t *testing.T) {
 		t.Fatal("open without a login:", rec.Code)
 	}
 	c.login("correct horse")
-	c.want(c.do("POST", path, `{}`), 400, "FACEBOOK_APP_ID")
+	c.want(c.do("POST", path, `{}`), 400, "META_APP_ID")
 	w.Facebook = meta.New("77", "SYSTEM-TOKEN")
 	w.Facebook.API = fake.URL
 	c.want(c.do("POST", path, `{}`), 400, "tapal key")

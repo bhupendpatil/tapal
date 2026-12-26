@@ -117,7 +117,7 @@ func serve(dir string) error {
 		page = linkedin.NewPage(id, secret)
 	}
 	var fb *meta.App
-	if id, token := os.Getenv("FACEBOOK_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
+	if id, token := os.Getenv("META_APP_ID"), os.Getenv("META_SYSTEM_USER_TOKEN"); id != "" && token != "" {
 		fb = meta.New(id, token)
 	}
 	var th *meta.Threads
