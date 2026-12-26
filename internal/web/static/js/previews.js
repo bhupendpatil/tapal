@@ -4,8 +4,9 @@
 const ICON = {
   heart: 'M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.300a4.100 4.100 0 0 1 7.500 2.500C19.500 15.400 12 20 12 20z',
   thumb: 'M7 11v9H4v-9zm0 0 4-8c2 0 3 1.300 2.600 3L13 9h6l-1.600 11H7',
-  talk: 'M4 5h16v11H10l-5 4v-4H4z',
+  talk: 'M12 4a8 8 0 1 0 4.200 14.800L20 20l-1.200-3.600A8 8 0 0 0 12 4z',
   again: 'm4 9 3-3 3 3M7 6v9a3 3 0 0 0 3 3h3m7-3-3 3-3-3m3 3V9a3 3 0 0 0-3-3h-3',
+  share: 'm13 5 7 6-7 6v-4c-5 0-8 1.500-9 5 0-5 3-9 9-9.500z',
   send: 'M4 11 20 4l-6 16-3-7z',
 };
 function icon(name) {
@@ -25,11 +26,24 @@ const swipes = (id, o, list) => linked(id) && !!o?.carousel && slides(list);
 const covers = id => id !== 'th' && id !== 'x'; // the platforms that take a cover for a video
 const REPLIERS = { following: 'Only people you follow can reply', followers: 'Only your followers can reply', mentioned: 'Only people you mention can reply', verified: 'Only verified accounts can reply' };
 const takesAI = (id, o, list) => id === 'th' || id === 'x' || (id === 'ig' ? o?.kind !== 'story' : id === 'fb' && (o?.kind === 'reel' || o?.kind === 'story' && list[0]?.kind === 'video'));
+// Instagram shows a picture whole, from 4:5 to 1.91:1, and gives all files of a post the shape of the first one.
+const shapes = new Map(); // by address, so a preview that is drawn again does not jump
+function shaped(id, box, list) {
+  const m = list[0], el = box.querySelector('img, video'), lone = m.kind === 'video' && list.length === 1;
+  const put = () => shapes.has(m.url) && box.style.setProperty('--shape', id === 'ig' ? Math.min(1.91, Math.max(lone ? 9 / 16 : .8, shapes.get(m.url))) : shapes.get(m.url));
+  el?.addEventListener(m.kind === 'video' ? 'loadedmetadata' : 'load', () => {
+    const wide = el.naturalWidth || el.videoWidth, high = el.naturalHeight || el.videoHeight;
+    if (wide && high) { shapes.set(m.url, wide / high); put(); }
+  });
+  put();
+  return box;
+}
 function shots(id, list, alt, options) {
   if (!list.length) return id === 'ig' && h('div', { class: 'shots blank' }, 'Your photo or video goes here');
   const slide = ['ig', 'th'].includes(id) && list.length > 1 || swipes(id, options, list), shown = slide ? list : list.slice(0, 4);
-  return h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
+  const box = h('div', { class: `shots ${slide ? 'slide' : 'n' + shown.length}`, tabindex: slide ? '0' : null, role: 'group', 'aria-label': `${list.length} attached` },
     shown.map((m, i) => h('div', {}, m.kind === 'video' ? h('video', { src: m.url, poster: covers(id) && files.get(options?.cover)?.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m)), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
+  return slide || id === 'ig' ? shaped(id, box, list) : box;
 }
 // How much of a text that is too long still fits.
 function fitting(id, text) {
@@ -48,7 +62,7 @@ function onePost(id, text, list, date, alt, comment, options, part = '') {
   const kind = kindOf(id, options);
   const a = ACC[id], over = size(id, text) > a.limit, fits = over ? fitting(id, text) : text.length;
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
-  const words = h('p', { class: text ? 'say' : 'say none' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
+  const words = h('p', { class: !text ? 'say none' : text.length <= 85 && !text.includes('\n') ? 'say short' : 'say' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
   const ai = options?.ai && takesAI(id, options, list) && 'AI label';
   const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt, options);
   if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, ['Story', ai].filter(Boolean).join(' · '))), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
@@ -57,7 +71,7 @@ function onePost(id, text, list, date, alt, comment, options, part = '') {
   const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
   const who = REPLIERS[options?.replies] && h('small', {}, REPLIERS[options.replies]);
   const body = {
-    fb: () => [head([time, 'Public', ai].filter(Boolean).join(' · ')), words, media, row(['thumb', 'Like'], ['talk', 'Comment'], ['send', 'Share'])],
+    fb: () => [head([time, 'Public', ai].filter(Boolean).join(' · ')), words, media, row(['thumb'], ['talk'], ['share'])],
     ig: () => [head([options?.paid && 'Paid partnership', ai].filter(Boolean).join(' · ')), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
     th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, [topic + ' ' + time, ai].filter(Boolean).join(' · '))), words, media, who, row(['heart'], ['talk'], ['again'], ['send']))],
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, [` ${a.who}`, time, options?.paid && 'Paid partnership', ai].filter(Boolean).join(' · '))), words, media, who, row(['talk'], ['again'], ['heart'], ['send']))],

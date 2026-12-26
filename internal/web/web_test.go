@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/bhupendpatil/tapal/internal/post"
+	"github.com/bhupendpatil/tapal/internal/public"
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
@@ -91,6 +92,59 @@ func TestLiveModeNeedsAConnection(t *testing.T) {
 	c.want(c.do("POST", "/posts", body), 200, "")
 	connect(time.Now().Add(-time.Minute))
 	c.want(c.do("POST", "/posts", body), 400, "login has ended")
+}
+
+func TestNeedsAddress(t *testing.T) {
+	image, video := post.File{Kind: "image"}, post.File{Kind: "video"}
+	for _, x := range []struct {
+		platform string
+		o        post.Options
+		files    []post.File
+		want     bool
+	}{
+		{"ig", post.Options{}, []post.File{image}, true},
+		{"ig", post.Options{Kind: "story"}, []post.File{image}, true},
+		{"ig", post.Options{}, []post.File{video, image}, true},
+		{"ig", post.Options{}, []post.File{video}, false},
+		{"ig", post.Options{}, []post.File{video, video}, false},
+		{"ig", post.Options{Cover: 3}, []post.File{video}, true},
+		{"ig", post.Options{ReelsOnly: true}, []post.File{video}, true},
+		{"ig", post.Options{Kind: "reel", Paid: true}, []post.File{video}, true},
+		{"ig", post.Options{Kind: "story", Cover: 3}, []post.File{video}, false},
+		{"th", post.Options{}, []post.File{video}, true},
+		{"th", post.Options{}, nil, false},
+		{"fb", post.Options{}, []post.File{image}, false},
+	} {
+		if got := needsAddress(x.platform, x.o, x.files); got != x.want {
+			t.Errorf("%s %+v %v: got %v", x.platform, x.o, x.files, got)
+		}
+	}
+
+	c, w := newClient(t)
+	if err := store.AddAccounts(w.Store); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Store.DB.Exec(`UPDATE accounts SET expires_at = ? WHERE id = 'th'`, time.Now().Add(time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Store.DB.Exec(`INSERT INTO media (id, name, kind, file, size) VALUES (1, 'a', 'video', 'a.mp4', 1)`); err != nil {
+		t.Fatal(err)
+	}
+	c.login("correct horse")
+	body := func(rest string) string {
+		return strings.Replace(postJSON(time.Hour, "hi", rest), `"fb"`, `"th"`, 1)
+	}
+	c.want(c.do("POST", "/posts", body(`,"media":[1]`)), 200, "") // practising needs none
+	w.Live = true
+	c.want(c.do("POST", "/posts", body(`,"media":[1]`)), 400, "Threads fetches these files from a public address")
+	c.want(c.do("POST", "/posts", body(`,"media":[1],"draft":true`)), 200, "")
+	c.want(c.do("POST", "/posts", body("")), 200, "")
+	links, err := public.New("https://files.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Links = links
+	c.want(c.do("POST", "/posts", body(`,"media":[1]`)), 200, "")
 }
 
 func TestXLimit(t *testing.T) {

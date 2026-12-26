@@ -70,7 +70,7 @@ main { padding-top: .25rem; padding-bottom: 6rem; }
 .card { position: relative; display: flex; gap: 1.1rem; background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); padding: .8rem; margin-bottom: .9rem; }
 .card[draggable=true] { cursor: grab; }
 .card.dragging { opacity: .4; }
-.card .pic { width: 6.5rem; height: 6.5rem; flex: none; }
+.card .pic { width: 6.5rem; height: 6.5rem; flex: none; object-fit: contain; } /* whole, as a cut heading looks wrong */
 .pic { border-radius: var(--r-s); object-fit: cover; background: var(--soft); display: grid; place-items: center; font-weight: 800; color: var(--muted); }
 .card .open { color: inherit; text-decoration: none; flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: .45rem; text-align: left; padding: .35rem 2.75rem .35rem .2rem; border-radius: var(--r-s); }
 .card .open::after { content: ""; position: absolute; inset: 0; border-radius: var(--r); }
@@ -226,6 +226,9 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .reply strong { display: block; font-size: .85rem; }
 .icon { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .pv-ig .face { width: 2.1rem; height: 2.1rem; }
+/* Facebook writes a few words alone in large letters. */
+.pv-fb .short:not(:has(~ .shots)) { font-size: 1.6rem; line-height: 1.25; }
+.pv-fb .acts { justify-content: flex-start; gap: 1.75rem; color: var(--ink); }
 .pv-ig .acts { justify-content: flex-start; gap: 1rem; border: 0; margin: 0; padding: .75rem 1rem .4rem; color: var(--ink); }
 .pv-ig .cap { display: block; padding: 0 1rem .5rem; }
 .pv-ig small.cap { padding-bottom: 1rem; }
@@ -241,16 +244,19 @@ legend { font-size: 1.15rem; font-weight: 800; padding: 0; margin-bottom: .5rem;
 .shots { display: grid; gap: 2px; overflow: hidden; background: var(--soft); }
 .shots > div { position: relative; min-width: 0; }
 .shots .pic, .shots video { display: block; width: 100%; height: 100%; border-radius: 0; object-fit: cover; }
-.shots.n1 .pic, .shots.n1 video { height: auto; max-height: 30rem; }
+.shots.n1 .pic, .shots.n1 video { height: auto; max-height: 46rem; object-fit: contain; }
 .shots.n2, .shots.n3, .shots.n4 { grid-template-columns: 1fr 1fr; aspect-ratio: 4/3; }
 .shots.n2 > div, .shots.n3 > div, .shots.n4 > div { min-height: 0; }
 .shots.n3 > :first-child { grid-row: span 2; }
 .shots .plus { position: absolute; inset: 0; display: grid; place-items: center; background: #0008; color: #fff; font-size: 1.6rem; }
-.pv-ig .n1 > div, .shots.blank { aspect-ratio: 1; }
-.pv-ig .n1 .pic, .pv-ig .n1 video { height: 100%; max-height: none; }
+.pv-ig .n1 > div { aspect-ratio: var(--shape, 1); }
+.shots.blank { aspect-ratio: 1; }
+.pv-ig .n1 .pic, .pv-ig .n1 video { height: 100%; max-height: none; object-fit: cover; }
 .shots.blank { place-items: center; color: var(--muted); font-weight: 600; }
 .shots.slide { grid-auto-flow: column; grid-auto-columns: 90%; overflow-x: auto; scroll-snap-type: x mandatory; }
-.shots.slide > div { aspect-ratio: 1; scroll-snap-align: start; }
+.shots.slide > div { aspect-ratio: var(--shape, 1); scroll-snap-align: start; }
+/* as in the PDF that Tapal makes of the photos */
+.pv-li .slide .pic { background: #fff; object-fit: contain; }
 .pic.pdf { align-content: center; justify-items: center; gap: .2rem; padding: .5rem; text-align: center; overflow: hidden; }
 .pic.pdf b { padding: .1rem .5rem; border-radius: .4rem; background: var(--main); color: var(--on-main); font-size: .85rem; }
 .pic.pdf small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }

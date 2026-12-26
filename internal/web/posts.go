@@ -189,6 +189,7 @@ func (w *Web) checkLimits(p *post.Post) error {
 			return err
 		}
 		var cost int64 // on X
+		fetched := false
 		for i, part := range p.Parts(acc, platform) {
 			files, err := w.Store.Files(w.MediaDir, part.Media)
 			if err != nil {
@@ -204,6 +205,7 @@ func (w *Web) checkLimits(p *post.Post) error {
 			if why := media.Problem(platform, &q, part.Text, files); why != "" {
 				return userError{where + why}
 			}
+			fetched = fetched || needsAddress(platform, p.Options, files)
 			alts := 0
 			for _, f := range files {
 				if f.Kind == "image" && strings.TrimSpace(p.Alt[f.ID]) != "" {
@@ -225,6 +227,10 @@ func (w *Web) checkLimits(p *post.Post) error {
 		if expires < time.Now().UnixMilli() {
 			return userError{"Your " + media.Platforms[platform].Name + " login has ended. Connect again in Settings first."}
 		}
+		if fetched && w.Links == nil {
+			name := media.Platforms[platform].Name
+			return userError{name + " fetches these files from a public address, and that is not set up yet. The guide shows how. Until then, leave " + name + " out."}
+		}
 		if platform != "x" {
 			continue
 		}
@@ -236,4 +242,17 @@ func (w *Web) checkLimits(p *post.Post) error {
 		}
 	}
 	return nil
+}
+
+// needsAddress tells whether the platform fetches one of the files itself. Prepare in the meta package shares the same ones.
+func needsAddress(platform string, o post.Options, files []post.File) bool {
+	switch {
+	case platform == "th":
+		return len(files) > 0
+	case platform != "ig":
+		return false
+	case len(files) == 1 && files[0].Kind == "video":
+		return o.Kind != "story" && (o.ReelsOnly || o.Paid || o.Cover != 0)
+	}
+	return slices.ContainsFunc(files, func(f post.File) bool { return f.Kind == "image" })
 }
