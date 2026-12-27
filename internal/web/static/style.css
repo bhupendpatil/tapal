@@ -15,6 +15,7 @@
   --go: light-dark(#2a1600, #ffc93c); --on-go: light-dark(#fff3d8, #2a1600);
   --warn: light-dark(#ffd8cc, #642417);
   --warn-ink: light-dark(#7a1f0b, #ffd9cd);
+  --on: #c2570c; --off: #8f7c5e; /* a switch, behind its white knob */
   --check: light-dark(#b45f00, #e0973a); /* a question for the user, not a failure */
   --fb: #2563eb; --ig: #d1256b; --th: #7c3aed; --x: light-dark(#38302e, #6f6560); --li: #0e7490; --lp: #15803d;
   --r: 1.25rem; --r-s: .9rem;
@@ -55,8 +56,8 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav #write:hover { filter: brightness(1.15); }
 #nav .theme { margin-top: auto; }
 .theme { white-space: nowrap; }
-.theme::after { content: ""; box-sizing: border-box; flex: none; width: 2.2rem; height: 1.3rem; margin-left: auto; border: 2px solid var(--muted); border-radius: 9rem; background: radial-gradient(closest-side, var(--muted) 92%, transparent) .12rem 50% / .8rem .8rem no-repeat; transition: background-position .15s; }
-.theme[aria-checked=true]::after { border-color: var(--go); background-color: var(--go); background-image: radial-gradient(closest-side, var(--on-go) 92%, transparent); background-position-x: calc(100% - .12rem); }
+.theme::after { content: ""; box-sizing: border-box; flex: none; width: 2.6rem; height: 1.5rem; margin-left: auto; border: 2px solid var(--off); border-radius: 9rem; background: radial-gradient(closest-side, #fff calc(100% - 1px), transparent) 0 50% / calc(1.5rem - 4px) 100% no-repeat var(--off); transition: background-position .2s ease-out; }
+.theme[aria-checked=true]::after { border-color: var(--on); background-color: var(--on); background-position-x: 100%; }
 .pill.theme { display: flex; align-items: center; gap: .6rem; }
 @media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
   .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
