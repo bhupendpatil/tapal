@@ -156,7 +156,7 @@ UI rules:
 
 - Every error says what happened and how to fix it: "LinkedIn login expired. Reconnect", not "Error 401".
 - Everything works on a phone, with a keyboard and with a screen reader. Dragging always has a non-drag alternative.
-- Light and dark mode follow the system setting until the Dark mode switch in the menu says otherwise. The choice is kept in that browser.
+- Light and dark mode follow the system setting until the Light / Dark switch in the menu says otherwise. The choice is kept in that browser.
 - Keyboard shortcuts for new post, save and schedule.
 - Can be put on a phone's home screen like an app. iPhones with iOS 26 do this over plain http too; Chrome on Android gives it its own window only over https. No service worker: installing does not need one, and a cache could show old data.
 - No loading screens: the page arrives with its posts already inside it.

@@ -15,7 +15,6 @@
   --go: light-dark(#2a1600, #ffc93c); --on-go: light-dark(#fff3d8, #2a1600);
   --warn: light-dark(#ffd8cc, #642417);
   --warn-ink: light-dark(#7a1f0b, #ffd9cd);
-  --on: #c2570c; --off: #8f7c5e; /* a switch, behind its white knob */
   --check: light-dark(#b45f00, #e0973a); /* a question for the user, not a failure */
   --fb: #2563eb; --ig: #d1256b; --th: #7c3aed; --x: light-dark(#38302e, #6f6560); --li: #0e7490; --lp: #15803d;
   --r: 1.25rem; --r-s: .9rem;
@@ -55,9 +54,15 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
 #nav .theme { margin-top: auto; }
+#nav .theme { justify-content: center; }
 .theme { white-space: nowrap; }
-.theme::after { content: ""; box-sizing: border-box; flex: none; width: 2.6rem; height: 1.5rem; margin-left: auto; border: 2px solid var(--off); border-radius: 9rem; background: radial-gradient(closest-side, #fff calc(100% - 1px), transparent) 0 50% / calc(1.5rem - 4px) 100% no-repeat var(--off); transition: background-position .2s ease-out; }
-.theme[aria-checked=true]::after { border-color: var(--on); background-color: var(--on); background-position-x: 100%; }
+.theme span { width: 2.75rem; color: var(--muted); font-weight: 500; } .theme span:first-child { text-align: right; } /* one width, so the switch stays in place when the bold word changes */
+.theme:not([aria-checked=true]) span:first-child, .theme[aria-checked=true] span:last-child { color: var(--ink); font-weight: 800; }
+/* a small sky: the sun by day, the moon and stars by night */
+.theme i { position: relative; flex: none; width: 3.25rem; height: 1.75rem; border-radius: 9rem; background: radial-gradient(circle at 74% 28%, #fff 2.5px, transparent 3px), radial-gradient(circle at 62% 50%, #fff 1px, transparent 1.5px), linear-gradient(#5480e4, #6f97f0); }
+.theme i::before { content: ""; position: absolute; top: .25rem; left: .25rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; transition: transform .2s ease-out; }
+.theme[aria-checked=true] i { background: radial-gradient(circle at 20% 34%, #fff 1.5px, transparent 2px), radial-gradient(circle at 36% 66%, #fff 1px, transparent 1.5px), radial-gradient(circle at 42% 26%, #fff 1px, transparent 1.5px), linear-gradient(#333f86, #4d5cb0); }
+.theme[aria-checked=true] i::before { transform: translateX(1.5rem); background: radial-gradient(circle at 34% 36%, #d8c79a 2.5px, transparent 3px), radial-gradient(circle at 64% 66%, #d8c79a 2px, transparent 2.5px), #fff3d0; }
 .pill.theme { display: flex; align-items: center; gap: .6rem; }
 @media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
   .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
@@ -65,7 +70,7 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
   .folded #nav .brand { padding: 0 .25rem; } .folded #nav .brand b { display: none; }
   .folded #nav :is(button, a) { justify-content: center; padding: 0; }
   .folded #nav [data-icon] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .folded .theme::after { display: none; }
+  .folded #nav .theme span { display: none; }
   .folded #fold .icon { scale: -1 1; }
 }
 .shell main { width: 100%; max-width: 84rem; padding: 1.5rem 1.75rem 5rem; }
@@ -557,7 +562,6 @@ a.pill.primary { color: var(--on-go); }
 @media (forced-colors: active) {
   :is(#nav [aria-current], #c-steps [aria-current], .seg [aria-pressed=true], #c-mode [aria-pressed=true], .acc[aria-pressed=true], .days .day[aria-pressed=true], .tabs [aria-pressed=true]):not(:focus-visible) { outline: 3px solid Highlight; outline-offset: -3px; }
   #month .day:not(.picked) { border-color: Canvas; } #month .picked { border-color: Highlight; }
-  .theme::after { forced-color-adjust: none; border-color: ButtonText; background-image: radial-gradient(closest-side, ButtonText 92%, transparent); }
-  .theme[aria-checked=true]::after { border-color: Highlight; background-color: Highlight; background-image: radial-gradient(closest-side, HighlightText 92%, transparent); }
+  .theme i { forced-color-adjust: none; } /* its colours carry the meaning */
   #c-text, .part textarea, .time input { border: 1px solid; }
 }

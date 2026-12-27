@@ -41,10 +41,10 @@ Your post now shows under its day in the **Calendar**, marked **Planned**. When 
 | **Settings** | Usual posting times, time zone, alerts, saved texts, and **Check setup** |
 | **Import** | Bring in posts you prepared in folders |
 | **Guide** | This page |
-| **Dark mode** | Switch between light and dark |
+| **Light** / **Dark** | Switch between light and dark |
 | **Hide menu** | Make the menu narrow, so that only its icons are left |
 
-On a phone, the menu is a bar at the bottom. **Dark mode**, **Guide** and **Log out** are at the top of **Settings** there. **Import** is only on a computer.
+On a phone, the menu is a bar at the bottom. The **Light** / **Dark** switch, **Guide** and **Log out** are at the top of **Settings** there. **Import** is only on a computer.
 
 **Practice mode** shows at the top until you [post for real](#posting-for-real). Until you connect an account, the ones you see are samples. After that, only connected accounts are offered.
 
@@ -733,7 +733,7 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 
 **Do I need a website or a domain?** Not for Tapal. Meta wants a public privacy page, which can be a single page anywhere: see [Preparing Facebook](#preparing-facebook). LinkedIn wants your organisation's website before you can post to a company Page.
 
-**Can I change between light and dark?** Yes, with **Dark mode** in the menu, or on a phone at the top of **Settings**. Each browser remembers its own choice. Until you change it, Tapal looks the way your computer or phone is set.
+**Can I change between light and dark?** Yes, with the **Light** / **Dark** switch in the menu, or on a phone at the top of **Settings**. Each browser remembers its own choice. Until you change it, Tapal looks the way your computer or phone is set.
 
 #### Logging in and starting
 
