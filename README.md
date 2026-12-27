@@ -8,11 +8,11 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 
 ![The calendar: a line at the top says what goes out next, with the week and its posts below it](docs/images/home.png)
 
-> **Early version.** There is no finished download yet, so for now you [build it yourself](#build-it-yourself) with three commands, or [run it on Dokploy](#run-it-on-dokploy). Tapal starts in **practice mode**, where it only pretends to post. Posting for real is built for every platform above, and it is new, so [start with a small post](GUIDE.md#posting-for-real).
+> **Early version.** There is no finished download yet, so for now you [build it yourself](#build-it-yourself) with three commands, or [run it on Dokploy](#run-it-on-dokploy). Tapal starts in **practice mode**, where it only pretends to post. Posting for real is built for every platform above, and it is new, so [start with a small post](GUIDE.md#posting-for-real). YouTube is the newest, and has not been tried with a real channel yet.
 
 ## Contents
 
-- **[What it does](#what-it-does)**
+- **[What it does](#what-it-does):** [What you can post where](#what-you-can-post-where)
 - **[Install it on your computer](#install-it-on-your-computer):** [Build it yourself](#build-it-yourself) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [After that](#after-that) · [Start it by itself](#start-it-by-itself)
 - **[Run it all the time](#run-it-all-the-time):** [On Dokploy](#run-it-on-dokploy) · [On a server](#run-it-on-a-server)
 - **[Settings](#settings):** [Make your own `.env`](#make-your-own-env) · [Settings in `.env`](#settings-in-env) · [The secret key](#the-secret-key)
@@ -29,9 +29,9 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 
 - One question at a time: where, what and when. Or everything on one page
 - One post for several platforms, with a preview for each, and a separate version where one needs other words
-- Photos, videos, GIFs and PDFs, plus Reels, Stories and LinkedIn swipe carousels
+- Photos, videos, GIFs and PDFs, plus Reels, Stories, YouTube videos and Shorts, and LinkedIn swipe carousels
 - Threads on Threads and X, with a button that splits a long text
-- Alt text, first comments, video covers, saved texts, topics, who can reply, and AI and paid partnership labels
+- Alt text, first comments, video covers, saved texts, topics, who can see it or reply, and AI and paid partnership labels
 - Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 
 **Easy to plan**
@@ -59,7 +59,23 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 - Backup and restore with one command
 - For one person, with one password
 
+### What you can post where
+
+| Platform | What Tapal posts there | Good to know |
+|---|---|---|
+| **Facebook Page** | Text, photos, videos, Reels, Stories | Pages only, not personal profiles |
+| **Instagram** | Photos, videos, carousels, Reels, Stories | Needs a Business or Creator account, and an address where Instagram can fetch your files |
+| **Threads** | Text, photos, videos, threads of several posts | Needs such an address too, for photos and videos |
+| **X** | Text, photos, videos, GIFs, threads of several posts | Free if you press **Post** yourself |
+| **YouTube** | One video with a title, text and cover. Public, unlisted or private | Upright or square videos of up to 3 minutes become Shorts |
+| **LinkedIn profile** | Text, photos, videos, PDFs, swipe carousels | You need a LinkedIn Page to make the app |
+| **LinkedIn Page** | The same as the profile | LinkedIn has to approve your app first |
+
+For each platform, you make your own app there and give Tapal its keys. The [guide](GUIDE.md#posting-for-real) goes through it step by step, and says what each one costs. The [limits](GUIDE.md#what-each-platform-takes) for texts and files are there too.
+
 **X, for free or by itself.** Tapal can open X with your text filled in, and you schedule it there or press **Post**. That is free. Or Tapal posts there by itself, which X charges for, with a monthly limit that you set. [The guide compares the two](GUIDE.md#preparing-x).
+
+**YouTube, on time.** Tapal uploads your video as private up to an hour early, and makes it visible at the time you picked. [The guide](GUIDE.md#preparing-youtube) shows how to connect your channel.
 
 ## Install it on your computer
 
@@ -293,7 +309,7 @@ Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with
 
 | Name | What it does |
 |---|---|
-| `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in |
+| `TAPAL_BASE_URL` | Only for a server with its own `https://` address: that address, for example `https://tapal.example.ts.net`. Platforms send you back there after you log in. If you change it, change the return address in your apps at Threads, X, YouTube and LinkedIn too |
 | `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram and Threads fetch your files, and where Tapal waits for it. Leave them as they are if the internet reaches Tapal itself at `TAPAL_BASE_URL`: that address is then used. Otherwise the [guide](GUIDE.md#a-public-address-for-files) shows how to make one |
 | `TAPAL_ALERT_URL` | Where Tapal sends a message when a post fails or a login ends. Empty is off. The [guide](GUIDE.md#getting-alerts-on-your-phone) shows how |
 
