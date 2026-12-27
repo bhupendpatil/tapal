@@ -53,8 +53,9 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
 #nav .theme { margin-top: auto; }
-.theme::after { content: ""; flex: none; width: 2.4rem; height: 1.4rem; margin-left: auto; border-radius: 9rem; background: radial-gradient(circle at .7rem, var(--card) .48rem, transparent .52rem) var(--muted); }
-.theme[aria-checked=true]::after { background: radial-gradient(circle at 1.7rem, var(--on-go) .48rem, transparent .52rem) var(--go); }
+.theme { white-space: nowrap; }
+.theme::after { content: ""; box-sizing: border-box; flex: none; width: 2.2rem; height: 1.3rem; margin-left: auto; border: 2px solid var(--muted); border-radius: 9rem; background: radial-gradient(closest-side, var(--muted) 92%, transparent) .12rem 50% / .8rem .8rem no-repeat; transition: background-position .15s; }
+.theme[aria-checked=true]::after { border-color: var(--go); background-color: var(--go); background-image: radial-gradient(closest-side, var(--on-go) 92%, transparent); background-position-x: calc(100% - .12rem); }
 .pill.theme { display: flex; align-items: center; gap: .6rem; }
 @media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
   .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
