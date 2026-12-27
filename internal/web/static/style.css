@@ -51,13 +51,17 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav [aria-current] { background: light-dark(#fff, #4d3a1b); }
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
-#import { margin-top: auto; }
+#nav .theme { margin-top: auto; }
+.theme::after { content: ""; flex: none; width: 2.4rem; height: 1.4rem; margin-left: auto; border-radius: 9rem; background: radial-gradient(circle at .7rem, var(--card) .48rem, transparent .52rem) var(--muted); }
+.theme[aria-checked=true]::after { background: radial-gradient(circle at 1.7rem, var(--on-go) .48rem, transparent .52rem) var(--go); }
+.pill.theme { display: flex; align-items: center; gap: .6rem; }
 @media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
   .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
   .folded #nav { padding: 1.25rem .75rem; }
   .folded #nav .brand { padding: 0 .25rem; } .folded #nav .brand b { display: none; }
   .folded #nav :is(button, a) { justify-content: center; padding: 0; }
   .folded #nav [data-icon] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .folded .theme::after { display: none; }
   .folded #fold .icon { scale: -1 1; }
 }
 .shell main { width: 100%; max-width: 84rem; padding: 1.5rem 1.75rem 5rem; }
@@ -65,15 +69,21 @@ h1 { font-size: clamp(1.9rem, 3.6vw, 3.1rem); font-weight: 850; line-height: 1.0
 h1:focus { outline: none; }
 #head { margin-bottom: 1.75rem; }
 #head p { margin-top: .75rem; color: var(--muted); }
-.hero { display: flex; align-items: center; justify-content: space-between; gap: 2rem; padding: 1.75rem; border-radius: 1.75rem; background: var(--soft); }
-.hero > div { min-width: 0; }
-.hero p { max-width: 38rem; font-size: 1.1rem; }
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.25rem 1.4rem; border-radius: 1.4rem; background: var(--soft); }
+.hero > div { flex: 1; min-width: 0; }
+.hero h1 { font-size: 1.6rem; }
+#head.hero p { max-width: 38rem; margin-top: .35rem; text-wrap: pretty; }
 .slim { padding: 1rem 1.4rem; } .slim h1 { font-size: 1.35rem; letter-spacing: -.01em; } .hero.slim :is(p, .pic) { display: none; } .slim .doing { margin-top: .6rem; }
 .hero .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .doing { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.25rem; }
 #sheet > a.link { display: inline-flex; align-items: center; }
-.hero .pill { min-height: 3rem; padding: 0 1.4rem; font-size: 1.05rem; box-shadow: none; }
-.hero > .pic { flex: none; width: 13rem; height: 13rem; border-radius: 1.4rem; }
+.hero .pill { min-height: 2.75rem; padding: 0 1.2rem; box-shadow: none; }
+.hero > .pic { flex: none; width: 7rem; height: 7rem; border-radius: 1rem; }
+@media (min-width: 64rem) { /* wide enough: the buttons sit beside the words */
+  .hero > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.5rem; }
+  .hero > div > * { grid-column: 1; } .hero > div > .doing { grid-area: 1 / 2 / span 3; align-self: center; margin-top: 0; }
+  .hero.slim > div { align-items: center; } .hero.slim > div > .doing { grid-row: 1; }
+}
 .hint a { color: var(--main); font-weight: 700; }
 .hint { margin-bottom: 1rem; padding: .6rem 1.1rem; border: 1px dashed var(--muted); border-radius: var(--r-s); }
 .seg { display: flex; gap: .25rem; padding: .25rem; border-radius: 9rem; background: var(--soft); }
@@ -400,7 +410,7 @@ summary { font-weight: 700; cursor: pointer; }
 #sheet h2 { font-size: 1.4rem; }
 #sheet-h:focus { outline: none; }
 #sheet .pill { width: 100%; }
-#sheet .shots.n1 .pic, #sheet .shots video { max-height: 12rem; } #sheet .shots .pic { object-fit: contain; }
+#sheet .shots.n1 .pic, #sheet .shots video, #sheet .pv-ig .shots > div { max-height: 12rem; } #sheet .shots .pic { object-fit: contain; }
 #sheet .pill.warn { background: var(--warn); }
 #sheet a.pill { justify-content: center; }
 #sheet .seg { padding: .25rem; }
@@ -464,7 +474,7 @@ summary { font-weight: 700; cursor: pointer; }
   .shell { display: block; }
   /* The menu becomes a bar at the bottom, where a thumb reaches. */
   #nav { position: fixed; z-index: 5; top: auto; bottom: 0; left: 0; right: 0; flex-direction: row; align-items: stretch; gap: 0; height: auto; padding: .3rem .3rem calc(.3rem + env(safe-area-inset-bottom)); overflow: visible; }
-  #nav :is(.brand, #fold, #import, form, a) { display: none; }
+  #nav :is(.brand, .theme, #fold, #import, form, a) { display: none; }
   #nav button { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: .1rem; min-height: 3.4rem; padding: 0; border-radius: var(--r-s); font-size: .75rem; }
   #nav #write { order: 0; min-height: 3.4rem; margin: 0; border-radius: var(--r-s); font-size: .75rem; }
   .shell main { padding: 1rem 1rem 7rem; }
@@ -484,7 +494,7 @@ summary { font-weight: 700; cursor: pointer; }
   #composer footer { flex-wrap: wrap; gap: .5rem; padding: .6rem 1rem; } #composer footer .pill { min-height: 3rem; padding: 0 .9rem; } #c-plan { flex: 1 0 100%; font-size: .9rem; } #c-go, #c-next { flex: 1; }
   #c-acc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .acc, #composer:not([data-step="0"]) .acc { gap: .5rem; padding: .4rem .5rem; font-size: .92rem; } #composer:not([data-step="0"]) .acc span { width: 2rem; height: 2rem; font-size: 1rem; }
-  .phone { display: flex; margin-bottom: 1rem; }
+  .phone { display: flex; flex-wrap: wrap; margin-bottom: 1rem; }
   #c-text { min-height: 9rem; font-size: 1.2rem; padding: 1.1rem; }
 }
 

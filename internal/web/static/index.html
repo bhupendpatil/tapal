@@ -8,8 +8,9 @@
 <link rel="icon" href="/app/icon.svg">
 <link rel="apple-touch-icon" href="/app/icon-apple-180.png">
 <link rel="manifest" href="/app/manifest.json">
-<meta name="theme-color" content="#ffc93c" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#241a0c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffc93c" media="(prefers-color-scheme: light)" data-for="light">
+<meta name="theme-color" content="#241a0c" media="(prefers-color-scheme: dark)" data-for="dark">
+<script src="/js/theme.js"></script>
 </head>
 <body>
 <div class="shell">
@@ -21,6 +22,7 @@
   <button type="button" data-go="accounts" data-icon="person">Accounts</button>
   <button type="button" data-go="settings" data-icon="sliders">Settings</button>
   <a href="/guide" data-icon="help">Guide</a>
+  <button class="theme" type="button" role="switch" data-icon="moon">Dark mode</button>
   <button id="import" type="button" data-icon="folder">Import</button>
   <input id="import-dir" type="file" webkitdirectory hidden>
   <button id="fold" type="button" data-icon="menu">Hide menu</button>

@@ -407,7 +407,7 @@ function leave() {
 $('composer').addEventListener('cancel', e => { if (e.target === $('composer')) { e.preventDefault(); leave(); } }); // a file picker sends one too
 $('c-close').onclick = leave;
 addEventListener('popstate', () => { if (!$('composer').open) return; leave(); if ($('composer').open) history.pushState({ writing: true }, ''); });
-new ResizeObserver(([e]) => $('composer').style.setProperty('--foot', `${e.target.offsetHeight}px`)).observe($('composer').querySelector('footer')); // what must stay clear of it
+new ResizeObserver(([e]) => e.target.offsetHeight && $('composer').style.setProperty('--foot', `${e.target.offsetHeight}px`)).observe($('composer').querySelector('footer')); // what must stay clear of it
 $('c-text').oninput = e => { w.text = e.target.value; changed(); };
 $('c-comment').oninput = e => { w.comment = e.target.value; changed(); };
 $('c-first').onclick = () => { commenting = true; draw(); $('c-comment').focus(); };

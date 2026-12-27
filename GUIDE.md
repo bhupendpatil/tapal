@@ -730,4 +730,6 @@ Files are uploaded up to an hour before the post goes out, and stay hidden until
 
 **It says the post was changed somewhere else.** It is open in another tab or on another device. Close the window and open the post again, so nobody's work is lost.
 
+**Can I change between light and dark?** Yes, with **Dark mode** in the menu, or on a phone at the top of **Settings**. Each browser remembers its own choice. Until you change it, Tapal looks the way your computer or phone is set.
+
 **The times look wrong.** The calendar uses the time zone of the computer you are looking at. Usual times and imports use the one in **Settings**.

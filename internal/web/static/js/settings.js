@@ -139,7 +139,7 @@ const alertsTab = () => [h('p', {}, alerts ? '✓ Alerts are on. Tapal writes to
 const otherTab = () => [h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', savedSheet),
   h('h3', {}, 'Does everything work?'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
   !ACC.x.hand && xSection()];
-const settingsPage = () => [h('form', { class: 'phone', method: 'post', action: '/logout' }, h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out')), // the menu has no room for them on a phone
+const settingsPage = () => [h('form', { class: 'phone', method: 'post', action: '/logout' }, h('button', { type: 'button', class: 'pill theme', role: 'switch', 'aria-checked': String(isDark()) }, 'Dark mode'), h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out')), // the menu has no room for them on a phone
   ...[['Usual posting times', timesTab], ['Alerts', alertsTab], ['Tools', otherTab]].map(([name, body]) => h('section', { class: 'box' }, h('h2', {}, name), body()))];
 // Where every way to connect ends.
 function settings() {

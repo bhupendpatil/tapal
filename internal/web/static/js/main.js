@@ -2,6 +2,7 @@
 // Starts the page. Loaded last.
 
 for (const el of document.querySelectorAll('[data-icon]')) el.replaceChildren(icon(el.dataset.icon), h('span', {}, el.textContent));
+paint(); // the switch in the menu is on the page now
 // The menu can be folded to its icons, and stays that way.
 function fold(on) {
   document.body.classList.toggle('folded', on);
