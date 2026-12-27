@@ -68,7 +68,7 @@ function check(p) {
   const part = chains(id) && p.more.length > 0 && `part ${partsOut(p, id) + 1}`;
   sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
-    h('a', { class: 'pill', href: SITE[id], target: '_blank', rel: 'noopener' }, `Open ${where}`), pill('Yes, it is there', answer(true)), pill('No, it is not there', answer(false)), cancel());
+    h('a', { class: 'pill primary', href: SITE[id], target: '_blank', rel: 'noopener' }, `Open ${where}`), pill('Yes, it is there', answer(true)), pill('No, it is not there', answer(false)), cancel());
 }
 // A chain that stopped after some of its parts.
 function stopped(p) {

@@ -71,7 +71,7 @@ function cards(d, list = on(d)) {
 const halfway = p => (p.status === 'failed' || p.status === 'missed') && begun(p);
 const handed = p => p.status === 'unknown' && p.targets[p.acc.find(id => p.targets[id].status === 'unknown')].hand;
 const ahead = p => p.status === 'published' && p.date - now() > 6e4; // only the scheduler of X has a post before its time; "Post now" is a few seconds ahead
-const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (BAD.includes(p.status) ? 'bad' : { published: 'good', scheduled: 'plain' }[p.status] || '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : ahead(p) ? 'Scheduled on X' : TAG[p.status]);
+const tagOf = p => TAG[p.status] && h('span', { class: 'tag ' + (p.status === 'unknown' ? 'check' : BAD.includes(p.status) ? 'bad' : { published: 'good', scheduled: 'plain' }[p.status] || '') }, halfway(p) ? 'Partly posted' : handed(p) ? 'Post it now' : ahead(p) ? 'Scheduled on X' : TAG[p.status]);
 const kindFor = p => p.acc.map(id => kindOf(id, p.options)).find(Boolean);
 function ideaCard(idea, list) {
   const cover = list.find(p => p.media[0]?.kind === 'image' && !p.media[0].gone)?.media[0] || files.get(list.find(p => p.options.cover)?.options.cover) || list.find(p => p.media[0])?.media[0];
@@ -92,16 +92,16 @@ const badComments = p => p.acc.filter(id => ['failed', 'unknown'].includes(p.tar
 function todo() {
   return [...posts.filter(p => BAD.includes(p.status)).map(p => {
     const why = Object.values(p.targets).find(t => t.status === p.status).error;
-    if (handed(p)) return ['It is time to post this on X', p.text, 'Post it', () => check(p)];
-    if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p)];
+    if (handed(p)) return ['It is time to post this on X', p.text, 'Post it', () => check(p), true];
+    if (p.status === 'unknown') return [`This may already be on ${which(p, 'unknown')}`, p.text, 'Check it', () => check(p), true];
     if (halfway(p)) return [`Only part of this went out on ${ACC[begun(p)].name}`, `${p.text} ${p.targets[begun(p)].error}`, 'Sort it out', () => stopped(p)];
     if (p.status === 'failed') return [`This did not go out on ${which(p, 'failed')}`, `${p.text} ${why}`, 'Fix it', closing(() => compose(p, p))];
     return ['This post was missed', `${p.text} ${why}`, 'Pick a new time', () => mover(p)];
   }), ...Object.keys(ACC).filter(id => ACC[id].expires && ACC[id].expires < Date.now() + 7 * 864e5).map(id => {
     const on = fmt(new Date(ACC[id].expires), { day: 'numeric', month: 'long' });
     return ACC[id].expires < Date.now() ? [`Your ${ACC[id].name} login has ended`, `It ended on ${on}. Nothing goes out there until you connect again.`, 'Open Accounts', settings]
-      : [`Your ${ACC[id].name} login ends soon`, `It ends on ${on}. Connect again before then.`, 'Open Accounts', settings];
-  }), ...posts.flatMap(p => badComments(p).map(id => handReply(p, id) ? ['It is time to add your first reply on X', p.comment, 'Add it', () => checkComment(p, id)] : [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id)]))];
+      : [`Your ${ACC[id].name} login ends soon`, `It ends on ${on}. Connect again before then.`, 'Open Accounts', settings, true];
+  }), ...posts.flatMap(p => badComments(p).map(id => handReply(p, id) ? ['It is time to add your first reply on X', p.comment, 'Add it', () => checkComment(p, id), true] : [p.targets[id].comment === 'unknown' ? `The first comment may be missing on ${ACC[id].name}` : `The first comment is missing on ${ACC[id].name}`, `${p.comment} ${p.targets[id].commentError}`, 'Sort it out', () => checkComment(p, id), p.targets[id].comment === 'unknown']))];
 }
 // Drawing again must not lose the place of someone who uses the keyboard.
 function render() {
@@ -136,7 +136,8 @@ function hero() {
     h('p', { class: 'words' }, p.text && `“${p.text}”`), h('p', {}, auto.length > 0 && `It goes to ${list(auto)} by itself. `, hand.length > 0 && `On ${list(hand)}, you post it yourself, and Tapal helps you. `, more > 0 && `${more} more ${more === 1 ? 'is' : 'are'} planned after it.`)),
     h('div', { class: 'doing' }, pill('See or change it', () => open(p), 'primary'), pill('More', () => menu(p)))), p.media[0]?.kind === 'image' && !p.media[0].gone && pic(p.media[0])].filter(Boolean);
 }
-const todoList = list => list.map(([t, d, l, run]) => h('div', { class: 'todo' }, h('div', {}, h('strong', {}, t), h('p', { class: 'quote' }, d)), pill(l, run)));
+// ask: a question or a reminder, not a failure.
+const todoList = list => list.map(([t, d, l, run, ask]) => h('div', { class: ask ? 'todo ask' : 'todo' }, h('div', {}, h('strong', {}, t), h('p', { class: 'quote' }, d)), pill(l, run)));
 function drawNeeds() {
   const all = calendar() ? todo() : [], few = 3;
   $('needs').replaceChildren(...(all.length ? [h('h2', {}, 'Needs you'), ...todoList(all.slice(0, few)), all.length > few && pill(`Show all ${all.length}`, () => sheet('Needs you', todoList(todo()), cancel()))].filter(Boolean) : []));

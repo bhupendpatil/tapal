@@ -116,7 +116,7 @@ const account = id => sheet(titleOf(id), id in DOOR ? login(id) : meta(id), h('a
 const accountsPage = () => [h('ul', { class: 'rows' }, Object.keys(ACC).map(id => {
   const { expires, who, hand } = ACC[id], ended = expires && expires < Date.now();
   return h('li', {}, h('button', { type: 'button', onclick: () => account(id) }, badge(id), h('span', {}, h('b', {}, titleOf(id)), h('small', {}, ended ? 'The login has ended' : expires ? who : hand ? 'You post by hand, for free' : 'Not connected')),
-    h('span', { class: `tag ${ended ? 'bad' : expires || hand ? 'good' : ''}` }, ended ? 'Connect again' : expires ? '✓ Connected' : hand ? '✓ By hand' : 'Connect')));
+    h('span', { class: `tag ${ended ? 'bad' : expires || hand ? 'good' : 'do'}` }, ended ? 'Connect again' : expires ? '✓ Connected' : hand ? '✓ By hand' : 'Connect')));
 }))];
 // Every change here is kept right away, one after another.
 let keeping = Promise.resolve();

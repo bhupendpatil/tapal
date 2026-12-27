@@ -105,6 +105,7 @@ async function floatOnX(p) {
     const win = await documentPictureInPicture.requestWindow({ width: 360, height: 680 }), d = win.document;
     d.documentElement.lang = 'en';
     d.title = 'Tapal for X';
+    d.documentElement.style.colorScheme = document.documentElement.style.colorScheme; // the Dark mode switch counts here too
     const css = new win.CSSStyleSheet();
     css.replaceSync([...document.styleSheets[0].cssRules].map(r => r.cssText).join('\n')); // at once, without loading it again
     d.adoptedStyleSheets = [css];
