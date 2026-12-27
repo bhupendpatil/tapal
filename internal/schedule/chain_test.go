@@ -241,10 +241,10 @@ func TestChainHalfwayCannotBeSplitOff(t *testing.T) {
 	}
 	r.Must(r.Store.SavePost(p, false))
 	ticks(r, 3)
-	if _, err := r.Store.SplitPost(p.ID, "th"); !errors.Is(err, store.ErrPartOut) {
+	if _, err := r.Store.SplitPost(p.ID, "th", r.Clock); !errors.Is(err, store.ErrPartOut) {
 		t.Fatal("a copy would send the first part again:", err)
 	}
-	if _, err := r.Store.SplitPost(p.ID, "fb"); err != nil {
+	if _, err := r.Store.SplitPost(p.ID, "fb", r.Clock); err != nil {
 		t.Fatal(err)
 	}
 }

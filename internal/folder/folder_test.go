@@ -178,3 +178,12 @@ func TestReadIdeaForYouTube(t *testing.T) {
 		t.Errorf("without a title of its own: %q", p.Title)
 	}
 }
+
+func TestTitleWithoutQuotes(t *testing.T) {
+	for in, want := range map[string]string{"Title: Our menu": "Our menu", "**Title:** Our menu": "Our menu", "- Title: “Our menu”": "Our menu", "The Title: of it all": "spring", "> Title: in the post": "spring"} {
+		_, got := readTestIdea(t, "2027-01-15-spring", map[string]string{"youtube/caption.md": in + "\n\n> Come", "youtube/film.mp4": ""})
+		if got["yt"].Title != want {
+			t.Errorf("%q: got %q, want %q", in, got["yt"].Title, want)
+		}
+	}
+}

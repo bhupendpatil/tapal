@@ -13,6 +13,7 @@ function apply({ live: real, zone: home, accounts, media, ideas: names, posts: l
   remind = told;
   $('practice').hidden = live;
   zone = home || hereZone();
+  zoneKnown = !!home;
   for (const a of accounts) if (ACC[a.id]) { ACC[a.id].who = a.name; ACC[a.id].usual = a.usual; ACC[a.id].expires = a.expires; ACC[a.id].hand = a.hand; }
   files = new Map(media.map(m => [m.id, m]));
   ideas = new Map(names.map(i => [i.id, i]));

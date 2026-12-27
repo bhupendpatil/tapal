@@ -1,6 +1,6 @@
 # Tapal plan
 
-Last updated: 2026-12-22. Phase 1 is in progress. API facts, with a source for each, are in `docs/api/`. Items marked **(test)** are not settled by the platforms' docs and must be tried with a real account before the feature is promised.
+Last updated: 2026-12-27. Phases 1 to 6 are built, and YouTube of phase 7. Real tests are under way. API facts, with a source for each, are in `docs/api/`. Items marked **(test)** are not settled by the platforms' docs and must be tried with a real account before the feature is promised.
 
 ## 1. What it is
 
@@ -115,6 +115,7 @@ Shown only when that platform is picked, behind "More options".
 | Threads | Topic, who can reply, AI label |
 | LinkedIn | Photos as a swipe carousel, PDF or carousel title (required), who can see it, no reshares, video cover |
 | X | Who can reply, AI label, paid label |
+| YouTube | Title (required), who can see it, made for kids, video cover, AI label, paid label |
 | Later, if someone asks | Collaborators, polls, link cards, LinkedIn video captions, Threads spoilers |
 
 Left out: native drafts and native scheduling (Tapal does this), locations and tagging by ID (need lookups or review), GIF search, quote posts (X sells them only to enterprises), communities, ghost posts, reshares.
@@ -123,8 +124,8 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 
 ### Scheduling
 
-- Exact time, usual time, the next free slot in a queue, or now, with a few seconds to undo
-- Recurring posts
+- Exact time, usual time, or now, with a few seconds to undo
+- Not built: the next free slot in a queue, and recurring posts
 - Calendar with drag to reschedule, plus a list view
 
 ### Reliability
@@ -140,7 +141,7 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 - `tapal backup` and `tapal restore`
 - X cost per post, **including the first reply**, and a monthly cap, kept in Tapal's own ledger because X's usage endpoint does not report spending
 - Mock mode
-- Small REST API for creating and listing posts
+- Not built: a small REST API for creating and listing posts
 
 ## 4. Screens and UI
 
@@ -243,7 +244,7 @@ Timeouts, dropped connections and every 5xx from the **publish** request become 
 
 The first version of these rules was tried on a real month of 131 platform folders and got only 36 right. These rules answer what went wrong, and that month stays the test. `internal/folder` reads folders this way, and Import adds the chosen ideas as drafts.
 
-- **Folders:** `facebook`, `instagram`, `threads`, `linkedin`, `linkedin-page`, `x`. Others are listed as ignored.
+- **Folders:** `facebook`, `instagram`, `threads`, `linkedin`, `linkedin-page`, `x`, `youtube`. Others are listed as ignored.
 - **Caption:** the first block of quoted lines (`>`), including empty lines inside it. Without quotes, everything before the first heading.
 - **Company page:** a heading that starts with "Company page" starts a separate LinkedIn Page post with the same files. With no caption before that heading, there is no profile post. The two are never joined.
 - **First comment or reply:** any bold label containing "comment" or "reply".
@@ -287,7 +288,6 @@ The database has a version number. A new Tapal upgrades older data on start; an 
 ```
 TAPAL_PASSWORD=
 TAPAL_SECRET_KEY=            # encrypts tokens; 32 random bytes. Empty = Tapal makes its own, in secret.key in the data folder
-TAPAL_API_TOKEN=             # empty = API off
 TAPAL_ADDR=127.0.0.1:8080    # dashboard
 TAPAL_MEDIA_ADDR=127.0.0.1:8081
 TAPAL_BASE_URL=              # HTTPS address of the dashboard, used for logins
@@ -307,6 +307,8 @@ LINKEDIN_PAGE_CLIENT_ID=     # company Page, must be a separate app
 LINKEDIN_PAGE_CLIENT_SECRET=
 X_CLIENT_ID=
 X_CLIENT_SECRET=
+YOUTUBE_CLIENT_ID=
+YOUTUBE_CLIENT_SECRET=
 ```
 
 Each user creates their own developer apps. A platform with empty keys is shown as "not set up".
@@ -324,6 +326,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
   |---|---|---|
   | LinkedIn | `http://localhost:8080/connect/linkedin` (not `127.0.0.1`) | HTTPS through Tailscale Serve |
   | X | `http://127.0.0.1:8080` (not `localhost`) | HTTPS through Tailscale Serve |
+  | YouTube | `http://localhost:8080/connect/youtube` | HTTPS through Tailscale Serve |
   | Threads | HTTPS only, so the user copies the address over | HTTPS through Tailscale Serve **(test)** |
   | Facebook, Instagram | None with a system user token; otherwise HTTPS | HTTPS through Tailscale Serve **(test)** |
 
@@ -338,11 +341,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 
 Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and JS, embedded in the binary. Another dependency needs a strong reason.
 
-The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it. Still to come:
-
-```
-internal/x    a Publisher, as in internal/post/publisher.go; see internal/meta
-```
+The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it.
 
 Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
 
@@ -404,7 +403,7 @@ Left: nothing.
 
 ### Phase 7, in order
 
-1. **YouTube, built** (`internal/youtube`): connecting with a login that Tapal keeps alive, one video with a title, text and cover, who can see it, made for kids, AI and paid labels, first comment. The video is uploaded as private and resumed after a break; at the planned time only its visibility changes, so nothing goes out twice and an unclear answer always gets settled. Since 2 November 2026 Google no longer keeps videos of unverified apps private. **Left, all needing a real channel:** that a video really becomes public, whether subscribers are notified, the cover of a Short, and whether Google asks for a home page before the app can be published. Tags, category, playlists and subtitles are not built.
+1. **YouTube, built** (`internal/youtube`): connecting with a login that Tapal keeps alive, one video with a title, text and cover, who can see it, made for kids, AI and paid labels, first comment. The video is uploaded as private and resumed after a break; at the planned time only its visibility changes, so nothing goes out twice and an unclear answer always gets settled. Since 2 November 2026 Google no longer keeps videos of unverified apps private. **Left, all needing a real channel:** that a video really becomes public, whether subscribers are notified, the cover of a Short, whether YouTube turns down a second upload of the same file as a duplicate while a private copy from an earlier try is still there, and whether Google asks for a home page before the app can be published. Tags, category, playlists and subtitles are not built.
 
 ### Phase 6, in order
 

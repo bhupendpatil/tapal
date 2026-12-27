@@ -160,6 +160,17 @@ func TestRemindWhereThereAreComments(t *testing.T) {
 	r.want(0)
 	r.want(time.Hour, one("X"))
 
+	// Nor does a YouTube video that is made for kids or only for the user.
+	for _, o := range []post.Options{{Kids: true}, {Visible: "private"}} {
+		o.Title = "x"
+		r.Must(r.Store.SavePost(&post.Post{Date: r.Clock, Text: "x", Acc: []string{"yt"}, Options: o}, false))
+		r.want(0)
+		r.want(time.Hour)
+	}
+	r.Must(r.Store.SavePost(&post.Post{Date: r.Clock, Text: "x", Acc: []string{"yt"}, Options: post.Options{Title: "x", Visible: "unlisted"}}, false))
+	r.want(0)
+	r.want(time.Hour, one("YouTube"))
+
 	// What went out counts, not what the post was turned into afterwards.
 	p = &post.Post{Date: r.Clock, Text: "x", Acc: []string{"fb"}}
 	r.Must(r.Store.SavePost(p, false))

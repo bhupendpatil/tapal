@@ -74,7 +74,7 @@ func TestSplitDropsHiddenParts(t *testing.T) {
 	for acc, want := range map[string]int{"th": 1, "fb": 0, "x": 0} {
 		p := &post.Post{Date: r.Clock.AddDate(0, 0, 1), Text: "One", More: []post.Part{{Text: "Two", Media: []int64{}}}, Acc: []string{"th", "x", "fb"}}
 		r.Must(r.Store.SavePost(p, false))
-		id, err := r.Store.SplitPost(p.ID, acc)
+		id, err := r.Store.SplitPost(p.ID, acc, r.Clock)
 		r.Must(err)
 		posts, err := r.Store.Posts()
 		r.Must(err)

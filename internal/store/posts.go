@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -356,7 +358,7 @@ func (s *Store) ResolveComment(id int64, account string, isThere bool) error {
 
 // SplitPost gives one account its own copy of the post, in the same idea, and takes it off the
 // original. Nothing else about the original changes. It returns the copy's id.
-func (s *Store) SplitPost(id int64, account string) (int64, error) {
+func (s *Store) SplitPost(id int64, account string, now time.Time) (int64, error) {
 	var made int64
 	err := s.tx(func(tx *sql.Tx) error {
 		statuses, err := editable(tx, id)
@@ -414,15 +416,43 @@ func (s *Store) SplitPost(id int64, account string) (int64, error) {
 		if platform != "th" && !(platform == "x" && hand) {
 			p.More = nil // it cannot send parts, and nobody would see them there
 		}
+		// The same goes for the original, which would fail on X if nobody else there takes the parts.
+		if _, err := tx.Exec(`UPDATE posts SET more = '[]' WHERE id = ? AND NOT EXISTS (SELECT 1 FROM targets t JOIN accounts a ON a.id = t.account_id
+			WHERE t.post_id = posts.id AND (a.platform = 'th' OR a.platform = 'x' AND ?))`, id, hand); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`DELETE FROM post_media WHERE post_id = ? AND part > 0 AND EXISTS (SELECT 1 FROM posts WHERE id = post_id AND more = '[]')`, id); err != nil {
+			return err
+		}
 		p.ID, p.Revision, p.Acc, p.Per = 0, 0, []string{account}, nil
-		// One that failed or was missed waits as a draft, so splitting never sends anything.
-		if err := savePost(tx, p, isDraft || statuses[account] != Scheduled); err != nil {
+		// One that failed, was missed or waits for another try is a draft, so splitting never sends anything.
+		if err := savePost(tx, p, isDraft || statuses[account] != Scheduled || p.Date.Before(now)); err != nil {
 			return err
 		}
 		made = p.ID
 		return nil
 	})
 	return made, err
+}
+
+// Touch keeps the files of a post for another day, so that undoing a delete still finds them.
+func (s *Store) Touch(mediaDir string, id int64) error {
+	rows, err := s.DB.Query(`SELECT file FROM media WHERE gone = 0 AND id IN (SELECT media_id FROM post_media WHERE post_id = ?)`, id)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	now := time.Now()
+	for rows.Next() {
+		var file string
+		if err := rows.Scan(&file); err != nil {
+			return err
+		}
+		if err := os.Chtimes(filepath.Join(mediaDir, file), now, now); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return rows.Err()
 }
 
 func findPost(tx *sql.Tx, id int64) (*post.Post, error) {

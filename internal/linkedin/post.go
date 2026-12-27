@@ -342,9 +342,9 @@ func (e refused) Unwrap() error {
 	case e.status == http.StatusUnprocessableEntity && strings.Contains(strings.ToLower(e.reason), "duplicate"):
 		return nil // the post it copies may be this one, after an answer that got lost, so the user looks
 	case e.status == http.StatusForbidden && e.page:
-		return post.Rejected{Reason: "LinkedIn did not allow this. Check that you are still an admin of the Page, then connect again in Settings. (" + e.reason + ")"}
+		return post.Rejected{Reason: "LinkedIn did not allow this. Check that you are still an admin of the Page, then connect again in Accounts. (" + e.reason + ")"}
 	case e.status == http.StatusForbidden:
-		return post.Rejected{Reason: "LinkedIn did not allow this. Check that your LinkedIn app still has \"Share on LinkedIn\", then connect again in Settings. (" + e.reason + ")"}
+		return post.Rejected{Reason: "LinkedIn did not allow this. Check that your LinkedIn app still has \"Share on LinkedIn\", then connect again in Accounts. (" + e.reason + ")"}
 	case e.status >= 400 && e.status < 500 && e.status != http.StatusRequestTimeout && e.status != http.StatusConflict:
 		return post.Rejected{Reason: "LinkedIn refused this: " + e.reason}
 	}

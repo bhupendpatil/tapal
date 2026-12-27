@@ -25,12 +25,13 @@ const LOGIN = {
   expired: id => `That login took too long or was already used. Connect ${DOOR[id].on} again.`,
   other: id => `That is a different ${DOOR[id].on} ${DOOR[id].what}. Disconnect ${ACC[id].who} first.`,
   none: id => id === 'lp' ? 'This LinkedIn account may not post to any Page. Log in as an admin of your Page.' : `${DOOR[id].on} did not give every permission. Connect again, and allow everything it asks for.`,
-  failed: id => `${DOOR[id].on} could not be connected. Try again. Tapal's log has the details.`,
+  failed: id => `${DOOR[id].on} could not be connected. ${id === 'yt' ? 'Check that YouTube Data API v3 is turned on for your app at Google, and that this Google account has a channel. Then try' : 'Try'} again. Tapal's log has the details.`,
 };
 // Keys that are missing are explained in a window that stays, as a message would be gone before it is read.
 function cannot(id, e) {
   if (!e.message.includes('.env')) return tell(e);
   const on = DOOR[id]?.on || ACC[id].name;
+  if (!/^(Add|Run) /.test(e.message)) return sheet(`${on} is not connected`, h('p', {}, e.message), h('a', { class: 'link', href: `/guide#preparing-${HELP[id]}` }, 'Help with this step'), pill('Back', () => account(id), 'primary'));
   sheet(`${on} needs a one-time setup first`, h('p', {}, `Tapal posts with your own key from ${on}, so nobody else stands in between. You make the key once, and it takes some time. Whoever installed Tapal can do it for you.`),
     h('a', { class: 'pill primary', href: `/guide#preparing-${HELP[id]}` }, 'Show me the steps'), h('details', {}, h('summary', {}, 'What exactly is missing'), h('p', { class: 'quote' }, e.message)), pill('Back', () => account(id)));
 }

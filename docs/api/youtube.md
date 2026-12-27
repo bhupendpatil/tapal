@@ -39,7 +39,7 @@ No live API call was made. Everything comes from reading docs.
 ## Uploading
 
 - **[C]** `POST /upload/youtube/v3/videos?uploadType=resumable`, then `PUT` to the address in `Location`. After a break, a `PUT` with `Content-Range: bytes */SIZE` answers 308 with what has arrived, or 201 with the video if everything has. 404 means that the address is over.
-- **[C]** Title: 100 characters. Description: 5,000 characters. Neither takes `<` or `>`. Files up to 256 GB.
+- **[C]** Title: 100 characters. Description: 5,000 characters (VIDEO, in English and Norwegian; an entry of 2014 in LOG still said bytes). Neither takes `<` or `>`. Files up to 256 GB.
 - **[C]** In an update, `embeddable` and `publicStatsViewable` turn off when left out, so Tapal sends the whole status.
 - **[C]** Without `paidProductPlacementDetails`, nothing is declared, so Tapal always sends it.
 - **[C]** Covers: JPEG or PNG, up to 50 MB, for channels with a confirmed phone number. For a Short only once YouTube has processed the video.

@@ -101,6 +101,8 @@ func (s *Scheduler) commentsDue(since time.Time) ([]string, []mark, error) {
 	rows, err := s.Store.DB.Query(`SELECT t.id, a.platform, t.attempt_at FROM targets t JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id
 		WHERE t.status = ? AND t.reminded = 0 AND t.attempt_at >= ? AND t.attempt_at <= ? AND NOT (a.platform IN ('fb', 'ig')
 			AND coalesce(CASE WHEN t.sent <> '' THEN json_extract(t.sent, '$.options.kind') ELSE json_extract(p.options, '$.kind') END, '') = 'story')
+		AND NOT (a.platform = 'yt' AND (coalesce(json_extract(CASE WHEN t.sent <> '' THEN t.sent ELSE json_object('options', json(p.options)) END, '$.options.kids'), 0)
+			OR coalesce(json_extract(CASE WHEN t.sent <> '' THEN t.sent ELSE json_object('options', json(p.options)) END, '$.options.visible'), '') = 'private'))
 		ORDER BY t.attempt_at, t.id`, store.Published, from.UnixMilli(), due.Add(together).UnixMilli())
 	if err != nil {
 		return nil, nil, err

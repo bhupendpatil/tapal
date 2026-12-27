@@ -59,7 +59,7 @@ function compose(from = {}, post = null) {
   $('composer').scrollTop = 0;
   begun(orig) ? ($('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part')).focus() : stageFocus();
 }
-const blank = v => !v.text.trim() && !v.more.some(p => p.text.trim() || p.media.length) && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
+const blank = v => !v.text.trim() && !v.options.title?.trim() && !v.options.topic?.trim() && !v.more.some(p => p.text.trim() || p.media.length) && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
 const drafting = () => !orig || orig.status === 'draft';
 function changed() {
   dirty = true;
@@ -82,7 +82,7 @@ function quarter() {
 function drawUsual() {
   const times = new Map();
   for (const id of w.acc) { const t = usualOn(id, key(w.date)); if (t && t > now() && hm(t) !== hm(w.date)) times.set(+t, [...(times.get(+t) || []), ACC[id].name]); }
-  $('c-usual').replaceChildren(...[...times].map(([t, names]) => link(`Usual for ${new Intl.ListFormat('en').format(names)}: ${clock(new Date(t))}`, () => { w.date = new Date(t); drawWhen(); changed(); $('c-when').querySelector('input').focus(); })),
+  $('c-usual').replaceChildren(...[...times].map(([t, names]) => link(`Usual for ${new Intl.ListFormat('en').format(names)}: ${clock(new Date(t))}`, () => { w.date = new Date(t); untimed = false; drawWhen(); changed(); $('c-when').querySelector('input').focus(); })),
     ...(ACC.x?.hand && w.acc.includes('x') && !w.more.length && w.date.getMinutes() % 15 ? [quarter()] : []),
     ...(awayOn(w.date) ? [h('span', {}, `Shown in this computer's time zone. In ${place(zone)} it is ${w.date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: zone })}.`)] : []));
 }
@@ -93,7 +93,14 @@ function autosave(mine = w) {
     let note = '', saved = !mine.done;
     const n = edits;
     if (!mine.done && (mine.id || !blank(mine))) {
-      try { const p = await save(mine, { draft: true }); mine.id = p.id; mine.revision = p.revision; if (w === mine) orig = p; note = 'Draft saved'; } catch (e) { saved = false; note = 'Not saved. ' + e.message; }
+      const keep = async () => { const p = await save(mine, { draft: true }); mine.id = p.id; mine.revision = p.revision; if (w === mine) orig = p; note = 'Draft saved'; };
+      try {
+        await keep().catch(e => { // deleted in another window, but someone is still writing here
+          if (!mine.id || !/no longer exists/.test(e.message)) throw e;
+          mine.id = mine.revision = 0;
+          return keep();
+        });
+      } catch (e) { saved = false; note = 'Not saved. ' + e.message; }
     }
     if (w === mine && n === edits) $('c-saved').textContent = note; // a newer change has its own save coming
     return saved;
@@ -325,10 +332,10 @@ function look() {
   $('c-cost').className = over && 'issue';
   $('c-cost').textContent = `X charges about ${usd(cost)} for this${[textOf('x'), w.comment].some(hasLink) ? ', mostly for the link' : [textOf('x'), w.comment].some(t => MAYBE_LINK.test(t)) ? ', because X may take a word with a dot in it for a link' : ''}. ${over}`;
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
-  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), w.options, w.date.toDateString(), blank(w)]);
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), { ...w.options, title: !!w.options.title?.trim() }, w.date.toDateString(), blank(w)]);
   if (w.acc.length && box.dataset.key === key) {
-    const fresh = postView(view, face(view, w)[0], [], w.date, {}, face(view, w)[1], w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
-    for (const part of ['.say', '.reply']) { const now = all(fresh, part); all(box, part).forEach((el, i) => el?.replaceWith(now[i])); }
+    const fresh = postView(view, face(view, w)[0], w.media, w.date, {}, face(view, w)[1], w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
+    for (const part of ['.say', '.reply', '.doc']) { const now = all(fresh, part); all(box, part).forEach((el, i) => now[i] && el?.replaceWith(now[i])); }
     return;
   }
   box.dataset.key = w.acc.length ? key : '';
@@ -370,8 +377,10 @@ async function commit(options) {
       await shut;
     }
     return p;
-  } catch (e) { tell(e); } finally { busy = false; }
+  } catch (e) { tell(e); if (drafting()) autosave(mine); } finally { busy = false; }
 }
+// Enter in a small field would schedule the post before it is finished.
+$('composer').querySelector('form').onkeydown = e => { if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault(); };
 $('composer').querySelector('form').onsubmit = e => { e.preventDefault(); step && step < 3 ? next() : schedule(); };
 async function schedule() {
   if (!ready(true)) return;

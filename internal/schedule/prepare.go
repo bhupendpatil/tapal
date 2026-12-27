@@ -28,7 +28,10 @@ func (s *Scheduler) prepare(id int64) {
 	// Every save names the revision, so work on an old version of the post is thrown away.
 	const mine = ` WHERE id = ? AND post_id = ? AND prep = 'preparing' AND prep_revision = ?`
 	job.Keep = func(state string) error {
-		if !s.save(id, `UPDATE targets SET prep_state = ?`+mine, state, id, job.Post, job.Revision) {
+		// Not saved again later, because a newer state may be there by then.
+		if saved, err := s.exec(`UPDATE targets SET prep_state = ?`+mine, state, id, job.Post, job.Revision); err != nil {
+			return err
+		} else if !saved {
 			return post.ErrChanged
 		}
 		return nil

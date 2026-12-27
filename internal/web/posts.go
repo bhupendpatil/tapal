@@ -1,7 +1,9 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"slices"
 	"strings"
@@ -68,6 +70,13 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 		files = append(files, part.Media...)
 	}
 	if p.Options.Cover != 0 {
+		var kind string
+		if err := w.Store.DB.QueryRow(`SELECT coalesce((SELECT kind FROM media WHERE id = ?), '')`, p.Options.Cover).Scan(&kind); err != nil {
+			return err
+		}
+		if kind != "image" && kind != "" {
+			return userError{"A cover has to be a picture."}
+		}
 		files = append(files, p.Options.Cover)
 	}
 	for _, id := range files {
@@ -118,7 +127,7 @@ func (w *Web) splitPost(rw http.ResponseWriter, r *http.Request) error {
 	if err := readJSON(rw, r, &in); err != nil {
 		return err
 	}
-	if id, err = w.Store.SplitPost(id, in.Account); err != nil {
+	if id, err = w.Store.SplitPost(id, in.Account, time.Now()); err != nil {
 		return err
 	}
 	return w.reply(rw, id)
@@ -130,6 +139,9 @@ func (w *Web) deletePost(rw http.ResponseWriter, r *http.Request) error {
 	id, err := pathID(r)
 	if err != nil {
 		return err
+	}
+	if err := w.Store.Touch(w.MediaDir, id); err != nil {
+		log.Printf("keeping the files of a deleted post: %v", err)
 	}
 	if err := w.Store.DeletePost(id); err != nil {
 		return err
@@ -189,6 +201,11 @@ const maxParts = 25
 
 // checkLimits asks every platform that has not had this post yet.
 func (w *Web) checkLimits(p *post.Post) error {
+	picked, err := json.Marshal(p.Acc)
+	if err != nil {
+		return err
+	}
+	accounts := string(picked)
 	for _, acc := range p.Acc {
 		var platform string
 		if err := w.Store.DB.QueryRow(`SELECT coalesce((SELECT platform FROM accounts WHERE id = ?
@@ -205,6 +222,15 @@ func (w *Web) checkLimits(p *post.Post) error {
 			}
 			if hand {
 				parts = append(parts, p.More...)
+			} else if len(p.More) > 0 {
+				var threads bool
+				if err := w.Store.DB.QueryRow(`SELECT EXISTS (SELECT 1 FROM accounts WHERE platform = 'th' AND (id IN (SELECT value FROM json_each(?)) OR id IN (SELECT account_id FROM targets WHERE post_id = ? AND status = ?)))`,
+					accounts, p.ID, store.Published).Scan(&threads); err != nil {
+					return err
+				}
+				if !threads {
+					return userError{"Tapal posts threads on X only by hand. Remove the other parts, or pick Threads as well."}
+				}
 			}
 		}
 		for i, part := range parts {
@@ -245,7 +271,7 @@ func (w *Web) checkLimits(p *post.Post) error {
 			return userError{media.Platforms[platform].Name + " is not connected, so this cannot go out there. Leave it out for now."}
 		}
 		if expires < time.Now().UnixMilli() {
-			return userError{"Your " + media.Platforms[platform].Name + " login has ended. Connect again in Settings first."}
+			return userError{"Your " + media.Platforms[platform].Name + " login has ended. Connect again in Accounts first."}
 		}
 		if fetched && w.Links == nil {
 			name := media.Platforms[platform].Name

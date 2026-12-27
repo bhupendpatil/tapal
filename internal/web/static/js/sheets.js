@@ -36,6 +36,7 @@ async function remove(p, sure) {
   } catch (e) { tell(e); }
 }
 const duplicate = p => { compose({ acc: [...p.acc], text: p.text, ...fresh(p), alt: { ...p.alt }, comment: p.comment, per: { ...p.per }, date: plus(p.date < now() ? setDay(p.date, now()) : p.date, 1) }); // the day after, so it is never planned twice at one time
+  if (!$('composer').open) return; // no account to write for
   changed(); // kept as a draft, also if it is closed right away
   toast(`This is a copy, for ${when(w.date).replace(/^To/, 'to')}.${lostFiles(p) ? LOST : ''}`);
 };
@@ -70,7 +71,7 @@ function check(p) {
   };
   if (hand) return handOver(p, q => onX(q, answer));
   const part = chains(id) && p.more.length > 0 && `part ${partsOut(p, id) + 1}`;
-  sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
+  sheet(`Is ${part ? part + ' of ' : ''}this post on ${where}?`, shown({ ...p, acc: [id] }), h('p', {}, id === 'yt' && !/^No clear answer/.test(p.targets[id].error) ? p.targets[id].error : `Tapal sent it, but got no clear answer. Look on ${where} first, so it is not posted twice.`),
     p.targets[id].checking && h('p', {}, 'Tapal is looking too, so you can also wait a few minutes.'),
     h('a', { class: 'pill primary', href: SITE[id], target: '_blank', rel: 'noopener' }, `Open ${where}`), pill('Yes, it is there', answer(true)), pill('No, it is not there', answer(false)), cancel());
 }

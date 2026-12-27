@@ -29,7 +29,7 @@ func (s *Store) SaveLogin(account string, l post.Login, vault cipher.AEAD) error
 }
 
 func LoginEnded(platform string) post.Rejected {
-	return post.Rejected{Reason: "Your " + platform + " login has ended. Connect again in Settings, then try again."}
+	return post.Rejected{Reason: "Your " + platform + " login has ended. Connect again in Accounts, then try again."}
 }
 
 // Login returns the login of a connected account.
@@ -44,14 +44,14 @@ func (s *Store) Login(account string, vault cipher.AEAD) (post.Login, error) {
 	platform = media.Platforms[platform].Name
 	l.Expires = time.UnixMilli(expires)
 	if len(token) == 0 {
-		return l, post.Rejected{Reason: platform + " is not connected. Connect it in Settings, then try again."}
+		return l, post.Rejected{Reason: platform + " is not connected. Connect it in Accounts, then try again."}
 	}
 	if !time.Now().Before(l.Expires) {
 		return l, LoginEnded(platform)
 	}
 	plain, err := vault.Open(nil, nil, token, []byte(account))
 	if err != nil {
-		return l, post.Rejected{Reason: "Tapal cannot open your " + platform + " login, because TAPAL_SECRET_KEY has changed. Connect again in Settings, then try again."}
+		return l, post.Rejected{Reason: "Tapal cannot open your " + platform + " login, because TAPAL_SECRET_KEY has changed. Connect again in Accounts, then try again."}
 	}
 	l.Token = string(plain)
 	return l, nil
@@ -73,6 +73,17 @@ func (s *Store) EndLogin(l post.Login) error {
 // ForgetLogin also stops what waits for this account, because the next one to connect may be someone else.
 func (s *Store) ForgetLogin(account string) error {
 	return s.tx(func(tx *sql.Tx) error {
+		// What is being sent saves its result afterwards, and the rest of it could then go to the next account.
+		var busy bool
+		if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM targets WHERE account_id = ? AND ? IN (status, comment_status))`, account, Publishing).Scan(&busy); err != nil {
+			return err
+		}
+		if busy {
+			return ErrSending
+		}
+		if _, err := tx.Exec(`UPDATE targets SET check_at = 0 WHERE account_id = ? AND status = ?`, account, Unknown); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, prep = '', prep_state = '' WHERE account_id = ? AND status = ? AND post_id IN (SELECT id FROM posts WHERE draft = 0)`,
 			Failed, "This account was disconnected before the post went out. Connect one, then schedule this again.", account, Scheduled); err != nil {
 			return err

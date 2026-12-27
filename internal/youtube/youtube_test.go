@@ -227,11 +227,11 @@ func TestRefusals(t *testing.T) {
 	}{
 		{"/upload/youtube/v3/videos", 400, say("invalidTitle"), store.Failed, "YouTube refused this: Why not"},
 		{"/upload/youtube/v3/videos", 400, say("uploadLimitExceeded"), store.Failed, "limit for uploads in a day"},
-		{"/upload/youtube/v3/videos", 403, say("quotaExceeded"), store.Scheduled, "midnight Pacific"},
+		{"/upload/youtube/v3/videos", 403, say("rateLimitExceeded"), store.Scheduled, "takes no more"},
 		{"/upload/youtube/v3/videos", 403, say("accessNotConfigured"), store.Failed, "not turned on"},
 		{"/upload/youtube/v3/videos", 503, "", store.Scheduled, "did not work"},
 		{"/token", 400, `{"error":"invalid_grant","error_description":"Token has been expired or revoked."}`, store.Failed, "login has ended"},
-		{"/youtube/v3/videos", 403, say("forbiddenPrivacySetting"), store.Failed, "YouTube Studio"},
+		{"/youtube/v3/videos", 403, say("forbiddenPrivacySetting"), store.Unknown, "The video is on your channel, but"},
 	} {
 		r, f, _ := setUp(t)
 		f.fail[x.path] = func() (int, string) {
@@ -295,5 +295,96 @@ func TestOwns(t *testing.T) {
 	}
 	if s := refusal(400, bytes.Repeat([]byte("x"), 9)).Error(); !strings.Contains(s, "no reason given") {
 		t.Error(s)
+	}
+}
+
+// The video goes out also when its cover cannot be added in time.
+func TestCoverNeverStopsTheVideo(t *testing.T) {
+	for _, status := range []int{429, 503} {
+		r, f, _ := setUp(t)
+		f.fail["/upload/youtube/v3/thumbnails/set"] = func() (int, string) { return status, "" }
+		p := clip(r, post.Options{Cover: r.Media("cover.jpg", "image", pictures.JpegFile(700, 400, 1))})
+		r.Goes("yt", p)
+		for range 4 {
+			r.Clock = r.Clock.Add(6 * time.Minute)
+			r.Tick()
+		}
+		if got := r.Target("yt", p.ID); got.Status != store.Published || !strings.Contains(got.Error, "cover could not be added in time") {
+			t.Errorf("%d: %+v", status, got)
+		}
+	}
+}
+
+// YouTube can turn a video down between getting it ready and the planned time.
+func TestTurnedDownLater(t *testing.T) {
+	r, f, _ := setUp(t)
+	p := clip(r, post.Options{})
+	p.Date, p.Acc = r.Clock.Add(50*time.Minute), []string{"yt"}
+	r.Must(r.Store.SavePost(p, false))
+	r.Tick()
+	f.upload = "rejected"
+	r.Clock = r.Clock.Add(51 * time.Minute)
+	r.Tick()
+	if got := r.Target("yt", p.ID); got.Status != store.Failed || got.URL != "" || !strings.Contains(got.Error, "did not take this video") {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A video that took long to upload, and then met one bad answer, was not missed.
+func TestLongUploadThenBadAnswer(t *testing.T) {
+	r, f, _ := setUp(t)
+	uploads, updates := 0, 0
+	f.fail["/session"] = func() (int, string) {
+		if uploads++; uploads <= 2 {
+			r.Clock = r.Clock.Add(40 * time.Minute)
+		}
+		if uploads == 1 {
+			return 503, ""
+		}
+		return 0, ""
+	}
+	f.fail["/youtube/v3/videos"] = func() (int, string) {
+		if strings.HasPrefix(f.calls[len(f.calls)-1], "PUT") {
+			if updates++; updates == 1 {
+				return 503, ""
+			}
+		}
+		return 0, ""
+	}
+	p := clip(r, post.Options{})
+	r.Goes("yt", p)
+	for range 6 {
+		r.Clock = r.Clock.Add(2 * time.Minute)
+		r.Tick()
+	}
+	if got := r.Target("yt", p.ID); got.Status != store.Published || updates != 2 {
+		t.Fatalf("%+v after %d updates", got, updates)
+	}
+}
+
+func TestQuota(t *testing.T) {
+	if err := (answered{status: 403, kind: "quotaExceeded"}); untilReset(time.Now()) > time.Hour && !errors.As(err, new(post.Rejected)) {
+		t.Error("waits for hours, and would then go out at a time nobody chose")
+	}
+	for at, want := range map[string]time.Duration{"2027-01-15T07:30:00Z": 31 * time.Minute, "2027-01-15T08:30:00Z": 23*time.Hour + 31*time.Minute, "2027-07-15T06:30:00Z": 31 * time.Minute} {
+		now, _ := time.Parse(time.RFC3339, at)
+		if got := untilReset(now); got != want {
+			t.Errorf("%s: %v, want %v", at, got, want)
+		}
+	}
+}
+
+// An old login that is refused while the user connects again must not end the new one.
+func TestOldLoginLeavesNewOne(t *testing.T) {
+	r, f, app := setUp(t)
+	f.fail["/token"] = func() (int, string) {
+		r.Must(r.Store.SaveLogin("yt", post.Login{Token: "NEW", ID: "UC1", Name: "Fern", Expires: post.Never}, app.vault))
+		return 400, `{"error":"invalid_grant"}`
+	}
+	if _, _, err := app.login(t.Context()); !errors.As(err, new(post.RetryLater)) {
+		t.Error(err)
+	}
+	if l, err := r.Store.Login("yt", app.vault); err != nil || l.Token != "NEW" {
+		t.Fatal(l.Token, err)
 	}
 }

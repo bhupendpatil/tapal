@@ -2,6 +2,7 @@
 package folder
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"io/fs"
@@ -47,11 +48,20 @@ var (
 	folderDate  = regexp.MustCompile(`^(\d{4}-\d{2}-\d{2})[-_ ]*(.*)`)
 	tableRow    = regexp.MustCompile(`^\|\s*\**(\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\.?)?)\**\s*\|\s*\**([^|*]+?)\**\s*\|(.*)`)
 	whenLine    = regexp.MustCompile(`When:\s*(?:[A-Za-z]{3,9},?\s+)?(?:(\d{1,2})\s+([A-Za-z]{3})[a-z]*,?\s+)?(\d{1,2}:\d{2}(?:\s*[AaPp]\.?[Mm]\b)?)`)
-	titleText   = regexp.MustCompile(`Title:\s*["“]([^"”]+)["”]`)
+	titleText   = regexp.MustCompile(`(?m)Title:\s*["“]([^"”]+)["”]|^(?:[-*]\s+)?\**Title:\**[ \t]*([^"“\s].*)$`)
 	topicText   = regexp.MustCompile(`(?i)topic(?: tag)?:\s*\**([^*.\n]{1,50})`)
 	isVideo     = regexp.MustCompile(`(?i)\.(mp4|mov|webm)$`)
 	isImage     = regexp.MustCompile(`(?i)\.(jpe?g|png|gif|webp)$`)
 )
+
+// titleIn finds a title, with or without quotes.
+func titleIn(text string) string {
+	t := titleText.FindStringSubmatch(text)
+	if t == nil {
+		return ""
+	}
+	return strings.TrimSpace(cmp.Or(t[1], strings.TrimRight(t[2], "* ")))
+}
 
 // ReadIdea reads the folder dir of fsys. It changes nothing.
 func ReadIdea(fsys fs.FS, dir string, loc *time.Location) (*Idea, error) {
@@ -80,7 +90,7 @@ func ReadIdea(fsys fs.FS, dir string, loc *time.Location) (*Idea, error) {
 	times, title := map[string]string{}, ""
 	if data, err := fs.ReadFile(fsys, path.Join(dir, "post.md")); err == nil {
 		notes := false
-		for i, line := range splitLines(data) {
+		for i, line := range splitLines(bytes.TrimLeft(data, "\ufeff \r\n")) {
 			if h := headingLine.FindStringSubmatch(line); h != nil {
 				if i == 0 {
 					idea.Name = h[1]
@@ -146,16 +156,11 @@ func ReadIdea(fsys fs.FS, dir string, loc *time.Location) (*Idea, error) {
 				p.Topic = strings.TrimSpace(t[1])
 			}
 			if len(p.Files) == 1 && strings.HasSuffix(strings.ToLower(p.Files[0]), ".pdf") {
-				if t := titleText.FindStringSubmatch(all); t != nil {
-					title = t[1]
-				}
+				title = cmp.Or(titleIn(all), title)
 				p.Title = title
 			}
 			if p.Platform == "yt" {
-				p.Title = idea.Name
-				if t := titleText.FindStringSubmatch(all); t != nil {
-					p.Title = t[1]
-				}
+				p.Title = cmp.Or(titleIn(all), idea.Name)
 			}
 			p.At, p.HasTime = when(all, times[p.Platform], day)
 			idea.Posts = append(idea.Posts, p)

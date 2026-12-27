@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -109,10 +110,17 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 	}
 	if j.CoverFile != "" {
 		var no post.Rejected
-		if err := p.cover(ctx, have.ID, j.CoverFile); errors.As(err, &no) {
+		err := p.cover(ctx, have.ID, j.CoverFile)
+		left := time.Until(j.Due)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case errors.As(err, &no):
 			have.Cover = "The video is out, but YouTube did not take its cover. Only channels with a confirmed phone number can have one: see youtube.com/verify. You can add it in YouTube Studio. (" + no.Reason + ")"
-		} else if err != nil {
-			return err
+		case err != nil && left > 0:
+			return post.RetryLater{Reason: "YouTube did not take the cover yet.", After: min(left, 5*time.Minute)}
+		case err != nil: // the video matters more than its cover
+			have.Cover = "The video is out, but its cover could not be added in time. You can add it in YouTube Studio."
 		}
 	}
 	have.Ready = true
@@ -243,6 +251,16 @@ type video struct {
 	Details struct{ ProcessingStatus string } `json:"processingDetails"`
 }
 
+// gone tells whether nobody can ever watch this video.
+func (v video) gone() bool {
+	return slices.Contains([]string{"failed", "rejected", "deleted"}, v.Status.UploadStatus)
+}
+
+func (v video) refused() post.Rejected {
+	why := cmp.Or(v.Status.FailureReason, v.Status.RejectionReason, v.Status.UploadStatus)
+	return post.Rejected{Reason: "YouTube did not take this video. " + cmp.Or(whyNot[why], "Its reason: "+why+".")}
+}
+
 // look reads what YouTube says about the video. There is none if it was deleted.
 func (p Publisher) look(ctx context.Context, id, parts string) (*video, error) {
 	var got struct{ Items []video }
@@ -285,10 +303,8 @@ func (p Publisher) processed(ctx context.Context, id string) error {
 		if v == nil {
 			continue // it can take a moment to show up
 		}
-		switch v.Status.UploadStatus {
-		case "failed", "rejected", "deleted":
-			why := cmp.Or(v.Status.FailureReason, v.Status.RejectionReason, v.Status.UploadStatus)
-			return post.Rejected{Reason: "YouTube did not take this video. " + cmp.Or(whyNot[why], "Its reason: "+why+".")}
+		if v.gone() {
+			return v.refused()
 		}
 		if s := v.Details.ProcessingStatus; s == "succeeded" || s == "" && v.Status.UploadStatus == "processed" {
 			return nil
@@ -341,18 +357,22 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 	if _, err := p.call(ctx, "PUT", "/youtube/v3/videos?part=status", http.Header{"Content-Type": {"application/json; charset=UTF-8"}}, bytes.NewReader(body), &got); err != nil {
 		return post.Receipt{}, err
 	}
-	return have.receipt(got.Status.PrivacyStatus, j.Options)
+	return have.receipt(got, j.Options)
 }
 
 // receipt is only for a video that people can see the way the user wanted.
-func (u upload) receipt(seen string, o post.Options) (post.Receipt, error) {
-	switch seen {
+func (u upload) receipt(v video, o post.Options) (post.Receipt, error) {
+	if v.gone() { // YouTube can still turn a video down after it was made ready
+		return post.Receipt{}, v.refused()
+	}
+	switch seen := v.Status.PrivacyStatus; seen {
 	case seenBy(o):
 		return post.Receipt{ID: u.ID, URL: "https://www.youtube.com/watch?v=" + u.ID, Warning: u.Cover}, nil
 	case "private":
-		return post.Receipt{}, post.Rejected{Reason: "The video is on your channel, but YouTube keeps it private. Open it in YouTube Studio to see why, and make it public there."}
+		return post.Receipt{}, errPrivate
+	default:
+		return post.Receipt{}, fmt.Errorf("YouTube says that the video is %q", seen)
 	}
-	return post.Receipt{}, fmt.Errorf("YouTube says that the video is %q", seen)
 }
 
 func (p Publisher) Check(ctx context.Context, j post.Job) (post.Receipt, error) {
@@ -364,10 +384,13 @@ func (p Publisher) Check(ctx context.Context, j post.Job) (post.Receipt, error) 
 	if err != nil {
 		return post.Receipt{}, err
 	}
+	if v != nil && v.gone() {
+		return post.Receipt{}, post.LookFirst{Reason: v.refused().Reason}
+	}
 	if v == nil || v.Status.PrivacyStatus != seenBy(j.Options) {
 		return post.Receipt{}, post.NotThere{}
 	}
-	return have.receipt(v.Status.PrivacyStatus, j.Options)
+	return have.receipt(*v, j.Options)
 }
 
 func (p Publisher) Comment(ctx context.Context, j post.Job) error {

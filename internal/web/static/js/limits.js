@@ -52,9 +52,10 @@ function issue(id, v = w, strict = tried) {
   if (no && v.acc.length > 1) return [no, `Leave out ${ACC[id].name}`, () => toggle(id)];
   if (no && v === w && v.media.length > FILES[id]) return [no, `Keep the first ${FILES[id]}`, () => { w.media = w.media.slice(0, FILES[id]); changed(); }];
   if (no) return [no];
-  if (id === 'ig' && kind === 'Story' && (v.options.ai || v.options.paid)) return ['Tapal cannot put an AI or paid partnership label on an Instagram Story.', 'Turn it off', () => { delete w.options.ai; delete w.options.paid; changed(); }];
+  if (id === 'ig' && kind === 'Story' && (v.options.ai || v.options.paid)) return ['Tapal cannot put an AI or paid partnership label on an Instagram Story.', v.acc.length > 1 ? 'Make a separate version for Instagram' : 'Turn it off', () => v.acc.length > 1 ? separate(id) : unlabel()];
   if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-add').click()];
   if (strict && !t.trim() && !v.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];
+  if (id === 'x' && !chains(id) && v.more?.length && !v.acc.includes('th') && !(v === w && orig && sent(orig, 'th'))) return ['Tapal posts threads on X only by hand.', 'Remove the other parts', () => { w.more = []; changed(); }];
   if (!chains(id) || !v.more) return;
   if (v.more.length > 24) return ['A chain can have at most 25 parts.', 'Remove the last one', () => removePart(w.more.length - 1)];
   for (const [i, p] of v.more.entries()) {
@@ -65,6 +66,7 @@ function issue(id, v = w, strict = tried) {
     return [`Part ${n}: ${bad[0]}`, 'Go to it', () => $('part-' + i).focus()];
   }
 }
+const unlabel = () => { delete w.options.ai; delete w.options.paid; changed(); };
 // Says where the same text went out or is planned within 30 days of this post. It only warns.
 // Of a chain, the first part counts: platforms compare one post at a time, and a last part such as "Follow for more" may come back.
 const REPEAT = 30 * 864e5;

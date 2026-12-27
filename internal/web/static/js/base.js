@@ -53,7 +53,7 @@ function zoned(day, time, zone) {
   return new Date(want - (wall(guess, zone) - guess));
 }
 const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
-let zone = hereZone();
+let zone = hereZone(), zoneKnown = false;
 const awayOn = d => wall(d.getTime(), zone) !== wall(d.getTime(), hereZone()) && d;
 // The usual time that falls on this day here. In a zone far away, it can be the day before or after there.
 const usualOn = (id, day) => ACC[id].usual ? [0, -1, 1].map(n => zoned(key(plus(new Date(day + 'T12:00'), n)), ACC[id].usual, zone)).find(t => key(t) === day) || zoned(day, ACC[id].usual, zone) : null;

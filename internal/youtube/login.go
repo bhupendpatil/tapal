@@ -170,6 +170,10 @@ func (a *App) pass(ctx context.Context, login post.Login) (string, error) {
 	var no answered
 	switch {
 	case errors.As(err, &no) && no.kind == "invalid_grant":
+		// The end of a login cannot tell two of them apart here, as it is mostly the same: never.
+		if now, err := a.store.Login(account, a.vault); err == nil && now.Token != login.Token {
+			return "", post.RetryLater{Reason: "You connected YouTube again meanwhile.", After: time.Minute}
+		}
 		if err := a.store.EndLogin(login); err != nil {
 			log.Printf("marking the YouTube login as ended: %v", err)
 		}
@@ -214,8 +218,13 @@ func (e answered) Error() string {
 // Unwrap sorts the answers where nothing was posted from the ones that leave it open.
 func (e answered) Unwrap() error {
 	switch e.kind {
-	case "quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded", "uploadRateLimitExceeded", "RATE_LIMIT_EXCEEDED":
-		return post.RetryLater{Reason: "YouTube takes no more from your app right now. It counts requests per day, and starts again at midnight Pacific Time.", After: 15 * time.Minute}
+	case "quotaExceeded", "dailyLimitExceeded":
+		if wait := untilReset(time.Now()); wait < time.Hour {
+			return post.RetryLater{Reason: "Your app has used up what YouTube allows in a day. Tapal tries again when the next day starts there, at midnight Pacific Time.", After: wait}
+		}
+		return post.Rejected{Reason: "Your app has used up what YouTube allows in a day. It starts again at midnight Pacific Time. Schedule this for after that."}
+	case "rateLimitExceeded", "userRateLimitExceeded", "uploadRateLimitExceeded", "RATE_LIMIT_EXCEEDED":
+		return post.RetryLater{Reason: "YouTube takes no more from you right now.", After: 15 * time.Minute}
 	case "uploadLimitExceeded":
 		return post.Rejected{Reason: "Your channel has reached YouTube's limit for uploads in a day. Try again tomorrow."}
 	case "accessNotConfigured", "SERVICE_DISABLED":
@@ -227,7 +236,7 @@ func (e answered) Unwrap() error {
 	case "commentsDisabled":
 		return post.Rejected{Reason: "Comments are turned off for this video."}
 	case "forbiddenPrivacySetting":
-		return post.Rejected{Reason: "YouTube does not let this video become visible. Open it in YouTube Studio to see why."}
+		return errPrivate
 	}
 	switch s := e.status; {
 	case s == http.StatusUnauthorized: // the next try gets a new access token
@@ -238,6 +247,18 @@ func (e answered) Unwrap() error {
 		return post.Rejected{Reason: "YouTube refused this: " + e.reason}
 	}
 	return nil
+}
+
+var errPrivate = post.LookFirst{Reason: "The video is on your channel, but YouTube keeps it private. Open it in YouTube Studio to see why, and make it visible there. Then say here that it is there."}
+
+// untilReset is how long it takes until Google counts a new day, with a minute to spare.
+func untilReset(now time.Time) time.Duration {
+	there, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		return 24 * time.Hour
+	}
+	y, m, d := now.In(there).Date()
+	return time.Date(y, m, d+1, 0, 1, 0, 0, there).Sub(now)
 }
 
 // refusal reads why Google said no. Its login pages and its API write that in different ways.

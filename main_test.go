@@ -63,3 +63,16 @@ func TestMediaURL(t *testing.T) {
 		}
 	}
 }
+
+func TestBaseURL(t *testing.T) {
+	for in, want := range map[string]string{"": "", " https://Tapal.example.com:443/ ": "https://tapal.example.com", "http://localhost:8080": "http://localhost:8080", "https://a.example:8443": "https://a.example:8443"} {
+		if got, err := baseURL(in); err != nil || got != want {
+			t.Errorf("%q: got %q, %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"tapal.example.com", "tapal.example.com:8080", "https://", "https://a.example/tapal", "ftp://a.example"} {
+		if got, err := baseURL(in); err == nil {
+			t.Errorf("%q was taken as %q", in, got)
+		}
+	}
+}

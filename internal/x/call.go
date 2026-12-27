@@ -49,7 +49,7 @@ func (e answered) Unwrap() error {
 	case strings.Contains(strings.ToLower(e.reason), "duplicate content"):
 		return post.Rejected{Reason: "X says it already has a post with this text. Look at your profile on X first. If it is not there, change the text and try again."}
 	case e.kind == "missing-scopes":
-		return post.Rejected{Reason: "X did not allow this. Connect X again in Settings, and allow everything it asks for."}
+		return post.Rejected{Reason: "X did not allow this. Connect X again in Accounts, and allow everything it asks for."}
 	case e.kind == "client-forbidden":
 		return post.Rejected{Reason: "Your X app may not post yet. Check at console.x.com that it is set up and has credits. (" + e.reason + ")"}
 	case strings.Contains(e.kind, "suspended"):

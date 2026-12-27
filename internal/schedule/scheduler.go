@@ -33,6 +33,8 @@ type Scheduler struct {
 	Pub      post.Publisher
 	Now      func() time.Time
 	wg       sync.WaitGroup
+	mu       sync.Mutex
+	unsaved  []func() error  // results that the database did not take, such as on a full disk
 	Stop     context.Context // ends when Tapal stops; nil in tests
 	MediaDir string
 	Alert    func(context.Context, string) error // sends the user a message; nil without an address
@@ -92,6 +94,7 @@ func (s *Scheduler) Tick() error {
 	if err := s.alerts(); err != nil {
 		log.Printf("alerts: %v", err) // never a reason to hold back posts
 	}
+	s.saveAgain()
 	if err := s.remind(); err != nil {
 		log.Printf("reminders: %v", err)
 	}
@@ -186,7 +189,7 @@ func (s *Scheduler) send(id int64) {
 	}
 	status, msg, next := s.outcome(err, tries+1, "this may or may not have gone out")
 	checkAt := int64(0)
-	if status == store.Unknown && !errors.Is(err, post.ByHand{}) {
+	if status == store.Unknown && !errors.Is(err, post.ByHand{}) && !errors.As(err, new(post.LookFirst)) {
 		checkAt = s.Now().Add(FirstCheck).UnixMilli()
 	}
 	// If saving fails here, the target stays as publishing and Recover marks it unknown at the next start.
@@ -241,10 +244,13 @@ func (s *Scheduler) check(id int64) {
 	const mine = ` WHERE id = ? AND post_id = ? AND status = 'unknown' AND attempt_at = ?`
 	at := job.Attempt.UnixMilli()
 	var later post.RetryLater
+	var look post.LookFirst
 	switch {
+	case errors.As(err, &look):
+		s.save(id, `UPDATE targets SET error = ?, check_at = 0`+mine, look.Reason, id, job.Post, at)
 	case errors.Is(err, post.NotThere{}) && tries < MaxTries:
-		// next_try is 0, so the usual rule for late posts applies.
-		s.save(id, `UPDATE targets SET status = ?, error = '', next_try = 0, check_at = 0`+mine, store.Scheduled, id, job.Post, at)
+		// The attempt counts for the rule about late posts: a long upload may have ended after the planned time.
+		s.save(id, `UPDATE targets SET status = ?, error = '', next_try = attempt_at, check_at = 0`+mine, store.Scheduled, id, job.Post, at)
 	case errors.Is(err, post.NotThere{}):
 		s.save(id, `UPDATE targets SET status = ?, error = ?, check_at = 0`+mine, store.Failed, fmt.Sprintf("Tapal tried %d times and checked: it did not go out.", tries), id, job.Post, at)
 	case errors.Is(err, post.ErrCannotCheck):
@@ -272,9 +278,12 @@ func (s *Scheduler) comment(id int64) {
 
 // outcome decides what an error means after this many tries.
 func (s *Scheduler) outcome(err error, tries int, unclear string) (status, msg string, nextTry int64) {
+	var look post.LookFirst
 	var no post.Rejected
 	var later post.RetryLater
 	switch {
+	case errors.As(err, &look):
+		return store.Unknown, look.Reason, 0
 	case errors.Is(err, post.ByHand{}):
 		return store.Unknown, err.Error(), 0
 	case errors.As(err, &no):
@@ -304,13 +313,13 @@ func guard(parent context.Context, limit time.Duration, f func(context.Context) 
 func (s *Scheduler) load(id int64) (post.Job, int, error) {
 	job, tries := post.Job{Target: id}, 0
 	var p post.Post
-	var status, files, more, options, sent string
+	var status, files, more, chosen, sent string
 	var own sql.NullString
 	var attempt, due int64
 	err := s.Store.DB.QueryRow(`SELECT t.account_id, a.platform, t.status, p.text, t.text, `+store.Attached+`, p.more, t.tries, t.remote_id, t.sent, p.comment, p.options,
 		p.id, p.revision, t.prep, t.prep_revision, t.prep_state, t.attempt_at, p.run_at FROM targets t
 		JOIN posts p ON p.id = t.post_id JOIN accounts a ON a.id = t.account_id WHERE t.id = ?`, id).
-		Scan(&job.Account, &job.Platform, &status, &p.Text, &own, &files, &more, &tries, &job.RemoteID, &sent, &job.Comment, &options,
+		Scan(&job.Account, &job.Platform, &status, &p.Text, &own, &files, &more, &tries, &job.RemoteID, &sent, &job.Comment, &chosen,
 			&job.Post, &job.Revision, &job.Prep, &job.Claimed, &job.Prepared, &attempt, &due)
 	if err != nil {
 		return job, tries, err
@@ -319,7 +328,7 @@ func (s *Scheduler) load(id int64) (post.Job, int, error) {
 	if own.Valid {
 		p.Per = map[string]string{job.Account: own.String}
 	}
-	if err := json.Unmarshal([]byte(options), &p.Options); err != nil {
+	if err := json.Unmarshal([]byte(chosen), &p.Options); err != nil {
 		return job, tries, err
 	}
 	if err := store.ReadParts(files, more, &p); err != nil {
@@ -332,16 +341,17 @@ func (s *Scheduler) load(id int64) (post.Job, int, error) {
 	}
 	parts := p.Parts(job.Account, job.Platform)
 	job.Part, job.Parts = len(job.Sent.Parts()), len(parts)
+	options := p.Options
 	if status == store.Published { // only its comment is left
 		job.Part = 0
 		if job.Sent != nil {
-			job.Comment = job.Sent.Comment
+			job.Comment, options = job.Sent.Comment, job.Sent.Options // the post may have been changed for another place since
 		}
 	}
 	if job.Part >= len(parts) {
 		return job, tries, errors.New("no part is left to send")
 	}
-	job.Text, job.Media, job.Alt, job.Options = parts[job.Part].Text, parts[job.Part].Media, p.Alt, p.Options
+	job.Text, job.Media, job.Alt, job.Options = parts[job.Part].Text, parts[job.Part].Media, p.Alt, options
 	if job.Options.Kind == "story" && (job.Platform == "fb" || job.Platform == "ig") {
 		job.Comment = "" // a Story has no comments
 	}
@@ -353,11 +363,35 @@ func (s *Scheduler) load(id int64) (post.Job, int, error) {
 
 // save reports whether the target was still in the state that the query asks for.
 func (s *Scheduler) save(id int64, query string, args ...any) bool {
+	saved, err := s.exec(query, args...)
+	if err != nil {
+		log.Printf("saving the result of target %d, and trying again soon: %v", id, err)
+		s.mu.Lock()
+		s.unsaved = append(s.unsaved, func() error { _, err := s.exec(query, args...); return err })
+		s.mu.Unlock()
+	}
+	return saved
+}
+
+func (s *Scheduler) exec(query string, args ...any) (bool, error) {
 	r, err := s.Store.DB.Exec(query, args...)
 	if err != nil {
-		log.Printf("saving the result of target %d: %v", id, err)
-		return false
+		return false, err
 	}
 	n, err := r.RowsAffected()
-	return err == nil && n > 0
+	return n > 0, err
+}
+
+// saveAgain saves what could not be saved before, or the post would stay locked until the next start.
+// That is safe at any later time, because every query names the state it expects.
+func (s *Scheduler) saveAgain() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for len(s.unsaved) > 0 {
+		if err := s.unsaved[0](); err != nil {
+			log.Printf("saving results again: %v", err)
+			return
+		}
+		s.unsaved = s.unsaved[1:]
+	}
 }

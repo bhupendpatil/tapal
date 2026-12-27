@@ -130,7 +130,11 @@ func serve(dir string) error {
 	ytID, ytSecret := os.Getenv("YOUTUBE_CLIENT_ID"), os.Getenv("YOUTUBE_CLIENT_SECRET")
 	hasYT := ytID != "" && ytSecret != ""
 	var links *public.Links
-	if to := mediaURL(os.Getenv("TAPAL_MEDIA_URL"), os.Getenv("TAPAL_BASE_URL")); to != "" {
+	base, err := baseURL(os.Getenv("TAPAL_BASE_URL"))
+	if err != nil {
+		return err
+	}
+	if to := mediaURL(os.Getenv("TAPAL_MEDIA_URL"), base); to != "" {
 		var err error
 		if links, err = public.New(to); err != nil {
 			return err
@@ -228,8 +232,8 @@ func serve(dir string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	site := &web.Web{Store: db, Password: password, MediaDir: filepath.Join(dir, "media"),
-		Secure: strings.HasPrefix(os.Getenv("TAPAL_BASE_URL"), "https://"),
-		Base:   cmp.Or(strings.TrimRight(os.Getenv("TAPAL_BASE_URL"), "/"), fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
+		Secure: strings.HasPrefix(base, "https://"),
+		Base:   cmp.Or(base, fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
 		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Threads: th, Links: links, Vault: vault, Alert: tell}
 	if xApp != nil { // a nil *x.App in there would not count as nil
 		site.X = xApp
@@ -237,7 +241,7 @@ func serve(dir string) error {
 	if yt != nil {
 		site.YouTube = yt
 	}
-	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("web server: %v", err)
@@ -280,6 +284,24 @@ func version(info *debug.BuildInfo) string {
 		return "tapal, built without a version"
 	}
 	return "tapal " + info.Main.Version
+}
+
+// baseURL writes Tapal's own address the way browsers do, because it is compared with what they send.
+func baseURL(s string) (string, error) {
+	if s = strings.TrimSpace(s); s == "" {
+		return "", nil
+	}
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Hostname() == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.User != nil {
+		return "", errors.New("TAPAL_BASE_URL has to be a whole address and nothing more, such as https://tapal.example.com")
+	}
+	host := strings.ToLower(u.Host)
+	if u.Scheme == "https" {
+		host = strings.TrimSuffix(host, ":443")
+	} else {
+		host = strings.TrimSuffix(host, ":80")
+	}
+	return u.Scheme + "://" + host, nil
 }
 
 // mediaURL is where platforms fetch files: an address of its own, or else Tapal's own.

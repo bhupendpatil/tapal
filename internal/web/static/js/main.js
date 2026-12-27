@@ -14,6 +14,8 @@ try { fold(localStorage.getItem('folded') === '1'); } catch { fold(false); }
 $('write').onclick = () => compose();
 document.addEventListener('keydown', e => { if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('dialog[open]') && !e.target.closest('input, textarea, select')) { e.preventDefault(); compose(); } });
 apply(JSON.parse($('state').textContent));
+// The first browser gives Tapal its time zone. A server is often set to another one, and reminders would come at the wrong hour.
+if (!zoneKnown) api('POST', '/settings', { zone: hereZone(), usual: {} }).then(r => apply(r.state), () => {});
 // A platform just sent the user back here.
 for (const [name, id] of [['linkedin', 'li'], ['linkedinPage', 'lp'], ['threads', 'th'], ['x', 'x'], ['youtube', 'yt']]) {
   const result = new URLSearchParams(location.search).get(name);

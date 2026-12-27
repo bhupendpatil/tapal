@@ -6,7 +6,7 @@ Not installed yet? Start with the [README](README.md).
 
 - **[Start here](#start-here):** [Your first post, in two minutes](#your-first-post-in-two-minutes) · [What is where](#what-is-where) · [A simple weekly routine](#a-simple-weekly-routine)
 - **[Everyday use](#everyday-use):** [Writing a post](#writing-a-post) · [Threads](#threads-several-posts-under-each-other) · [Moving, copying and deleting](#moving-copying-and-deleting) · [Importing from folders](#importing-from-folders) · [The posted log](#the-posted-log)
-- **[Posting for real](#posting-for-real):** [Before you start](#before-you-start) · [Facebook](#preparing-facebook) · [Instagram](#preparing-instagram) · [Threads](#preparing-threads) · [X](#preparing-x) · [LinkedIn profile](#preparing-linkedin) · [LinkedIn Page](#preparing-a-linkedin-page) · [A public address for files](#a-public-address-for-files) · [Switching from practice to real](#switching-from-practice-to-real)
+- **[Posting for real](#posting-for-real):** [Before you start](#before-you-start) · [Facebook](#preparing-facebook) · [Instagram](#preparing-instagram) · [Threads](#preparing-threads) · [X](#preparing-x) · [YouTube](#preparing-youtube) · [LinkedIn profile](#preparing-linkedin) · [LinkedIn Page](#preparing-a-linkedin-page) · [A public address for files](#a-public-address-for-files) · [Switching from practice to real](#switching-from-practice-to-real)
 - **[On your phone](#on-your-phone):** [Tapal on your home screen](#tapal-on-your-home-screen) · [Getting alerts on your phone](#getting-alerts-on-your-phone) · [Reminders](#reminders)
 - **[When something goes wrong](#when-something-goes-wrong):** [When something needs you](#when-something-needs-you) · [If connecting does not work](#if-connecting-does-not-work) · [Common questions](#common-questions)
 - **[Look it up](#look-it-up):** [What each platform takes](#what-each-platform-takes) · [What to expect on each platform](#what-to-expect-on-each-platform) · [What X costs](#what-x-costs)
@@ -37,7 +37,7 @@ Your post now shows under its day in the **Calendar**, marked **Planned**. When 
 | **New post** | Write a post |
 | **Calendar** | See what is planned, as a **Week** or a **Month**. What needs you is at the top |
 | **Posted** | See what went out, and download a list of it |
-| **Accounts** | Connect Facebook, Instagram, Threads, X and LinkedIn |
+| **Accounts** | Connect Facebook, Instagram, Threads, X, YouTube and LinkedIn |
 | **Settings** | Usual posting times, time zone, alerts, saved texts, and **Check setup** |
 | **Import** | Bring in posts you prepared in folders |
 | **Guide** | This page |
@@ -203,7 +203,7 @@ When: 15 Jan, 18:30
 
 Everything except the post itself is optional. Without a time, the post gets your usual time on the folder's date. For a PDF or a YouTube video, add a line such as `Title: "Spring menu"`. Without it, a YouTube video gets the name of the idea. For Threads, you can add `Topic: Food`.
 
-**`post.md`** is optional. Its first heading names the idea, and what is under **Before posting** becomes your notes:
+**`post.md`** is optional. A heading on its first line names the idea, and what is under **Before posting** becomes your notes:
 
 ```markdown
 # Spring menu
@@ -260,7 +260,7 @@ Tapal has no app of its own at the platforms. You make one at each platform you 
 | [Instagram](#preparing-instagram) | Facebook ready, a Business or Creator account, a public address for pictures | Meta names no charge | Medium, after Facebook | The same as Facebook |
 | [Threads](#preparing-threads) | A Threads account, a public privacy page, a public address for photos and videos | Meta names no charge | Medium | 60 days, renewed by Tapal |
 | [X](#preparing-x) | By hand: only an X account. By Tapal: also a phone number and a way to pay | By hand free. By Tapal $0.015 for each post, $0.20 with a link | Low | About 6 months, renewed by Tapal |
-| [YouTube](#preparing-youtube) | A YouTube channel | Google names no charge | Medium | Without end, once the app is published at Google |
+| [YouTube](#preparing-youtube) | A YouTube channel | Google names no charge | Medium | Without end, once the app is published at Google. Google ends it if Tapal is off for 6 months |
 | [LinkedIn profile](#preparing-linkedin) | A LinkedIn Page, a logo | LinkedIn names no charge | Low | 60 days, then you connect again |
 | [LinkedIn Page](#preparing-a-linkedin-page) | A registered organisation, with a website and an email address at its own domain | LinkedIn names no charge | High: LinkedIn has to approve you | 60 days, then you connect again |
 
@@ -398,6 +398,7 @@ There are two ways. Choose one:
 |---|---|---|
 | Cost | Free | X charges for [each post](#what-x-costs) |
 | Keys | None for X, but Tapal needs those of [one other platform](#posting-for-real) to post for real | Your own X app |
+| Threads of several posts | Yes | No |
 | Your part | A few clicks for each post, on a computer | Nothing |
 
 #### Turn on posting by hand
@@ -632,7 +633,7 @@ Do this once you have the keys of at least one platform. Tapal does not start th
 
 1. Stop Tapal.
 2. In `.env`, change `TAPAL_MOCK=true` to `TAPAL_MOCK=false`.
-3. In `.env`, change `TAPAL_DATA_DIR` to a new folder, `./data-live`. Practice posts stay behind in the old one, so they can never go out by accident.
+3. In `.env`, change `TAPAL_DATA_DIR` to a new folder, `./data-live`. Practice posts stay behind in the old one, so they can never go out by accident. The new folder starts empty: drafts, imported ideas, saved texts and everything under **Settings** stay behind too. Set your usual times again, and turn on posting on X by hand again if you use it.
 4. Start Tapal. **Practice mode** is gone from the top. From now on, **Post now** and **Schedule** really post.
 5. Open **Accounts** and connect your accounts, also if you did so in practice mode, because this folder is new. Connecting X costs about $0.01 each time.
 
@@ -675,7 +676,7 @@ Chrome opens Tapal in its own window only if the address starts with `https://`.
 3. Put that address in `.env` after `TAPAL_BASE_URL=` and restart Tapal.
 4. Use the new address on all your devices from then on, because logging in at the old `http://` one no longer works. It also reaches Tapal when you are not at home.
 
-Apps you made at LinkedIn, Threads or X then need the new address as their redirect URL. The part of this guide about each platform shows it.
+Apps you made at LinkedIn, Threads, X or Google then need the new address as their redirect URL. The part of this guide about each platform shows it.
 
 #### On a computer
 
@@ -735,7 +736,7 @@ Your notes also show in Tapal itself: under **Before posting** when you open a p
 | You see | What it means | What to do |
 |---|---|---|
 | **Draft** | It will not go out | Finish it and tap **Schedule** |
-| **Failed** | The platform did not take it | Read the reason, fix it, schedule it again |
+| **Failed** | The platform did not take it | Read the reason, fix it, schedule it again. A YouTube video is then uploaded again, so first delete the private copy in YouTube Studio |
 | **Missed** | Tapal was not running, and it was over an hour late | Pick a new time |
 | **Check this** | It was sent, but no clear answer came back | **Look on the platform first**, then tell Tapal whether it is there |
 | **Partly posted** | Some of it is out, the rest is not | Nothing, if the rest is only planned for later. If a chain stopped, fix the next part and send the rest, or leave it like that |
@@ -759,13 +760,14 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 | Threads says that the user **has not accepted the invite** | Invite your account as a Threads Tester and accept it in Threads: steps 6 and 7 of [Preparing Threads](#preparing-threads) |
 | LinkedIn says **The redirect_uri does not match the registered value** | The redirect URL is missing in your LinkedIn app, or differs a little. Add it under **Auth**, as in [Preparing LinkedIn](#preparing-linkedin), then start again from Tapal. The app for your company Page is a separate one, with an address that ends in `-page` |
 | LinkedIn says **The requested permission scope is not valid** | For a company Page: LinkedIn has not approved **Community Management API** for your second app yet. For your profile: one of the two products is missing in your first app. See [Preparing a LinkedIn Page](#preparing-a-linkedin-page) and [Preparing LinkedIn](#preparing-linkedin) |
-| Google says **redirect_uri_mismatch** | The redirect URL is missing in your Google app, or differs a little. Add it as in step 4 of [Preparing YouTube](#preparing-youtube). A change can take a few minutes |
+| Google says **redirect_uri_mismatch** | The redirect URL is missing in your Google app, or differs a little. Add it as in step 4 of [Preparing YouTube](#preparing-youtube). Google says that a change can take from 5 minutes to a few hours |
 | Google says **Access blocked** | Your app is still in testing, and your Google account is not on its list. Publish the app: step 3 of [Preparing YouTube](#preparing-youtube) |
 | Google says that it **has not verified this app** | This is your own app, so that is fine: see step 5 of [Preparing YouTube](#preparing-youtube) |
 | Your YouTube login ends after 7 days | The app is still in testing. Publish it, then connect again: step 3 of [Preparing YouTube](#preparing-youtube) |
 | **That login took too long or was already used** | Connect again, and finish within 10 minutes |
 | **… did not give every permission** | Connect again and leave everything switched on. If it happens again, a permission or product is missing in your app |
-| **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal |
+| **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal. For YouTube, also check that **YouTube Data API v3** is enabled in the same project, and that this Google account has a channel |
+| **TAPAL_BASE_URL has to be a whole address** | Tapal does not start. Write the address with `https://` in front and nothing after it, such as `https://tapal.example.com` |
 | **The token is missing permissions** | Add the ones it names to your Meta app, make a new token with all of them, put it in `.env`, restart and connect again |
 | **This token cannot post to any Page** | Give the system user your Page with full control, then make a new token |
 | **This token cannot post to any Instagram account** | Check that the account is Business or Creator, and connected to that Page |
@@ -806,6 +808,19 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 
 **The times look wrong.** The calendar uses the time zone of the computer you are looking at. Usual times and imports use the one in **Settings**.
 
+**A large video does not upload to Tapal on my server.** Something in front of Tapal may stop it. There are two usual reasons:
+
+- **Uploads stop after a minute.** Dokploy uses Traefik, which gives an upload 60 seconds unless you change that. On the server, open Traefik's own settings file, usually `/etc/dokploy/traefik/traefik.yml`, and add the lines below. If `websecure` is there already, add only what is under it. Then restart Traefik. This counts for every app on that server.
+- **Files over 100 MB are refused.** Cloudflare does that on its free plan when it stands in front of your address. In Cloudflare, set the DNS entry of this address to **DNS only**, or use smaller videos.
+
+```
+entryPoints:
+  websecure:
+    transport:
+      respondingTimeouts:
+        readTimeout: 30m
+```
+
 **It says the post was changed somewhere else.** It is open in another tab or on another device. Close the window and open the post again, so nobody's work is lost.
 
 ## Look it up
@@ -827,7 +842,7 @@ Tapal checks these before it schedules, and says what is wrong.
 
 **Too tall for Instagram?** Many phone photos are 3:4. Crop them to 4:5, such as 1080 x 1350.
 
-**Videos:** use MP4. Tapal checks videos but does not convert them. One file can be up to 1 GB, and some platforms take less:
+**Videos:** use MP4. LinkedIn takes nothing else. Instagram and Threads take videos up to 1920 pixels wide, so not 4K. Instagram and LinkedIn need at least 3 seconds. Tapal checks videos but does not convert them. One file can be up to 1 GB, and some platforms take less:
 
 | | Largest video | Longest video |
 |---|---|---|
@@ -871,9 +886,10 @@ Platforms change their rules, so these can become out of date.
 
 #### On YouTube
 
-- Tapal uploads the video as **private**, up to an hour early, and makes it visible at the time you picked. If you change or delete the post in that hour, a private copy can stay on your channel. Delete it in [YouTube Studio](https://studio.youtube.com).
+- Tapal uploads the video as **private**, up to an hour early, and makes it visible at the time you picked. If you change, move, stop or delete the post in that hour, a private copy can stay on your channel. Delete it in [YouTube Studio](https://studio.youtube.com).
+- If YouTube keeps the video private, the post says **Check this**. Make the video visible in YouTube Studio, then tell Tapal that it is there. Do not schedule it again: that uploads it a second time.
 - An upright or square video of up to 3 minutes becomes a Short by itself. YouTube decides, and there is no switch for it.
-- Your own cover needs a phone number confirmed at [youtube.com/verify](https://www.youtube.com/verify). Without it, the video still goes out, with a cover that YouTube picks. Tap the post in Tapal to see this.
+- Your own cover needs a phone number confirmed at [youtube.com/verify](https://www.youtube.com/verify). Without it, or if YouTube does not take the cover in time, the video still goes out, with a cover that YouTube picks. Tap the post in Tapal to see this.
 - A video that is private or made for kids has no comments, so Tapal leaves out the first comment.
 - After an unclear answer, Tapal finds out by itself whether the video is visible.
 - Google does not say whether subscribers get a notification for a video that was uploaded as private first. We have not tested it yet.

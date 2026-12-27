@@ -44,7 +44,7 @@ func (e refused) Unwrap() error {
 	case e.ended():
 		return store.LoginEnded(e.from)
 	case e.from == "Threads" && (c == 10 || c >= 200 && c <= 299):
-		return post.Rejected{Reason: "Threads did not allow this. Connect it again in Settings, and allow everything it asks for. (" + e.reason + ")"}
+		return post.Rejected{Reason: "Threads did not allow this. Connect it again in Accounts, and allow everything it asks for. (" + e.reason + ")"}
 	case c == 3, c == 10, c >= 200 && c <= 299:
 		return post.Rejected{Reason: e.from + " did not allow this. Check the permissions of your token and what your system user may do on the Page. (" + e.reason + ")"}
 	case c == 4, c == 17, c == 32, c == 341, c == 613, c == 80001, c == 80002:

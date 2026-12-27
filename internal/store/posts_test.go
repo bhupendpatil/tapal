@@ -81,7 +81,7 @@ func TestSplitPost(t *testing.T) {
 	a := r.File(dir, "a.png")
 	p := &post.Post{Date: r.Clock.Add(2 * time.Hour), Text: "All\nmore", Acc: []string{"fb", "x"}, Per: map[string]string{"x": "Own"}, Media: []int64{a}, Alt: map[int64]string{a: "A"}, Comment: "c", Options: post.Options{Kind: "reel", Cover: a}}
 	r.Must(r.Store.SavePost(p, false))
-	id, err := r.Store.SplitPost(p.ID, "x")
+	id, err := r.Store.SplitPost(p.ID, "x", r.Clock)
 	r.Must(err)
 	old, made := r.Want(p.ID, store.Scheduled, 0), r.Want(id, store.Scheduled, 0)
 	if !reflect.DeepEqual(old.Acc, []string{"fb"}) || old.Text != "All\nmore" || old.Idea == 0 {
@@ -93,10 +93,10 @@ func TestSplitPost(t *testing.T) {
 	if ideas, err := r.Store.Ideas(); err != nil || len(ideas) != 1 || ideas[0].Name != "All" {
 		t.Errorf("%+v %v", ideas, err)
 	}
-	if _, err := r.Store.SplitPost(p.ID, "fb"); !errors.Is(err, store.ErrOnly) {
+	if _, err := r.Store.SplitPost(p.ID, "fb", r.Clock); !errors.Is(err, store.ErrOnly) {
 		t.Error(err)
 	}
-	if _, err := r.Store.SplitPost(p.ID, "x"); !errors.Is(err, store.ErrNotFound) {
+	if _, err := r.Store.SplitPost(p.ID, "x", r.Clock); !errors.Is(err, store.ErrNotFound) {
 		t.Error(err)
 	}
 	r.Clock = r.Clock.Add(2 * time.Hour)
@@ -113,17 +113,17 @@ func TestSplitPost(t *testing.T) {
 	}
 	p = r.Add(0, false, "fb", "x")
 	r.Tick()
-	if _, err := r.Store.SplitPost(p.ID, "fb"); !errors.Is(err, store.ErrPosted) {
+	if _, err := r.Store.SplitPost(p.ID, "fb", r.Clock); !errors.Is(err, store.ErrPosted) {
 		t.Error(err)
 	}
-	id, err = r.Store.SplitPost(p.ID, "x")
+	id, err = r.Store.SplitPost(p.ID, "x", r.Clock)
 	r.Must(err)
 	r.Tick()
 	r.Want(p.ID, store.Published, 4)
 	r.Want(id, store.Draft, 4)
 
 	d := r.Add(time.Hour, true, "fb", "x")
-	id, err = r.Store.SplitPost(d.ID, "x")
+	id, err = r.Store.SplitPost(d.ID, "x", r.Clock)
 	r.Must(err)
 	r.Want(id, store.Draft, 4)
 	r.Want(d.ID, store.Draft, 4)
@@ -134,7 +134,7 @@ func TestSplitWhileUploading(t *testing.T) {
 	p := r.Add(30*time.Minute, false, "fb", "x")
 	r.Pub.OnPrepare = func(_ context.Context, j post.Job) error {
 		if j.Account == "x" && j.Post == p.ID {
-			_, err := r.Store.SplitPost(p.ID, "x")
+			_, err := r.Store.SplitPost(p.ID, "x", r.Clock)
 			r.Must(err)
 			if err := j.Keep("old"); !errors.Is(err, post.ErrChanged) {
 				t.Error("the upload for the original was kept:", err)
@@ -167,7 +167,7 @@ func TestStaleWindowCannotSave(t *testing.T) {
 	posts, err = r.Store.Posts()
 	r.Must(err)
 	before := *posts[0]
-	_, err = r.Store.SplitPost(p.ID, "x")
+	_, err = r.Store.SplitPost(p.ID, "x", r.Clock)
 	r.Must(err)
 	if err := r.Store.SavePost(&before, false); err != store.ErrEdited {
 		t.Fatal(err)

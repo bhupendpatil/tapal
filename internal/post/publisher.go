@@ -64,6 +64,11 @@ type ByHand struct{}
 
 func (ByHand) Error() string { return "It is time. Open X from here and press Post there." }
 
+// LookFirst means that the post is on the platform, but not the way the user wanted. Only the user can settle it there.
+type LookFirst struct{ Reason string }
+
+func (e LookFirst) Error() string { return e.Reason }
+
 // Rejected means the platform definitely did not publish the post, and trying again will not help.
 type Rejected struct{ Reason string }
 

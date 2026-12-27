@@ -86,6 +86,7 @@ func (w *Web) private(f func(http.ResponseWriter, *http.Request) error) http.Han
 			return
 		}
 		if !ok {
+			http.NewResponseController(rw).SetReadDeadline(time.Now().Add(5 * time.Second)) // a stranger cannot keep the line open by never finishing
 			http.Error(rw, "Please log in again.", http.StatusUnauthorized)
 			return
 		}

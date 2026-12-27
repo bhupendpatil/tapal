@@ -133,9 +133,9 @@ func (s *Scheduler) news() (lines []string, news []told, err error) {
 		if err := logins.Scan(&id, &platform, &ends, &alerted); err != nil {
 			return nil, nil, err
 		}
-		about, line := fmt.Sprint("soon ", ends), fmt.Sprintf("- Your %s login ends on %s. Connect again in Settings.", platformName(platform), time.UnixMilli(ends).In(place).Format("2 Jan"))
+		about, line := fmt.Sprint("soon ", ends), fmt.Sprintf("- Your %s login ends on %s. Connect again in Accounts.", platformName(platform), time.UnixMilli(ends).In(place).Format("2 Jan"))
 		if ends <= now.UnixMilli() {
-			about, line = fmt.Sprint("ended ", ends), fmt.Sprintf("- Your %s login has ended. Nothing goes out there until you connect again in Settings.", platformName(platform))
+			about, line = fmt.Sprint("ended ", ends), fmt.Sprintf("- Your %s login has ended. Nothing goes out there until you connect again in Accounts.", platformName(platform))
 		}
 		if about != alerted {
 			lines, news = append(lines, line), append(news, told{`UPDATE accounts SET alerted = ? WHERE id = ?`, id, about})

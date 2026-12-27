@@ -24,6 +24,7 @@ const (
 )
 
 var (
+	ErrSending   = errors.New("a post is being sent there right now: wait until it is out, then try again")
 	ErrBusy      = errors.New("this post is being sent right now, so it cannot be changed")
 	ErrCheck     = errors.New("check whether this post went out before changing it")
 	ErrNoTarget  = errors.New("pick at least one place to post that has not had this post yet")

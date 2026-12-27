@@ -180,7 +180,7 @@ func (a *App) login(ctx context.Context, refused string) (post.Login, string, er
 		a.end(old)
 		return old, "", store.LoginEnded("X")
 	case errors.As(err, &no) && errors.As(err, new(post.Rejected)):
-		return old, "", post.Rejected{Reason: "X did not renew your login. Connect again in Settings, then try again. (" + no.reason + ")"}
+		return old, "", post.Rejected{Reason: "X did not renew your login. Connect again in Accounts, then try again. (" + no.reason + ")"}
 	case err != nil:
 		return old, "", unsent(err)
 	}

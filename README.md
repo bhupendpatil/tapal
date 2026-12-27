@@ -66,7 +66,7 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 | **Facebook Page** | Text, photos, videos, Reels, Stories | Pages only, not personal profiles |
 | **Instagram** | Photos, videos, carousels, Reels, Stories | Needs a Business or Creator account, and an address where Instagram can fetch your files |
 | **Threads** | Text, photos, videos, threads of several posts | Needs such an address too, for photos and videos |
-| **X** | Text, photos, videos, GIFs, threads of several posts | Free if you press **Post** yourself |
+| **X** | Text, photos, videos, GIFs. Threads of several posts only if you post yourself | Free if you press **Post** yourself |
 | **YouTube** | One video with a title, text and cover. Public, unlisted or private | Upright or square videos of up to 3 minutes become Shorts |
 | **LinkedIn profile** | Text, photos, videos, PDFs, swipe carousels | You need a LinkedIn Page to make the app |
 | **LinkedIn Page** | The same as the profile | LinkedIn has to approve your app first |
@@ -182,7 +182,7 @@ A post goes out only while Tapal is running. On a machine that is always on, you
 1. In a project, create a **Compose** service of the type **Docker Compose**, and choose this repository, or your own copy of it, with the branch `master` and the path `./docker-compose.yml`.
 2. Put your settings under **Environment**, as in [Make your own `.env`](#make-your-own-env). If there is a switch **Create .env file**, turn it on. These matter most:
    - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
-   - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`.
+   - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`. It starts empty, so drafts and settings stay behind in the old one.
    - `TAPAL_BASE_URL=https://tapal.example.com`. Leave `TAPAL_MEDIA_URL` empty: Instagram and Threads then fetch your files under `/files` of the same address. Only what is being fetched right now is there, each under a long random name
 3. Under **Domains**, add the address for the service `app`, with HTTPS and the container port `8080`.
 4. Deploy. `https://tapal.example.com/files/` says **This address works.** Then log in at `https://tapal.example.com`, open **Settings** and choose **Check setup**.
@@ -192,6 +192,8 @@ A post goes out only while Tapal is running. On a machine that is always on, you
 **Your data** is in the volume `tapal-data` and stays when you deploy again. Do not use **Deploy with fresh volumes**, which deletes it. For a backup, run `tapal backup my-backup.zip` in the terminal of the service. It lands in the same volume, so copy it to another machine. [Restore](#restore) and [Update](#update) have steps for Dokploy too.
 
 **Space:** plan for the files of all posts that are still to come, plus the same again for each backup you leave there. Tapal deletes a file a day after every post with it has gone out.
+
+**Large videos:** if an upload stops after a minute, or a file over 100 MB is refused, [the guide](GUIDE.md#when-something-goes-wrong) says what to change.
 
 ### Run it on a server
 

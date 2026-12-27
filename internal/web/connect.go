@@ -294,16 +294,21 @@ func (w *Web) disconnectYouTube(rw http.ResponseWriter, r *http.Request) error {
 	ends, ok := w.YouTube.(interface {
 		Revoke(context.Context, post.Login) error
 	})
-	if ok && w.Vault != nil {
-		if login, err := w.Store.Login("yt", w.Vault); err == nil {
-			defer func() {
-				if err := ends.Revoke(context.WithoutCancel(r.Context()), login); err != nil {
-					log.Printf("ending the login at Google: %v", err)
-				}
-			}()
+	var login post.Login
+	if ok = ok && w.Vault != nil; ok {
+		var err error
+		login, err = w.Store.Login("yt", w.Vault)
+		ok = err == nil
+	}
+	if err := w.Store.ForgetLogin("yt"); err != nil {
+		return err
+	}
+	if ok {
+		if err := ends.Revoke(context.WithoutCancel(r.Context()), login); err != nil {
+			log.Printf("ending the login at Google: %v", err)
 		}
 	}
-	return w.disconnect("yt")(rw, r)
+	return w.reply(rw, 0)
 }
 
 // connectMeta connects the only Facebook Page or Instagram account there is, or the chosen one, or answers with the ones to choose from.
