@@ -98,7 +98,7 @@ async function handOver(post, otherwise) {
   if ((partsOnX(p).length > 1 || stills(p).length > 1 || altsOn(p).length) && await floatOnX(p)) return $('sheet').close();
   otherwise(p);
 }
-// A small window that stays above x.com while the user posts or schedules there. Chrome and Edge on a computer have it; elsewhere the sheet above does the same.
+// A small window that stays above x.com while the user posts or schedules there. Chrome, Edge and newer versions of Firefox have it on a computer; elsewhere the sheet above does the same.
 // It only shows and copies. Never let it touch x.com: the rules of X forbid scripts on its website.
 async function floatOnX(p) {
   if (!window.documentPictureInPicture) return false;
@@ -171,9 +171,9 @@ function fillFloat(win, p, { first, blocked } = {}) {
   };
   const lists = parts.map((part, i) => {
     const files = kept(part), still = stills(part), of = thread ? ` of part ${i + 1}` : '', rows = [];
-    const plus = `On X, choose + next to Post, then press ${PASTE}.`;
+    const plus = `On X, choose + next to Post, then ${PASTE}.`;
     if (part.text.trim()) {
-      rows.push(item({ what: `text${of}`, label: `Copy the text${of}`, did: 'Copied', copy: () => copyWords(part.text, win), where: i ? plus : `Click your post on X and press ${PASTE}.`,
+      rows.push(item({ what: `text${of}`, label: `Copy the text${of}`, did: 'Copied', copy: () => copyWords(part.text, win), where: i ? plus : `Click your post on X and ${PASTE}.`,
         sorry: [`The text was not copied. Select it here: ${part.text}`] }, h('span', { class: 'icon' }, 'T'), 'Text', part.text));
       if (!i) had.add(all.at(-1)); // the link of X fills it in
     }
@@ -181,11 +181,11 @@ function fillFloat(win, p, { first, blocked } = {}) {
       const n = files.length > 1 ? ` ${k + 1}` : '', kind = m.kind === 'image' ? 'picture' : 'video', saves = !still.includes(m);
       const place = i && !k && !part.text.trim() ? 'On X, choose + next to Post, then ' : `Click ${thread ? `part ${i + 1}` : 'your post'} on X, then `;
       rows.push(item(saves ? { what: `save ${kind}${n}${of}`, label: `Save ${kind}${n}${of}`, did: 'Saved', copy: async () => { h('a', { href: m.url, download: m.name }).click(); return true; }, where: `It is in your downloads. ${place}add it with the picture icon.` }
-        : { what: `${kind}${n}${of}`, label: `Copy ${kind}${n}${of}`, did: 'Copied', copy: () => copyPNG(m, win), where: `${place}press ${PASTE}.`,
+        : { what: `${kind}${n}${of}`, label: `Copy ${kind}${n}${of}`, did: 'Copied', copy: () => copyPNG(m, win), where: `${place}${PASTE}.`,
           sorry: [`The picture was not copied. Press it again, or `, h('a', { class: 'link', href: m.url, download: m.name }, 'save it'), '.'] },
       m.kind === 'image' ? tiny(m) : h('span', { class: 'icon' }, '▶'), `${kind[0].toUpperCase()}${kind.slice(1)}${n}`, saves && m.name));
       if (!i && m === still[0]) start = all.at(-1);
-      if (m.kind === 'image' && altOf(p, m).trim()) rows.push(item({ what: `alt text${n}${of}`, label: `Copy alt text${n}${of}`, did: 'Copied', copy: () => copyWords(altOf(p, m), win), where: `On X, open the description of ${n ? `picture${n}` : 'the picture'}, then press ${PASTE}.`,
+      if (m.kind === 'image' && altOf(p, m).trim()) rows.push(item({ what: `alt text${n}${of}`, label: `Copy alt text${n}${of}`, did: 'Copied', copy: () => copyWords(altOf(p, m), win), where: `On X, open the description of ${n ? `picture${n}` : 'the picture'}, then ${PASTE}.`,
         sorry: [`The alt text was not copied. Select it here: ${altOf(p, m)}`] }, h('span', { class: 'icon' }, 'ALT'), `Alt text${n}`, altOf(p, m)));
     });
     const saveAll = () => {
@@ -238,7 +238,7 @@ function fillFloat(win, p, { first, blocked } = {}) {
   if (first && start) track(start, first, blocked);
   return go;
 }
-const PASTE = /Mac|iP/.test(navigator.platform) ? 'Cmd+V' : 'Ctrl+V';
+const PASTE = matchMedia('(pointer: coarse)').matches ? 'press and hold, then tap Paste' : /Mac|iP/.test(navigator.platform) ? 'press Cmd+V' : 'press Ctrl+V';
 async function asPNG(m) {
   const blob = m.blob || await (await fetch(m.url)).blob();
   if (blob.type === 'image/png') return blob;
@@ -270,7 +270,7 @@ function postOnX(post) {
 }
 async function copyPicture(p, m) {
   const ok = await copyPNG(m);
-  if (ok !== null) toast(ok ? `${named(p, m)} is copied. Now press ${PASTE} on X.` : `${named(p, m)} was not copied. Save the file instead.`);
+  if (ok !== null) toast(ok ? `${named(p, m)} is copied. Now ${PASTE} on X.` : `${named(p, m)} was not copied. Save the file instead.`);
 }
 function onX(p, answer, ahead, skip = !ahead) {
   const all = kept(p), many = all.length > 1, still = stills(p), reply = face('x', p)[1], rest = p.more.length ? partsOnX(p).slice(1) : [];
@@ -280,7 +280,7 @@ function onX(p, answer, ahead, skip = !ahead) {
   sheet(ahead ? 'Schedule this on X' : 'Post this on X', careful(), shown({ ...p, acc: ['x'] }),
     h('p', {}, `1. Open X. Your text is filled in already.${still.length ? ` This also copies ${still.length > 1 ? 'the first picture' : 'the picture'}.` : ''}`),
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
-    all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with ${PASTE}.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
+    all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X: ${PASTE}.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),
       still.map(m => pill(many ? `Copy ${named(p, m).toLowerCase()}` : 'Copy the picture again', () => copyPicture(p, m))),
       altsOn(p).map(([m, n]) => pill(`Copy alt text ${n}`, () => copyText(altOf(p, m), `Alt text ${n}`))),
       h('p', {}, still.length ? 'Or save: ' : '', all.map((m, i) => [i ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat(),

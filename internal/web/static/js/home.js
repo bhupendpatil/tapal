@@ -32,10 +32,16 @@ function goDay(d) {
 }
 const badge = id => h('span', { class: 'badge', 'data-p': id, title: ACC[id].name }, h('span', { 'aria-label': ACC[id].name, role: 'img' }, sign(id)));
 const altOf = (p, m) => p.alt?.[m.id] || '';
-function pic(m, alt = '') {
+// Safari shows a video as an empty box until it has a place to start.
+const near = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { near.unobserve(e.target); e.target.src = e.target.dataset.src; } }, { rootMargin: '300px' }); // videos cannot wait by themselves, as pictures do
+function pic(m, alt = '', whole = false) {
   if (m.gone) return h('div', { class: 'pic gone', title: m.name }, h('small', {}, `${{ image: 'Picture', video: 'Video' }[m.kind] || 'PDF'} deleted after posting`));
-  if (m.kind === 'image') return h('img', { class: 'pic', loading: 'lazy', src: m.url, alt, draggable: 'false' });
-  if (m.kind === 'video') return h('video', { class: 'pic', src: m.url, muted: true, playsinline: true, preload: 'metadata' });
+  if (m.kind === 'image') return h('img', { class: 'pic', loading: 'lazy', decoding: 'async', src: whole || m.url.endsWith('.gif') ? m.url : m.url.replace('/media/', '/small/'), alt, draggable: 'false' });
+  if (m.kind === 'video') {
+    const v = h('video', { class: 'pic', 'data-src': m.url + '#t=0.001', muted: true, playsinline: true, preload: 'metadata' });
+    near.observe(v);
+    return v;
+  }
   return h('div', { class: 'pic pdf' }, h('b', {}, 'PDF'), h('small', {}, m.name));
 }
 
@@ -164,17 +170,21 @@ function drawHome() {
   drawNeeds();
   drawRange();
   const say = (...kids) => h('p', { class: 'group empty' }, ...kids);
-  const past = () => [...new Map(posts.filter(isOut).map(p => [key(outOn(p)), outOn(p)])).entries()].sort().reverse().map(e => e[1]);
+  const past = () => {
+    const days = new Map();
+    for (const [t, p] of posts.filter(isOut).map(p => [outOn(p), p]).sort((a, b) => a[0] - b[0])) days.set(key(t), [...(days.get(key(t)) || []), p]);
+    return [...days.values()].reverse().map(list => group(outOn(list[0]), list));
+  };
   $('head').replaceChildren(...{ week: hero, month: hero, past: () => title('What went out', h('p', {}, h('a', { class: 'link', href: '/log.csv' }, 'Download a list of everything posted'))), accounts: () => title('Your accounts', h('p', {}, 'Tapal posts only to the accounts you connect here.')), settings: () => title('Settings', h('p', {}, 'Every change is kept right away.')) }[page]());
   $('feed').className = page;
   $('feed').replaceChildren(...{
     week: () => Array.from({ length: 7 }, (_, i) => column(at(week + i, 0))),
     month: () => [on(picked).length ? group(picked) : say('Tap a day to see its posts, or a free day to fill it.')],
-    past: () => past().length ? past().map(d => group(d, posts.filter(p => isOut(p) && same(outOn(p), d)).sort((a, b) => outOn(a) - outOn(b)))) : [say('Nothing here yet. Posts show up here as soon as they are out.')],
+    past: () => { const list = past(); return list.length ? list : [say('Nothing here yet. Posts show up here as soon as they are out.')]; },
     accounts: accountsPage,
     settings: settingsPage,
   }[page]());
-  drawMonth();
+  if (page === 'month') drawMonth();
 }
 $('nav').onclick = e => { const to = e.target.closest('[data-go]')?.dataset.go; if (to) { show(to); $('head').querySelector('h1').focus({ preventScroll: true }); } };
 function drawMonth() {

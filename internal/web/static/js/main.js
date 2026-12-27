@@ -24,4 +24,18 @@ for (const [name, id] of [['linkedin', 'li'], ['linkedinPage', 'lp'], ['threads'
   else toast(LOGIN[result](id), null, null, 12);
 }
 // Shows posts going out while the page is open.
-setInterval(() => { if (!document.hidden && !dragged) api('GET', '/state').then(r => apply(r.state), () => {}); }, 5000);
+let asking = false, tag = '', last = '';
+async function ask() {
+  if (document.hidden || dragged || asking) return;
+  asking = true;
+  const before = changes;
+  try {
+    const r = await fetch('/state', { headers: tag ? { 'If-None-Match': tag } : {}, signal: AbortSignal.timeout(60000) });
+    if (r.status === 401) return await api('GET', '/state'); // logged out
+    const text = r.status === 304 ? last : r.ok ? await r.text() : '';
+    if (!text || before !== changes) return; // an answer from before a change must not undo it on the screen
+    if (r.status !== 304) { last = text; tag = r.headers.get('ETag') || ''; }
+    apply(JSON.parse(last).state); // also when nothing changed: it may be a new day
+  } catch { /* the next one may work */ } finally { asking = false; }
+}
+setInterval(ask, 5000);

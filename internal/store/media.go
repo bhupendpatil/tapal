@@ -2,9 +2,11 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/bhupendpatil/tapal/internal/post"
@@ -30,6 +32,11 @@ const keepFor = 24 * time.Hour
 // busy finds the posts that still need their files: not out everywhere, or only just.
 const busy = `SELECT p.id FROM posts p WHERE p.draft = 1 OR NOT EXISTS (SELECT 1 FROM targets t WHERE t.post_id = p.id)
 	OR EXISTS (SELECT 1 FROM targets t WHERE t.post_id = p.id AND (t.status <> 'published' OR max(t.attempt_at, p.run_at) > ?))`
+
+// SmallCopy is where the small copy of a picture is kept. Backups leave these out, as Tapal makes them again.
+func SmallCopy(mediaDir, file string) string {
+	return filepath.Join(filepath.Dir(mediaDir), "small", file+".jpg")
+}
 
 // CleanMedia deletes uploads that no post uses, and files whose posts all went out, a day later.
 // Of those the row stays, so the calendar still knows what was there.
@@ -69,6 +76,31 @@ func CleanMedia(s *Store, mediaDir string, now time.Time) error {
 			if err := os.Remove(filepath.Join(mediaDir, f.Name())); err != nil {
 				log.Printf("cleaning up: %v", err)
 			}
+		}
+	}
+	return cleanSmall(mediaDir, now)
+}
+
+// cleanSmall deletes small copies of pictures that are gone, and half-made ones.
+func cleanSmall(mediaDir string, now time.Time) error {
+	dir := filepath.Dir(SmallCopy(mediaDir, ""))
+	files, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		name, whole := strings.CutSuffix(f.Name(), ".jpg")
+		if _, err := os.Stat(filepath.Join(mediaDir, name)); whole && err == nil {
+			continue
+		}
+		if info, err := f.Info(); err != nil || !whole && now.Sub(info.ModTime()) < time.Hour {
+			continue // being made right now
+		}
+		if err := os.Remove(filepath.Join(dir, f.Name())); err != nil {
+			log.Printf("cleaning up: %v", err)
 		}
 	}
 	return nil

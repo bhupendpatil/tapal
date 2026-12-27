@@ -111,6 +111,18 @@ func (l Limits) Fits(f post.File) (bool, error) {
 
 // ToJPEG converts a picture, and makes it smaller only if it has to.
 func ToJPEG(path string, maxBytes int64) ([]byte, image.Point, error) {
+	return toJPEG(path, maxBytes, maxSide)
+}
+
+// Small makes a copy for a card.
+func Small(path string) ([]byte, error) {
+	OnePicture.Lock()
+	defer OnePicture.Unlock()
+	data, _, err := toJPEG(path, 100<<10, 640)
+	return data, err
+}
+
+func toJPEG(path string, maxBytes int64, side int) ([]byte, image.Point, error) {
 	if _, _, err := readPicture(path); err != nil {
 		return nil, image.Point{}, err
 	}
@@ -126,7 +138,7 @@ func ToJPEG(path string, maxBytes int64) ([]byte, image.Point, error) {
 	if format == "jpeg" {
 		turn = orientation(data)
 	}
-	for side := maxSide; ; side = side * 3 / 4 {
+	for ; ; side = side * 3 / 4 {
 		flat := turned(shrink(pic, side), turn)
 		for _, quality := range []int{95, 85, 75} {
 			var b bytes.Buffer

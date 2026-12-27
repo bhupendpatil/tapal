@@ -408,7 +408,7 @@ For each post, you then either schedule it on X ahead of time, or post it when i
 
 X then sends the post by itself. This works on x.com in a browser on a computer.
 
-1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **⋯** menu. In Chrome and Edge, a small Tapal window opens and stays above x.com, with the day and time in big letters. Keep Tapal's own tab open, or the small window closes.
+1. Choose **Schedule it on X** right after scheduling the post in Tapal, or later in its **⋯** menu. In Chrome, Edge and newer versions of Firefox, a small Tapal window opens and stays above x.com, with the day and time in big letters. Keep Tapal's own tab open, or the small window closes.
 2. X opens with your text filled in. If it did not open, choose **Open X**.
 3. **Pictures:** the first one is copied already. Click your post on X and paste it with `Cmd+V` or `Ctrl+V`. The orange button in the small window copies the next thing, and a tick marks what you had.
 4. Choose the calendar icon on X, set the day and time that Tapal shows, and schedule it. X starts with a time of its own, and a link cannot change that.
@@ -416,7 +416,7 @@ X then sends the post by itself. This works on x.com in a browser on a computer.
 
 From then on, X has the post. To move or stop it, do that on X, because Tapal cannot.
 
-**Save a click for each post:** allow pop-ups for Tapal in your browser. X then opens together with the small window. Other browsers than Chrome and Edge show the same steps inside Tapal.
+**Save a click for each post:** allow pop-ups for Tapal in your browser. X then opens together with the small window. Safari and older browsers show the same steps inside Tapal.
 
 #### By hand, when it is time
 

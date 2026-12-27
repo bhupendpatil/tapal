@@ -46,7 +46,7 @@ function editIdea(id) {
 function ideaDay(id, copying) {
   const list = ofIdea(id).filter(p => copying || movable(p)), from = list[0].date, stay = ofIdea(id).length - list.length;
   let to = from < now() ? at(0, 0) : from;
-  const box = h('div', { class: 'days' }), date = h('input', { type: 'date', min: key(now()), max: '2099-12-31', 'aria-label': 'Another date', onblur: () => { date.value = key(to); }, onchange: () => { const d = new Date(date.value + 'T00:00'); if (d.getFullYear() > 1999) { to = d; draw(); } } });
+  const box = h('div', { class: 'days' }), date = h('input', { type: 'date', min: key(now()), max: '2099-12-31', 'aria-label': 'Another date', onblur: () => setTimeout(() => { date.value = key(to); }), /* Safari says what was typed only after this */ onchange: () => { const d = new Date(date.value + 'T00:00'); if (d.getFullYear() > 1999) { to = d; draw(); } } });
   const draw = () => { box.replaceChildren(...Array.from({ length: 14 }, (_, i) => dayButton(at(i, 0), () => { to = at(i, 0); draw(); box.children[i].focus(); }, same(at(i, 0), to)))); if (document.activeElement !== date) date.value = key(to); };
   draw();
   sheet(copying ? 'Copy this idea' : 'Move this idea', h('p', {}, `Pick the day for the first post. ${list.length > 1 ? 'The others keep their distance, and every' : 'The'} post keeps its time.`),

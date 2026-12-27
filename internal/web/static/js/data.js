@@ -33,14 +33,17 @@ function apply({ live: real, zone: home, accounts, media, ideas: names, posts: l
     toast(`Posted on ${which(q, 'published')}.${live ? '' : ' This was practice, so nobody sees it.'}`, live && url && 'See it', () => window.open(url, '_blank', 'noopener'));
   }
 }
+let changes = 0; // counts what this page asked the server to change
 async function api(method, path, body) {
   let r;
+  changes++;
   try { r = await fetch(path, { method, body: body && !(body instanceof Blob) ? JSON.stringify(body) : body }); } catch { throw new Error('Tapal is not answering. Check that it is running.'); }
   if (r.status === 401) {
     if ($('composer').open && dirty) throw new Error('You are logged out. Log in again in another tab, then save here.');
     location = '/login';
   }
   if (!r.ok) throw new Error((await r.text()).trim());
+  changes++;
   return r.json();
 }
 const sent = (p, id) => p.targets?.[id]?.status === 'published';

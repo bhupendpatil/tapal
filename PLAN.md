@@ -59,6 +59,8 @@ The server checks these, not only the browser, because folder import and the API
 
 Pictures of the wrong type or size are not refused: just before uploading, Tapal sends a JPEG copy instead (`internal/media/picture.go`). A picture that fits is sent unchanged. One that cannot be read or has over 64 megapixels is refused when scheduling. So is an Instagram feed picture outside 4:5 to 1.91:1, because cropping is the user's choice. GIFs are refused where they would lose their motion: Facebook, Instagram and Threads.
 
+Cards show a small copy of each picture, 640 pixels at most, made the first time someone looks and kept in `small/` beside `media/`. Backups leave these out. Text goes out packed, and an open page gets a short "not changed" when nothing is new (`internal/web/light.go`).
+
 Not checked yet: frame rate, bit rate, edit lists, whether a video's index is at the front, PDF pages, and daily limits. X Premium's 25,000 characters are not built.
 
 ### Alt text

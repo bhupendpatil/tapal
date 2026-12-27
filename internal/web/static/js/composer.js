@@ -238,7 +238,7 @@ function draw() {
 function drawPlan() {
   const list = ids => new Intl.ListFormat('en').format(ids.map(id => ACC[id].name)), hand = w.acc.filter(id => ACC[id].hand && !ACC[id].expires), auto = w.acc.filter(id => !hand.includes(id));
   const day = dayName(w.date), short = /^[TY]o/.test(day) ? day : fmt(w.date, { weekday: 'short', day: 'numeric', month: 'short' });
-  $('c-go').replaceChildren(...(orig?.status === 'scheduled' ? ['Save changes'] : [auto.length ? 'Schedule' : 'Plan', h('span', {}, ` for ${short.replace(/^To/, 'to')}, ${clock(w.date)}`)]));
+  $('c-go').replaceChildren(...(orig?.status === 'scheduled' ? [h('b', {}, 'Save changes')] : [h('b', {}, auto.length ? 'Schedule' : 'Plan'), h('span', {}, ` for ${short.replace(/^To/, 'to')}, ${clock(w.date)}`)]));
   const stuck = w.acc.map(id => issue(id)?.[0]).find(Boolean);
   $('c-plan').replaceChildren(...(step === 1 || step === 2 ? [`Step ${step} of 3. Nothing goes out yet.`] : !w.acc.length ? ['Pick where it should go first.'] : w.date < now() ? ['That time has already passed. Pick a later one.']
     : stuck ? [`Not ready yet. ${stuck}`] : [!live && h('b', {}, 'Practice: '), auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself${auto.length ? '' : `, ${when(w.date).replace(/^To/, 'to')}`}. Tapal helps you.`)].filter(Boolean)));
@@ -302,7 +302,7 @@ function describe(m) {
   box.value = altOf(mine, m);
   box.oninput = () => { mine.alt[m.id] = box.value; count(); changed(); };
   count();
-  sheet('Describe this picture', pic(m), h('label', { for: 'alt', id: 'alt-help' }, 'Say what is in it, for people who cannot see it. This is called alt text.'), box, left, pill('Done', () => $('sheet').close(), 'primary'));
+  sheet('Describe this picture', pic(m, '', true), h('label', { for: 'alt', id: 'alt-help' }, 'Say what is in it, for people who cannot see it. This is called alt text.'), box, left, pill('Done', () => $('sheet').close(), 'primary'));
   $('sheet').addEventListener('close', () => $('composer').querySelector(`[data-alt="${m.id}"]`)?.focus(), { once: true });
   box.focus();
 }
@@ -332,10 +332,10 @@ function look() {
   box.replaceChildren(...[tabs(w.acc, view, pick, issue), postView(view, face(view, w)[0], w.media, w.date, w.alt, face(view, w)[1], w.options, w.more),
     many && !blank(w) && !partsOut(orig, view) && link(`Make a separate version for ${ACC[view].name}`, () => separate(view))].filter(Boolean));
   if (keep) box.querySelector('.slide')?.scrollTo({ left: keep, behavior: 'instant' });
-  let from;
+  let from, y;
   const pv = box.querySelector('.chain, .pv');
-  pv.addEventListener('touchstart', e => { from = e.target.closest('.slide') ? null : e.touches[0].clientX; }, { passive: true });
-  pv.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - from; if (from != null && many && Math.abs(d) > 60) pick(w.acc[(i + (d < 0 ? 1 : -1) + w.acc.length) % w.acc.length]); });
+  pv.addEventListener('touchstart', e => { from = e.target.closest('.slide') ? null : e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+  pv.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - from; if (from != null && many && Math.abs(d) > 60 && Math.abs(d) > 2 * Math.abs(e.changedTouches[0].clientY - y)) pick(w.acc[(i + (d < 0 ? 1 : -1) + w.acc.length) % w.acc.length]); });
 }
 function ready(checkTime) {
   tried = true;
@@ -420,7 +420,7 @@ function leave() {
 }
 $('composer').addEventListener('cancel', e => { if (e.target === $('composer')) { e.preventDefault(); leave(); } }); // a file picker sends one too
 $('c-close').onclick = leave;
-addEventListener('popstate', () => { if (!$('composer').open) return; leave(); if ($('composer').open) history.pushState({ writing: true }, ''); });
+addEventListener('popstate', () => { if ($('sheet').open) $('sheet').close(); else if ($('composer').open) leave(); if ($('composer').open) history.pushState({ writing: true }, ''); });
 new ResizeObserver(([e]) => e.target.offsetHeight && $('composer').style.setProperty('--foot', `${e.target.offsetHeight}px`)).observe($('composer').querySelector('footer')); // what must stay clear of it
 $('c-text').oninput = e => { w.text = e.target.value; changed(); };
 $('c-comment').oninput = e => { w.comment = e.target.value; changed(); };

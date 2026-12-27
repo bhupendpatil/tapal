@@ -131,7 +131,7 @@ function timesTab() {
     try { apply((await api('POST', '/settings', id ? { zone, usual: { [id]: el.value } } : { zone: pick.value, usual: {} })).state); tellAway(); toast('Saved.', '', null, 2); } catch (e) { tell(e); }
   }); };
   const pick = h('select', { id: 's-zone', onchange: () => keep() }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
-  const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}`, onchange: e => keep(id, e.target) })]);
+  const times = offered().map(id => [id, h('input', { type: 'time', class: ACC[id].usual ? '' : 'unset', oninput: e => e.target.classList.toggle('unset', !e.target.value), value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}`, onchange: e => keep(id, e.target) })]);
   const tellAway = () => { away.textContent = awayOn(now()) ? `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.` : ''; away.hidden = !away.textContent; };
   tellAway();
   return [h('p', {}, 'New posts start at these times, so you pick less each time. An empty one means 9:00.'),

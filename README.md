@@ -63,7 +63,7 @@ For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Pa
 
 ## Install it on your computer
 
-You need no account with us and no domain. For a machine that is always on, see [Run it all the time](#run-it-all-the-time).
+You need no account with us and no domain. Any browser from 2023 or later works: Chrome or Edge 105, Firefox 121, or Safari 16.4 and newer. For a machine that is always on, see [Run it all the time](#run-it-all-the-time).
 
 ### Build it yourself
 

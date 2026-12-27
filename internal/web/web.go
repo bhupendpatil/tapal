@@ -128,25 +128,29 @@ func (w *Web) Handler() http.Handler {
 		panic(err)
 	}
 	text := guideHTML(w.Guide)
+	v, err := version()
+	if err != nil {
+		panic(err)
+	}
 	guide := strings.NewReplacer("{{GUIDE}}", text, "{{CONTENTS}}", contents(text)).Replace(string(page))
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /style.css", file("style.css"))
-	mux.Handle("GET /js/", http.FileServerFS(files))
-	mux.Handle("GET /app/", http.FileServerFS(files)) // open without a login: browsers fetch the manifest without cookies
+	mux.Handle("GET /style.css", known(v, file("style.css")))
+	mux.Handle("GET /js/", known(v, http.FileServerFS(files)))
+	mux.Handle("GET /app/", known(v, http.FileServerFS(files))) // open without a login: browsers fetch the manifest without cookies
 	mux.HandleFunc("GET /login", func(rw http.ResponseWriter, r *http.Request) {
 		if ok, _ := w.loggedIn(r); ok { // the Back button leads here
 			http.Redirect(rw, r, "/", http.StatusSeeOther)
 			return
 		}
-		file("login.html")(rw, r)
+		known(v, file("login.html")).ServeHTTP(rw, r)
 	})
-	mux.HandleFunc("GET /guide", func(rw http.ResponseWriter, r *http.Request) {
+	mux.Handle("GET /guide", known(fmt.Sprintf("%x", sha256.Sum256([]byte(guide))), http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		http.ServeContent(rw, r, "guide.html", time.Time{}, strings.NewReader(guide))
-	})
+	})))
 	mux.HandleFunc("POST /login", w.login)
 	mux.HandleFunc("POST /logout", w.logout)
 	mux.HandleFunc("GET /{$}", w.private(w.home))
-	mux.HandleFunc("GET /state", w.private(func(rw http.ResponseWriter, r *http.Request) error { return w.reply(rw, 0) }))
+	mux.HandleFunc("GET /state", w.private(w.serveState))
 	mux.HandleFunc("GET /log.csv", w.private(w.postedLog))
 	mux.HandleFunc("POST /posts", w.private(w.savePost))
 	mux.HandleFunc("POST /import", w.private(w.readFolder))
@@ -184,12 +188,13 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("DELETE /connect/x", w.private(w.disconnect("x")))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
+	mux.HandleFunc("GET /small/{file}", w.private(w.serveSmall))
 	if w.Links != nil { // open without a login, for a Tapal with a public address of its own
 		mux.Handle("GET /files/", http.StripPrefix("/files", w.Links))
 	}
 
 	// Refuses changes sent by other websites.
-	safe := http.NewCrossOriginProtection().Handler(mux)
+	safe := packed(http.NewCrossOriginProtection().Handler(mux))
 	return http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		h := rw.Header()
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
@@ -282,26 +287,6 @@ func (w *Web) state() (*State, error) {
 	st.Posts, err = w.Store.Posts()
 	return st, err
 }
-
-// homePage gives scripts and styles an address of their own in every version of Tapal, so a browser never uses the ones it kept from an old version.
-var homePage = sync.OnceValues(func() ([]byte, error) {
-	sum := sha256.New()
-	err := fs.WalkDir(embedded, "static", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		data, err := embedded.ReadFile(path)
-		sum.Write(data)
-		return err
-	})
-	if err != nil {
-		return nil, err
-	}
-	page, err := embedded.ReadFile("static/index.html")
-	version := fmt.Sprintf("?v=%x\"", sum.Sum(nil)[:6])
-	page = bytes.ReplaceAll(page, []byte(`.js"`), []byte(".js"+version))
-	return bytes.ReplaceAll(page, []byte(`.css"`), []byte(".css"+version)), err
-})
 
 // home sends the page with its posts already inside, so there is no loading screen.
 func (w *Web) home(rw http.ResponseWriter, r *http.Request) error {

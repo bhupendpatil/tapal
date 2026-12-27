@@ -36,9 +36,10 @@ const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 
 const at = (n, hr, m = 0) => { const d = plus(now(), n); d.setHours(hr, m, 0, 0); return d; };
 const key = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 0)}-${String(d.getDate()).padStart(2, 0)}`;
 const same = (a, b) => key(a) === key(b);
-const clock = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const forTime = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' }), forDay = {}; // kept, as making one is slow
+const clock = d => forTime.format(d);
 const hm = d => `${String(d.getHours()).padStart(2, 0)}:${String(d.getMinutes()).padStart(2, 0)}`;
-const fmt = (d, o) => d.toLocaleDateString('en-GB', o);
+const fmt = (d, o) => (forDay[JSON.stringify(o)] ??= new Intl.DateTimeFormat('en-GB', o)).format(d);
 const dayName = d => same(d, now()) ? 'Today' : same(d, at(1, 0)) ? 'Tomorrow' : same(d, at(-1, 0)) ? 'Yesterday' : fmt(d, { weekday: 'long', day: 'numeric', month: 'long' });
 const when = d => `${dayName(d)}, ${clock(d)}`;
 const setDay = (d, day) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), d.getHours(), d.getMinutes());
