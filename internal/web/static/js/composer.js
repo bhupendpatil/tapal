@@ -218,9 +218,10 @@ function draw() {
   $('c-first').hidden = !can || commenting;
   $('c-comment-box').hidden = !can || !commenting;
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
-  const byHand = ACC.x?.hand && w.acc.includes('x'), story = w.acc.filter(id => kindOf(id, w.options) === 'Story'), auto = w.acc.filter(id => (id !== 'x' || !byHand) && !story.includes(id));
+  const byHand = ACC.x?.hand && w.acc.includes('x'), story = w.acc.filter(id => kindOf(id, w.options) === 'Story'), mute = w.acc.filter(id => quiet(id, w.options)), auto = w.acc.filter(id => (id !== 'x' || !byHand) && !story.includes(id) && !mute.includes(id));
   $('c-comment-on').replaceChildren([auto.length && `Added right after the post goes out on ${new Intl.ListFormat('en').format(auto.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')))}.`,
     story.length && `Not on ${new Intl.ListFormat('en').format(story.map(id => ACC[id].name))}, as a Story has no comments.`,
+    mute.length && `Not on YouTube, as a video that is private or made for kids has no comments.`,
     byHand && (w.more.length ? 'On X it is the last part of the thread.' : withReply(w) || !w.comment.trim() ? 'On X it goes into the post itself, at the end.' : 'It does not fit into the post on X, so you add it there yourself. Tapal tells you when, and copies it for you.')].filter(Boolean).join(' '),
     byHand && !w.more.length && w.comment.trim() && w.acc.every(chains) ? link('Make it a separate post in a thread', () => {
       w.more.push({ text: w.comment.trim(), media: [] });
@@ -257,8 +258,9 @@ function drawOptions() {
   $('c-join-box').hidden = !(w.acc.includes('x') && ACC.x.hand && [w, ...w.more].some(v => joinable(v.media)));
   $('c-join-note').hidden = $('c-join-box').hidden || !o.onePicture;
   $('c-join-note').textContent = 'You paste only once on X. Look at the preview: small words can get hard to read on a phone.' + ([w, ...w.more].some(v => joinable(v.media) && altTogether(w, v.media).length > ALT_MAX) ? ` The alt texts are over ${ALT_MAX} characters together, so shorten them, or the end is cut on X.` : '');
-  $('c-title-label').textContent = swipe ? 'Carousel title' : 'PDF title';
-  $('c-title-box').hidden = !(swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
+  const yt = w.acc.includes('yt');
+  $('c-title-label').textContent = yt ? 'YouTube title' : swipe ? 'Carousel title' : 'PDF title';
+  $('c-title-box').hidden = !(yt || swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
   $('c-topic-box').hidden = !w.acc.includes('th');
   for (const k of ['title', 'topic']) if ($('c-' + k).value !== (o[k] || '')) $('c-' + k).value = o[k] || '';
   $('c-cover-box').hidden = !(video && w.acc.some(covers));
@@ -267,9 +269,12 @@ function drawOptions() {
   $('c-sees').value = o.connections ? '1' : '';
   $('c-reposts').value = o.noReposts ? '1' : '';
   const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media), th = w.acc.includes('th'), x = w.acc.includes('x'), list = names => new Intl.ListFormat('en').format(names.filter(Boolean));
-  $('c-meta').hidden = !(ig || th || x || fbAI);
+  $('c-meta').hidden = !(ig || th || x || fbAI || yt);
+  $('c-tube').hidden = !yt;
+  $('c-visible').value = o.visible || '';
+  $('c-kids').value = o.kids ? '1' : '';
   $('c-feed-box').hidden = !(ig && video && w.media.length === 1 && o.kind !== 'story');
-  $('c-paid-box').hidden = !(ig || x);
+  $('c-paid-box').hidden = !(ig || x || yt);
   $('c-replies-box').hidden = !(th || x);
   $('c-replies-on').textContent = list([th && 'Threads', x && 'X']);
   // A choice that only one of them has goes away without it, unless it is still picked: then issue() asks for another.
@@ -284,9 +289,10 @@ function drawOptions() {
 }
 $('c-extra').ontoggle = () => { if ($('c-extra').contains(document.activeElement)) $('c-extra').scrollIntoView({ block: 'nearest' }); }; // not when it opens with the post
 $('c-replies').onchange = e => { w.options.replies = e.target.value; changed(); };
+$('c-visible').onchange = e => { w.options.visible = e.target.value; changed(); };
 $('c-kind').onchange = e => { w.options.kind = e.target.value; changed(); };
 $('c-photos').onchange = e => { w.options.carousel = !!e.target.value; if (w.options.carousel) w.options.title ||= w.text.trim().split('\n')[0].slice(0, 100); changed(); };
-for (const [id, k] of [['c-sees', 'connections'], ['c-reposts', 'noReposts'], ...META]) $(id).onchange = e => { w.options[k] = !!e.target.value; changed(); };
+for (const [id, k] of [['c-sees', 'connections'], ['c-kids', 'kids'], ['c-reposts', 'noReposts'], ...META]) $(id).onchange = e => { w.options[k] = !!e.target.value; changed(); };
 for (const k of ['title', 'topic']) $('c-' + k).oninput = e => { w.options[k] = e.target.value; changed(); };
 $('c-cover-file').onchange = async e => {
   const mine = w, [f] = e.target.files;

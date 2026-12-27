@@ -42,6 +42,7 @@ var Platforms = map[string]Limits{
 	"fb": {Name: "Facebook", text: 63206, files: 10, image: []string{".jpg", ".png"}, ImageSize: 10e6, video: []string{".mp4", ".mov"}}, // 10 photos: not documented, to be tested
 	"ig": {Name: "Instagram", text: 2200, files: 20, mix: true, image: []string{".jpg"}, ImageSize: 8e6, video: []string{".mp4", ".mov"}, videoSize: 300 * Mb, min: 3 * time.Second, max: 15 * time.Minute, maxWidth: 1920},
 	"th": {Name: "Threads", text: 500, files: 20, mix: true, image: []string{".jpg", ".png"}, ImageSize: 8e6, video: []string{".mp4", ".mov"}, videoSize: 1 << 30, max: 5 * time.Minute, maxWidth: 1920},
+	"yt": {Name: "YouTube", text: 5000, files: 1, image: []string{".jpg", ".png"}, ImageSize: 50e6, video: []string{".mp4", ".mov", ".webm"}, max: 12 * time.Hour}, // pictures are for the cover
 	"li": linkedIn,
 	"lp": linkedIn,
 	"x":  {Name: "X", text: 280, files: 20, gif: true, image: []string{".jpg", ".png", ".webp", ".gif"}, ImageSize: 5e6, video: []string{".mp4", ".mov"}, videoSize: 512 * Mb, min: time.Second / 2, max: 20 * time.Minute},
@@ -109,6 +110,17 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		if over := textSize(platform, p.Comment) - l.text; over > 0 {
 			return fmt.Sprintf("The first reply is %d characters too long for %s.", over, l.Name)
 		}
+	}
+	switch title := strings.TrimSpace(p.Options.Title); {
+	case platform != "yt":
+	case len(files) != 1 || files[0].Kind != "video":
+		return "YouTube needs one video, and nothing else."
+	case title == "":
+		return "YouTube needs a title."
+	case utf8.RuneCountInString(title) > 100:
+		return "A YouTube title can have at most 100 characters."
+	case strings.ContainsAny(title+text, "<>"):
+		return "YouTube does not take < or > in the title or the text."
 	}
 	switch {
 	case platform == "ig" && len(hashtag.FindAllString(text, -1)) > 30:

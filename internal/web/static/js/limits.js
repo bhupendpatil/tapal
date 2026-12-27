@@ -23,13 +23,18 @@ const MAYBE_LINK = /[\p{L}\p{M}\p{N}]\.[\p{L}\p{M}]{2,}/u; // X does not say wha
 const xPrice = t => hasLink(t) || MAYBE_LINK.test(t) ? 200000 : 15000;
 const xCost = (text, reply, altTexts) => xPrice(text) + (reply.trim() ? xPrice(reply) : 0) + 5000 * altTexts;
 const usd = n => '$' + (n / 1e6).toFixed(3).replace(/0$/, '');
-const FILES = { fb: 10, ig: 20, th: 20, x: 20, li: 20, lp: 20 };
+const FILES = { fb: 10, ig: 20, th: 20, x: 20, li: 20, lp: 20, yt: 1 };
 function issue(id, v = w, strict = tried) {
-  const kind = kindOf(id, v.options), t = kind === 'Story' ? '' : textOf(id, v), over = size(id, t) - ACC[id].limit, pdf = v.media.some(m => m.kind === 'pdf');
+  const kind = kindOf(id, v.options), title = v.options?.title?.trim() || '', t = kind === 'Story' ? '' : textOf(id, v), over = size(id, t) - ACC[id].limit, pdf = v.media.some(m => m.kind === 'pdf');
   const long = (id === 'x' || id === 'th') && size(id, v.comment || '') - ACC[id].limit;
   if (over > 0 && chains(id) && v.acc.length === 1) return [`${over} characters too long for ${ACC[id].name}.`, 'Split it into parts', () => split(id, -1)];
   if (over > 0) return [`${over} characters too long for ${ACC[id].name}.`, v.acc.length > 1 && `Make a separate version for ${ACC[id].name}`, () => separate(id)];
   if (long > 0) return [`The first reply is ${long} characters too long for ${ACC[id].name}.`, 'Shorten it', () => { commenting = true; draw(); $('c-comment').focus(); }];
+  if (id === 'yt' && v.media.length && (v.media.length > 1 || v.media[0].kind !== 'video')) return v.acc.length > 1 ? ['YouTube needs one video, and nothing else.', 'Leave out YouTube', () => toggle(id)] : ['YouTube needs one video, and nothing else.'];
+  if (id === 'yt' && !v.media.length && (t || title || strict)) return ['YouTube needs a video.', 'Add one', () => $('c-add').click()];
+  if (id === 'yt' && !title && (v.media.length || strict)) return ['YouTube needs a title.', 'Write one', () => $('c-title').focus()];
+  if (id === 'yt' && [...title].length > 100) return [`The YouTube title is ${[...title].length - 100} characters too long.`, 'Shorten it', () => $('c-title').focus()];
+  if (id === 'yt' && /[<>]/.test(title + t)) return ['YouTube does not take < or > in the title or the text.', 'Change it', () => $(/[<>]/.test(title) ? 'c-title' : 'c-text').focus()];
   if (kind && (v.media.length !== 1 || kind === 'Reel' && v.media[0].kind !== 'video' || pdf)) return [kind === 'Reel' ? 'A Reel needs one video, and nothing else.' : 'A Story needs one photo or one video.', 'Make it a normal post', () => { delete w.options.kind; changed(); }];
   if (pdf && !linked(id)) return v.acc.length > 1 ? ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)] : ['PDFs only work on LinkedIn.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
   if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];

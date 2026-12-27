@@ -182,6 +182,15 @@ func TestLimits(t *testing.T) {
 		{"li", "", o{}, many(video(30_000, 1080, ".mov", Mb), 1), "does not take MOV"},
 		{"x", "", o{}, many(post.File{Kind: "video", Ext: ".webm"}, 1), "does not take WEBM"},
 		{"x", "", o{}, many(post.File{Kind: "video", Ext: ".mp4", Path: "gone"}, 1), ""},
+		{"yt", "x", o{Title: "T"}, many(ok, 1), ""},
+		{"yt", "x", o{Title: " "}, many(ok, 1), "needs a title"},
+		{"yt", "x", o{Title: strings.Repeat("é", 100)}, many(ok, 1), ""},
+		{"yt", "x", o{Title: strings.Repeat("é", 101)}, many(ok, 1), "at most 100"},
+		{"yt", "a < b", o{Title: "T"}, many(ok, 1), "does not take <"},
+		{"yt", "x", o{Title: "T"}, nil, "needs one video"},
+		{"yt", "x", o{Title: "T"}, many(ok, 2), "needs one video"},
+		{"yt", "x", o{Title: "T"}, many(pic, 1), "needs one video"},
+		{"yt", strings.Repeat("a", 5001), o{Title: "T"}, many(ok, 1), "1 characters too long for YouTube."},
 	} {
 		got := Problem(c.on, &post.Post{Options: c.o}, c.text, c.files)
 		if c.want == "" && got != "" || !strings.Contains(got, c.want) {

@@ -85,7 +85,7 @@ Open Tapal. If something is under **Needs you** at the top, tap its button.
 
 - **Order:** drag them, or use the **‹** and **›** buttons.
 - **Alt text:** tap **+ Alt text** on a picture and say what is in it, for people who cannot see it.
-- **Video cover and PDF title:** these show up when they apply. Threads and X do not take a video cover.
+- **Video cover and PDF title:** these show up when they apply. Threads and X do not take a video cover. YouTube always needs a title.
 - **LinkedIn:** choose **Swipe carousel** to turn two or more photos into pages people swipe through. It needs a title. LinkedIn receives it as a PDF, without the alt text.
 
 **What happens to your files.** Tapal deletes its copy a day after every post with it has gone out, to save space. The post stays in your calendar, with a note in place of the file. Files of drafts, planned posts, and posts that failed or need a look are kept. Keep the originals yourself: a copy of an old post needs its files added again.
@@ -116,9 +116,11 @@ What you rarely need is behind this one button. It shows only what fits the plac
 | **Reel shows in** | Instagram | The feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it |
 | **Threads topic** | Threads | The topic your post is listed under |
 | **Who can reply** | Threads, X | Anyone, people you follow, or people you mention. Threads can also limit it to your followers, and X to verified accounts. If you post to both, pick a choice that both have |
-| **AI label** | Facebook, Instagram, Threads, X | Says that this was made with AI. Facebook takes it only for Reels and video Stories. On X it is about pictures and videos, not text |
-| **Paid partnership label** | Instagram, X | Says that a brand paid for this. On Instagram, your account must have branded content turned on |
+| **AI label** | Facebook, Instagram, Threads, X, YouTube | Says that this was made with AI. Facebook takes it only for Reels and video Stories. On X it is about pictures and videos, not text |
+| **Paid partnership label** | Instagram, X, YouTube | Says that a brand paid for this. On Instagram, your account must have branded content turned on |
 | **Who can see it** | LinkedIn profile | Anyone, or only your connections. A LinkedIn Page is always public. You can also turn off reposts |
+| **Who can see it** | YouTube | Everyone, only people with the link, or only you |
+| **Made for kids** | YouTube | YouTube wants every video marked as made for children or not. It turns comments off for those that are |
 
 Tapal cannot put the two labels on an Instagram Story, so it stops you there instead of leaving a label out.
 
@@ -179,7 +181,7 @@ Make one folder per idea. Its name starts with the date:
     menu.pdf
 ```
 
-The platform folders are `facebook`, `instagram`, `threads`, `x`, `linkedin` and `linkedin-page`. Add only the ones you need.
+The platform folders are `facebook`, `instagram`, `threads`, `x`, `youtube`, `linkedin` and `linkedin-page`. Add only the ones you need.
 
 #### 2. Write the words
 
@@ -199,7 +201,7 @@ When: 15 Jan, 18:30
 - slide-2.png: Two people sharing a dessert
 ```
 
-Everything except the post itself is optional. Without a time, the post gets your usual time on the folder's date. For a PDF, add a line such as `Title: "Spring menu"`. For Threads, you can add `Topic: Food`.
+Everything except the post itself is optional. Without a time, the post gets your usual time on the folder's date. For a PDF or a YouTube video, add a line such as `Title: "Spring menu"`. Without it, a YouTube video gets the name of the idea. For Threads, you can add `Topic: Food`.
 
 **`post.md`** is optional. Its first heading names the idea, and what is under **Before posting** becomes your notes:
 
@@ -242,7 +244,7 @@ Tap **Posted** in the menu, then **Download a list of everything posted**. It ha
 Until now, Tapal only practised. To really post, you go through four steps. You do them once for each platform, so start with one.
 
 1. **Read [Before you start](#before-you-start),** and pick a platform.
-2. **Get its keys.** Follow the steps for [Facebook](#preparing-facebook), [Instagram](#preparing-instagram), [Threads](#preparing-threads), [X](#preparing-x), your [LinkedIn profile](#preparing-linkedin) or a [LinkedIn Page](#preparing-a-linkedin-page). The keys go into `.env`, the file with Tapal's settings. Stop before the last part, where you connect: that comes in step 4.
+2. **Get its keys.** Follow the steps for [Facebook](#preparing-facebook), [Instagram](#preparing-instagram), [Threads](#preparing-threads), [X](#preparing-x), [YouTube](#preparing-youtube), your [LinkedIn profile](#preparing-linkedin) or a [LinkedIn Page](#preparing-a-linkedin-page). The keys go into `.env`, the file with Tapal's settings. Stop before the last part, where you connect: that comes in step 4.
 3. **[Switch from practice to real](#switching-from-practice-to-real).** That is two lines in the same file.
 4. **Connect in Accounts,** then send a small post and look at it on the platform.
 
@@ -258,10 +260,11 @@ Tapal has no app of its own at the platforms. You make one at each platform you 
 | [Instagram](#preparing-instagram) | Facebook ready, a Business or Creator account, a public address for pictures | Meta names no charge | Medium, after Facebook | The same as Facebook |
 | [Threads](#preparing-threads) | A Threads account, a public privacy page, a public address for photos and videos | Meta names no charge | Medium | 60 days, renewed by Tapal |
 | [X](#preparing-x) | By hand: only an X account. By Tapal: also a phone number and a way to pay | By hand free. By Tapal $0.015 for each post, $0.20 with a link | Low | About 6 months, renewed by Tapal |
+| [YouTube](#preparing-youtube) | A YouTube channel | Google names no charge | Medium | Without end, once the app is published at Google |
 | [LinkedIn profile](#preparing-linkedin) | A LinkedIn Page, a logo | LinkedIn names no charge | Low | 60 days, then you connect again |
 | [LinkedIn Page](#preparing-a-linkedin-page) | A registered organisation, with a website and an email address at its own domain | LinkedIn names no charge | High: LinkedIn has to approve you | 60 days, then you connect again |
 
-These steps come from the platforms' own pages, read on 24 December 2026. Most have not been tried with real accounts yet, and a platform can move or rename a button.
+These steps come from the platforms' own pages, read on 24 December 2026, and for YouTube on 27 December. Most have not been tried with real accounts yet, and a platform can move or rename a button.
 
 #### Do this once, before the first platform
 
@@ -472,6 +475,50 @@ X does not send people back to an address such as `http://192.168.1.20:8080`. Th
 **First replies.** X lets apps reply only to people who mentioned or quoted you first. It does not say whether you may reply to your own post. If X refuses, Tapal tells you, and the post itself is fine. Add the reply yourself.
 
 **To use another X account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
+
+### Preparing YouTube
+
+To put videos on your channel, you make your own app at Google and connect your channel. First do the steps in [Before you start](#before-you-start).
+
+**You need** a YouTube channel and the Google account it belongs to. Since November 2026, videos from your own app can be public without a review by Google.
+
+#### 1. Make a project
+
+1. Open [console.cloud.google.com/projectcreate](https://console.cloud.google.com/projectcreate) and log in with the Google account of your channel.
+2. Give the project any name, such as `My post planner`, and choose **Create**. Do not put "YouTube" in it: Google does not allow that.
+3. Open [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com), check at the top that your new project is picked, and choose **Enable**.
+
+#### 2. Describe the app
+
+1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and choose **Get started**.
+2. **App name:** any name of your own, again without "YouTube". Add your email address.
+3. **Audience:** choose **External**. Google also has **Personal**, which only works for the account that made the app. You cannot change that one later, and Google does not say whether it works with a channel that has several managers.
+4. Accept the terms and choose **Create**.
+
+#### 3. Publish the app
+
+Open [Audience](https://console.cloud.google.com/auth/audience) and choose **Publish app**, so that it says **In production**. **Do not skip this.** While it says **Testing**, Google ends your login after 7 days, and your posts stop.
+
+Google may ask for a home page and a privacy page. The privacy page for Meta, step 2 of [Preparing Facebook](#preparing-facebook), can serve here too, if it also names YouTube. You do not have to send the app to Google for verification: up to 100 people can use it without that, and you are one.
+
+#### 4. Get the keys
+
+1. Open [Clients](https://console.cloud.google.com/auth/clients) and choose **Create client**.
+2. **Application type:** choose **Web application**.
+3. Under **Authorized redirect URIs**, add `http://localhost:8080/connect/youtube`, exactly like this, with `localhost` and not `127.0.0.1`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, such as on Dokploy, add that address followed by `/connect/youtube`, for example `https://social.example.com/connect/youtube`. You can add both.
+4. Choose **Create**. Copy the **Client ID** into `.env` after `YOUTUBE_CLIENT_ID=`, and the **Client secret** after `YOUTUBE_CLIENT_SECRET=`. Google may show the secret only once.
+
+#### 5. Connect your channel
+
+1. Restart Tapal and open `http://localhost:8080`, or your own `https://` address.
+2. Open **Accounts**, tap **YouTube**, and choose **Connect YouTube**.
+3. Pick your Google account, and then your channel if Google asks.
+4. Google warns that it has not verified this app. That is your own app from step 2. Choose **Advanced**, then the line that goes on to your app.
+5. Allow it to manage your YouTube account, and leave everything switched on. You come back to Tapal, and it shows the name of your channel.
+
+**On a server without an `https://` address,** connect the same way as for LinkedIn: see the end of [Preparing LinkedIn](#preparing-linkedin).
+
+**To use another channel,** choose **Disconnect** first. Tapal then also ends the login at Google.
 
 ### Preparing LinkedIn
 
@@ -707,11 +754,15 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 | **Add … to .env, then restart Tapal** | A key is missing. Fill in every name it lists, save the file and restart |
 | **Run "tapal key"…** | Do the steps in [Before you start](#before-you-start) |
 | **Open Tapal at … to connect** | Open Tapal at exactly that address and connect there |
-| The platform complains about a **redirect** or **callback** URL | The address in your app is not exactly the one Tapal uses. **Check setup** shows it for Threads, X and LinkedIn until they are connected. Look for `localhost` against `127.0.0.1`, `http` against `https`, a `/` too many, and another number than `8080` if you changed `TAPAL_ADDR` |
+| The platform complains about a **redirect** or **callback** URL | The address in your app is not exactly the one Tapal uses. **Check setup** shows it for Threads, X, YouTube and LinkedIn until they are connected. Look for `localhost` against `127.0.0.1`, `http` against `https`, a `/` too many, and another number than `8080` if you changed `TAPAL_ADDR` |
 | Threads says **URL blocked**, with `error_code` 1349168 | The redirect URL is missing in your Meta app, or was not saved. Add it in the settings of the Threads use case, as in step 4 of [Preparing Threads](#preparing-threads), then start again from Tapal. The settings of the whole app are the wrong place |
 | Threads says that the user **has not accepted the invite** | Invite your account as a Threads Tester and accept it in Threads: steps 6 and 7 of [Preparing Threads](#preparing-threads) |
 | LinkedIn says **The redirect_uri does not match the registered value** | The redirect URL is missing in your LinkedIn app, or differs a little. Add it under **Auth**, as in [Preparing LinkedIn](#preparing-linkedin), then start again from Tapal. The app for your company Page is a separate one, with an address that ends in `-page` |
 | LinkedIn says **The requested permission scope is not valid** | For a company Page: LinkedIn has not approved **Community Management API** for your second app yet. For your profile: one of the two products is missing in your first app. See [Preparing a LinkedIn Page](#preparing-a-linkedin-page) and [Preparing LinkedIn](#preparing-linkedin) |
+| Google says **redirect_uri_mismatch** | The redirect URL is missing in your Google app, or differs a little. Add it as in step 4 of [Preparing YouTube](#preparing-youtube). A change can take a few minutes |
+| Google says **Access blocked** | Your app is still in testing, and your Google account is not on its list. Publish the app: step 3 of [Preparing YouTube](#preparing-youtube) |
+| Google says that it **has not verified this app** | This is your own app, so that is fine: see step 5 of [Preparing YouTube](#preparing-youtube) |
+| Your YouTube login ends after 7 days | The app is still in testing. Publish it, then connect again: step 3 of [Preparing YouTube](#preparing-youtube) |
 | **That login took too long or was already used** | Connect again, and finish within 10 minutes |
 | **… did not give every permission** | Connect again and leave everything switched on. If it happens again, a permission or product is missing in your app |
 | **… could not be connected. Try again** | Often a key is wrong. Copy the ID and the secret again, without spaces, and restart Tapal |
@@ -749,7 +800,7 @@ Start with **Settings**, then **Check setup**. It tests every key and login, and
 
 #### Posts and times
 
-**Can I post for real?** To your Facebook Page, Instagram, Threads, X, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
+**Can I post for real?** To your Facebook Page, Instagram, Threads, X, YouTube, LinkedIn profile and LinkedIn Page, yes: see [Posting for real](#posting-for-real). [PLAN.md](PLAN.md) shows what comes next.
 
 **Will my practice posts go out later?** No. Practice data can never be used for real posting.
 
@@ -770,6 +821,7 @@ Tapal checks these before it schedules, and says what is wrong.
 | Threads | 500 | 20 photos and videos | Up to 5 links. Videos up to 5 minutes |
 | X | 280 | 20 photos, or 1 video or GIF | A link counts as 23 characters |
 | LinkedIn | 3,000 | 20 photos, or 1 video or PDF | PDFs up to 100 MB, with a title |
+| YouTube | 5,000 | 1 video | Always needs one, and a title of up to 100 characters. No < or > |
 
 **Pictures:** use JPEG, PNG, GIF or WebP. Tapal converts a copy only where a platform needs it, and leaves the rest as they are. GIFs move only on X and LinkedIn, and other platforms refuse them.
 
@@ -784,6 +836,7 @@ Tapal checks these before it schedules, and says what is wrong.
 | Threads | 1 GB | 5 minutes |
 | X | 512 MB | 20 minutes |
 | LinkedIn | 500 MB | 30 minutes |
+| YouTube | 1 GB, which is what Tapal takes | 15 minutes, or 12 hours after you confirm your phone number at [youtube.com/verify](https://www.youtube.com/verify) |
 
 Platforms change their rules, so these can become out of date.
 
@@ -815,6 +868,16 @@ Platforms change their rules, so these can become out of date.
 - After an unclear answer, Tapal looks through your newest posts, for at most $0.025 a time. X does not promise that a new post shows up there, so sometimes you still have to look yourself. A post without text is always yours to look up.
 - X refuses the same text twice. Change a few words if you post something again.
 - Texts are limited to 280 characters, also if you have Premium.
+
+#### On YouTube
+
+- Tapal uploads the video as **private**, up to an hour early, and makes it visible at the time you picked. If you change or delete the post in that hour, a private copy can stay on your channel. Delete it in [YouTube Studio](https://studio.youtube.com).
+- An upright or square video of up to 3 minutes becomes a Short by itself. YouTube decides, and there is no switch for it.
+- Your own cover needs a phone number confirmed at [youtube.com/verify](https://www.youtube.com/verify). Without it, the video still goes out, with a cover that YouTube picks. Tap the post in Tapal to see this.
+- A video that is private or made for kids has no comments, so Tapal leaves out the first comment.
+- After an unclear answer, Tapal finds out by itself whether the video is visible.
+- Google does not say whether subscribers get a notification for a video that was uploaded as private first. We have not tested it yet.
+- Your app can upload up to 100 videos a day. YouTube has a limit of its own for each channel.
 
 #### On LinkedIn
 

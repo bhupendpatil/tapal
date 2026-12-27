@@ -1,7 +1,7 @@
 'use strict';
 // Bringing in ideas from folders.
 
-const FOLDERS = { facebook: 1, instagram: 1, threads: 1, linkedin: 1, 'linkedin-page': 1, x: 1 };
+const FOLDERS = { facebook: 1, instagram: 1, threads: 1, linkedin: 1, 'linkedin-page': 1, x: 1, youtube: 1 };
 $('import').onclick = () => sheet('Import posts from a folder', h('p', {}, 'For posts you already prepared as folders on this computer. Tapal shows what it found first, and adds only what you pick, as drafts.'),
   pill('Choose a folder', closing(() => $('import-dir').click()), 'primary'), h('a', { class: 'link', href: '/guide#importing-from-folders' }, 'How the folders should look'), cancel());
 $('import-dir').onchange = async e => {

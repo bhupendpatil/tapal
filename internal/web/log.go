@@ -140,6 +140,9 @@ func kindSent(platform string, s post.Sent, files map[int64]Media) string {
 	for _, id := range s.Media {
 		list = append(list, post.File{Kind: files[id].Kind, Ext: filepath.Ext(files[id].URL)})
 	}
+	if platform == "yt" {
+		return "Video"
+	}
 	meta := platform == "fb" || platform == "ig"
 	switch {
 	case len(s.More) > 0:

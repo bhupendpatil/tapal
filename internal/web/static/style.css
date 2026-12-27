@@ -16,7 +16,7 @@
   --warn: light-dark(#ffd8cc, #642417);
   --warn-ink: light-dark(#7a1f0b, #ffd9cd);
   --check: light-dark(#b45f00, #e0973a); /* a question for the user, not a failure */
-  --fb: #2563eb; --ig: #d1256b; --th: #7c3aed; --x: light-dark(#38302e, #6f6560); --li: #0e7490; --lp: #15803d;
+  --fb: #2563eb; --ig: #d1256b; --th: #7c3aed; --x: light-dark(#38302e, #6f6560); --li: #0e7490; --lp: #15803d; --yt: #c81e1e;
   --r: 1.25rem; --r-s: .9rem;
   --shadow: 0 0 0 1px var(--line); --edge: 0 0 0 1px var(--muted); /* --edge: around what can be typed in */
   --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
@@ -171,7 +171,7 @@ h1:focus { outline: none; }
 .days .day[aria-pressed=true] .dots { color: inherit; }
 .dots [data-p=th] { --c: light-dark(#4c1d95, #c4b5fd); } /* beside the blue of Facebook, also for colour-blind eyes */
 [data-p=fb] { --c: var(--fb); } [data-p=ig] { --c: var(--ig); } [data-p=th] { --c: var(--th); }
-[data-p=x] { --c: var(--x); } [data-p=li] { --c: var(--li); } [data-p=lp] { --c: var(--lp); }
+[data-p=x] { --c: var(--x); } [data-p=li] { --c: var(--li); } [data-p=lp] { --c: var(--lp); } [data-p=yt] { --c: var(--yt); }
 
 /* Posts by day */
 .group { margin-top: 1.25rem; border-radius: var(--r); scroll-margin: 8.5rem; }
@@ -340,6 +340,7 @@ dialog::backdrop { background: light-dark(#2d1b1080, #000000a6); }
 .notes { white-space: pre-wrap; margin-top: .5rem; overflow-wrap: anywhere; }
 .note { color: var(--muted); font-size: .95rem; }
 #c-notes { margin-bottom: 1.25rem; }
+#sheet p a { color: var(--main); }
 summary { font-weight: 700; cursor: pointer; } #sheet summary { padding: .6rem 0; }
 .doc { padding: .7rem 1rem; background: var(--soft); font-weight: 700; }
 .pv-story { max-width: 19rem; margin: 0 auto; }

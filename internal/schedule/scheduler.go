@@ -345,6 +345,9 @@ func (s *Scheduler) load(id int64) (post.Job, int, error) {
 	if job.Options.Kind == "story" && (job.Platform == "fb" || job.Platform == "ig") {
 		job.Comment = "" // a Story has no comments
 	}
+	if job.Platform == "yt" && (job.Options.Kids || job.Options.Visible == "private") {
+		job.Comment = "" // nor has a video that is private or made for kids
+	}
 	return job, tries, nil
 }
 

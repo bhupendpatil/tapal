@@ -53,6 +53,7 @@ type Web struct {
 	Facebook     *meta.App                           // nil without its keys
 	Threads      *meta.Threads                       // nil without its keys
 	X            loginApp                            // nil without its keys
+	YouTube      loginApp                            // nil without its keys
 	Links        *public.Links                       // nil without a public address
 	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
 	Alert        func(context.Context, string) error // nil without an address
@@ -186,6 +187,9 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /connect/x", w.private(w.connect(w.x)))
 	mux.HandleFunc("GET /connect/x", w.private(w.connected(w.x)))
 	mux.HandleFunc("DELETE /connect/x", w.private(w.disconnect("x")))
+	mux.HandleFunc("POST /connect/youtube", w.private(w.connect(w.youtube)))
+	mux.HandleFunc("GET /connect/youtube", w.private(w.connected(w.youtube)))
+	mux.HandleFunc("DELETE /connect/youtube", w.private(w.disconnectYouTube))
 	mux.HandleFunc("POST /media", w.private(w.upload))
 	mux.HandleFunc("GET /media/{file}", w.private(w.serveMedia))
 	mux.HandleFunc("GET /small/{file}", w.private(w.serveSmall))

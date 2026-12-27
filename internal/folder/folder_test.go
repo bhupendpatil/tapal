@@ -167,3 +167,14 @@ func TestReadIdeaNeedsADate(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestReadIdeaForYouTube(t *testing.T) {
+	_, got := readTestIdea(t, "2027-01-15-spring-menu", map[string]string{"youtube/caption.md": "Title: \"Our spring menu\"\n\n> Come and see", "youtube/film.mp4": "", "youtube/cover.jpg": ""})
+	if p := got["yt"]; p.Title != "Our spring menu" || p.Text != "Come and see" || len(p.Files) != 1 || p.Cover == "" || p.Kind != "post" {
+		t.Errorf("%+v", p)
+	}
+	_, got = readTestIdea(t, "2027-01-15-spring-menu", map[string]string{"youtube/caption.md": "> Come and see", "youtube/film.mp4": ""})
+	if p := got["yt"]; p.Title != "spring menu" {
+		t.Errorf("without a title of its own: %q", p.Title)
+	}
+}

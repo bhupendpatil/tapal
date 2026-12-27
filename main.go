@@ -31,6 +31,7 @@ import (
 	"github.com/bhupendpatil/tapal/internal/store"
 	"github.com/bhupendpatil/tapal/internal/web"
 	"github.com/bhupendpatil/tapal/internal/x"
+	"github.com/bhupendpatil/tapal/internal/youtube"
 )
 
 //go:embed GUIDE.md
@@ -126,6 +127,8 @@ func serve(dir string) error {
 	}
 	xID, xSecret := os.Getenv("X_CLIENT_ID"), os.Getenv("X_CLIENT_SECRET")
 	hasX := xID != "" && xSecret != ""
+	ytID, ytSecret := os.Getenv("YOUTUBE_CLIENT_ID"), os.Getenv("YOUTUBE_CLIENT_SECRET")
+	hasYT := ytID != "" && ytSecret != ""
 	var links *public.Links
 	if to := mediaURL(os.Getenv("TAPAL_MEDIA_URL"), os.Getenv("TAPAL_BASE_URL")); to != "" {
 		var err error
@@ -144,7 +147,7 @@ func serve(dir string) error {
 			tell = func(ctx context.Context, text string) error { return send(ctx, "Practice mode. "+text) }
 		}
 	}
-	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil && !hasX) {
+	if mode == "live" && (li == nil && page == nil && fb == nil && th == nil && !hasX && !hasYT) {
 		return errors.New("to post for real, fill in the keys of a platform in .env: the guide shows how")
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "media"), 0o700); err != nil {
@@ -188,6 +191,10 @@ func serve(dir string) error {
 	if hasX {
 		xApp = x.New(xID, xSecret, db, vault)
 	}
+	var yt *youtube.App
+	if hasYT {
+		yt = youtube.New(ytID, ytSecret, db, vault)
+	}
 	var pub post.Publisher = schedule.Mock{}
 	if mode == "live" {
 		live := schedule.Live{}
@@ -207,6 +214,9 @@ func serve(dir string) error {
 		if xApp != nil {
 			live["x"] = x.NewPublisher(xApp)
 		}
+		if yt != nil {
+			live["yt"] = youtube.NewPublisher(yt)
+		}
 		pub = live
 	}
 	pub = schedule.ByHand{Publisher: pub, Store: db}
@@ -223,6 +233,9 @@ func serve(dir string) error {
 		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Threads: th, Links: links, Vault: vault, Alert: tell}
 	if xApp != nil { // a nil *x.App in there would not count as nil
 		site.X = xApp
+	}
+	if yt != nil {
+		site.YouTube = yt
 	}
 	srv := &http.Server{Handler: site.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go func() {

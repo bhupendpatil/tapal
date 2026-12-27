@@ -10,6 +10,7 @@ const DOOR = {
   lp: { at: '/connect/linkedin-page', on: 'LinkedIn', title: 'LinkedIn Page', button: 'Connect LinkedIn Page', it: 'Your LinkedIn Page', what: 'Page' },
   th: { at: '/connect/threads', on: 'Threads', title: 'Threads', button: 'Connect Threads', it: 'Threads', what: 'account', renews: true },
   x: { at: '/connect/x', on: 'X', title: 'X', button: 'Connect X', it: 'X', what: 'account', renews: true },
+  yt: { at: '/connect/youtube', on: 'YouTube', title: 'YouTube', button: 'Connect YouTube', it: 'YouTube', what: 'channel' },
 };
 // What to add when a login ends before one of these posts goes out. Tapal renews some by itself.
 function endsNote(...list) {
@@ -33,12 +34,14 @@ function cannot(id, e) {
   sheet(`${on} needs a one-time setup first`, h('p', {}, `Tapal posts with your own key from ${on}, so nobody else stands in between. You make the key once, and it takes some time. Whoever installed Tapal can do it for you.`),
     h('a', { class: 'pill primary', href: `/guide#preparing-${HELP[id]}` }, 'Show me the steps'), h('details', {}, h('summary', {}, 'What exactly is missing'), h('p', { class: 'quote' }, e.message)), pill('Back', () => account(id)));
 }
+const out = (href, label) => h('a', { href, target: '_blank', rel: 'noopener' }, label);
 function login(id) {
   const { who, expires } = ACC[id], d = DOOR[id], ended = expires && expires < Date.now(), day = fmt(new Date(expires), { day: 'numeric', month: 'long' });
   const connect = async () => { try { const r = await api('POST', d.at); if (r.paste) paste(id, r.url); else location = r.url; } catch (e) { cannot(id, e); } };
   const forget = () => disconnect(id, d.at, d.it);
-  return [    h('p', {}, !expires ? ACC[id].hand ? 'You post here by hand.' : 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
+  return [    h('p', {}, !expires ? ACC[id].hand ? 'You post here by hand.' : 'Not connected.' : ended ? `The login of ${who} ended on ${day}. Connect again.` : `Connected as ${who}. ${d.renews ? `Lasts until ${day}, and Tapal renews it by itself.` : expires > Date.UTC(9000, 0) ? '' : `Log in again by ${day}.`}`, !live && ' Tapal is in practice mode, so nothing is really posted.'),
     !expires && h('p', { class: 'quote' }, `You log in on the page of ${d.on} itself. Tapal never sees your password.`),
+    id === 'yt' && h('p', {}, 'By connecting, you agree to the ', out('https://www.youtube.com/t/terms', 'YouTube Terms of Service'), '. Google explains what it does with your data in its ', out('https://policies.google.com/privacy', 'Privacy Policy'), '. Your videos, titles and first comments go from this Tapal to YouTube, and nowhere else. You can take the permission back at any time here, or in your ', out('https://security.google.com/settings/security/permissions', 'Google account'), '.'),
     pill(expires ? 'Connect again' : d.button, connect, expires ? '' : 'primary'), expires > 0 && pill('Disconnect', forget), id === 'x' && !expires && byHand()];
 }
 // X charges for posts from apps, but not for its links that open with the text filled in.
@@ -119,7 +122,7 @@ function disconnect(id, path, name) {
     pill('Disconnect', async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } }),
     pill('Keep it connected', () => account(id), 'primary'));
 }
-const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'a-linkedin-page' };
+const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'a-linkedin-page', yt: 'youtube' };
 const titleOf = id => id === 'fb' ? 'Facebook Page' : ACC[id].name;
 const account = id => sheet(titleOf(id), id in DOOR ? login(id) : meta(id), h('a', { class: 'link', href: `/guide#preparing-${HELP[id]}` }, 'Help with this step'), cancel());
 const accountsPage = () => [h('ul', { class: 'rows' }, Object.keys(ACC).map(id => {

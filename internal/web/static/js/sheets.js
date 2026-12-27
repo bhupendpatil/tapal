@@ -53,7 +53,7 @@ function mover(p) {
   let d = p.date < now() ? soon() : p.date;
   sheet('Move this post', h('p', { class: 'quote' }, p.text), picker(() => d, v => { d = v; }), pill('Move', closing(() => move(p, d)), 'primary'), cancel());
 }
-const SITE = { fb: 'https://www.facebook.com/', ig: 'https://www.instagram.com/', th: 'https://www.threads.com/', x: 'https://x.com/', li: 'https://www.linkedin.com/feed/', lp: 'https://www.linkedin.com/feed/' };
+const SITE = { fb: 'https://www.facebook.com/', ig: 'https://www.instagram.com/', th: 'https://www.threads.com/', x: 'https://x.com/', li: 'https://www.linkedin.com/feed/', lp: 'https://www.linkedin.com/feed/', yt: 'https://studio.youtube.com/' };
 // Asked one place at a time: a post can be on one and missing on another.
 function check(p) {
   const id = p.acc.find(a => p.targets[a].status === 'unknown'), where = ACC[id].name, hand = p.targets[id].hand;

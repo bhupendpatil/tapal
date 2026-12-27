@@ -23,7 +23,7 @@ type Idea struct {
 }
 
 type IdeaPost struct {
-	Platform string            `json:"platform"` // fb, ig, th, li, lp or x
+	Platform string            `json:"platform"` // fb, ig, th, li, lp, x or yt
 	Kind     string            `json:"kind"`     // post, reel or story
 	At       time.Time         `json:"at"`
 	HasTime  bool              `json:"hasTime"` // false: only the day is known
@@ -37,7 +37,7 @@ type IdeaPost struct {
 }
 
 var (
-	platformFolders = [][2]string{{"linkedin", "li"}, {"linkedin-page", "lp"}, {"instagram", "ig"}, {"facebook", "fb"}, {"threads", "th"}, {"x", "x"}}
+	platformFolders = [][2]string{{"linkedin", "li"}, {"linkedin-page", "lp"}, {"instagram", "ig"}, {"facebook", "fb"}, {"threads", "th"}, {"x", "x"}, {"youtube", "yt"}}
 
 	headingLine = regexp.MustCompile(`^#{1,6}\s+(.*)`)
 	pageHeading = regexp.MustCompile(`(?i)^company page`)
@@ -151,6 +151,12 @@ func ReadIdea(fsys fs.FS, dir string, loc *time.Location) (*Idea, error) {
 				}
 				p.Title = title
 			}
+			if p.Platform == "yt" {
+				p.Title = idea.Name
+				if t := titleText.FindStringSubmatch(all); t != nil {
+					p.Title = t[1]
+				}
+			}
 			p.At, p.HasTime = when(all, times[p.Platform], day)
 			idea.Posts = append(idea.Posts, p)
 		}
@@ -176,6 +182,8 @@ func platformNamed(s string) string {
 		return "fb"
 	case strings.HasPrefix(s, "threads"):
 		return "th"
+	case strings.HasPrefix(s, "youtube"):
+		return "yt"
 	case s == "x" || strings.HasPrefix(s, "x "):
 		return "x"
 	}

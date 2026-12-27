@@ -33,7 +33,7 @@ func (w *Web) session(r *http.Request) string {
 	return w.sessionHash(c.Value)
 }
 
-// door is one way to log in on a platform's own page: on LinkedIn for the profile, or for a Page through the second app, or on Threads or X.
+// door is one way to log in on a platform's own page: on LinkedIn for the profile, or for a Page through the second app, or on Threads, X or Google.
 type door struct {
 	account, name, path string
 	result              string // how the page is told how it went
@@ -75,6 +75,17 @@ func (w *Web) x() door {
 	return door{account: "x", name: "X", path: "/connect/x", result: "x", keys: "X_CLIENT_ID and X_CLIENT_SECRET", app: w.X}
 }
 
+func (w *Web) youtube() door {
+	return door{account: "yt", name: "YouTube", path: "/connect/youtube", result: "youtube", keys: "YOUTUBE_CLIENT_ID and YOUTUBE_CLIENT_SECRET", app: w.YouTube}
+}
+
+func needsHTTPS(d door) userError {
+	if d.account == "yt" {
+		return userError{"Google needs an https:// address. Give Tapal one in TAPAL_BASE_URL. Or leave TAPAL_BASE_URL empty and open Tapal at localhost through an SSH tunnel. The guide shows both."}
+	}
+	return notForX
+}
+
 var notForX = userError{"X needs an https:// address. Give Tapal one in TAPAL_BASE_URL, for example with Tailscale Serve. Or leave TAPAL_BASE_URL empty and open Tapal at 127.0.0.1 through an SSH tunnel. The guide shows both."}
 
 func isLocal(host string) bool {
@@ -98,6 +109,11 @@ func (w *Web) back(d door) (address string, paste bool) {
 		u.Host = strings.TrimSuffix("127.0.0.1:"+u.Port(), ":")
 		return u.String() + d.path, false
 	}
+	if d.account == "yt" && !strings.HasPrefix(w.Base, "https://") { // Google takes http only on the user's own computer
+		if u, err := url.Parse(w.Base); err != nil || !isLocal(u.Host) {
+			return "", false
+		}
+	}
 	return w.Base + d.path, false
 }
 
@@ -113,7 +129,7 @@ func (w *Web) connect(to func() door) func(http.ResponseWriter, *http.Request) e
 		}
 		back, paste := w.back(d)
 		if back == "" || d.account == "x" && strings.HasPrefix(back, "http://") && !isLocal(r.Host) {
-			return notForX
+			return needsHTTPS(d)
 		}
 		// The platform sends the user back to this address, and the browser is logged in to Tapal only where it started.
 		if to, err := url.Parse(back); !paste && (err != nil || r.Host != to.Host) {
@@ -271,6 +287,23 @@ func (w *Web) disconnect(account string) func(http.ResponseWriter, *http.Request
 		}
 		return w.reply(rw, 0)
 	}
+}
+
+// disconnectYouTube also ends the login at Google, as Google's rules ask. If that does not work, Tapal has forgotten it all the same.
+func (w *Web) disconnectYouTube(rw http.ResponseWriter, r *http.Request) error {
+	ends, ok := w.YouTube.(interface {
+		Revoke(context.Context, post.Login) error
+	})
+	if ok && w.Vault != nil {
+		if login, err := w.Store.Login("yt", w.Vault); err == nil {
+			defer func() {
+				if err := ends.Revoke(context.WithoutCancel(r.Context()), login); err != nil {
+					log.Printf("ending the login at Google: %v", err)
+				}
+			}()
+		}
+	}
+	return w.disconnect("yt")(rw, r)
 }
 
 // connectMeta connects the only Facebook Page or Instagram account there is, or the chosen one, or answers with the ones to choose from.

@@ -26,16 +26,18 @@ type File struct {
 type Options struct {
 	Kind     string `json:"kind,omitempty"`     // reel or story, on Facebook and Instagram
 	Cover    int64  `json:"cover,omitempty"`    // media id of a video's cover
-	Title    string `json:"title,omitempty"`    // of a PDF or carousel, on LinkedIn
+	Title    string `json:"title,omitempty"`    // of a video on YouTube, and of a PDF or carousel on LinkedIn
 	Carousel bool   `json:"carousel,omitempty"` // photos become a PDF to swipe through, on LinkedIn
 	Topic    string `json:"topic,omitempty"`    // on Threads
 	// On LinkedIn. Connections is for profiles only: a Page has none.
 	Connections bool   `json:"connections,omitempty"` // only they can see the post
 	NoReposts   bool   `json:"noReposts,omitempty"`
 	ReelsOnly   bool   `json:"reelsOnly,omitempty"`  // on Instagram: a Reel stays out of the feed
-	AI          bool   `json:"ai,omitempty"`         // the AI label, on Instagram, Threads, X and Facebook
+	AI          bool   `json:"ai,omitempty"`         // the AI label, on Instagram, Threads, X, Facebook and YouTube
 	Replies     string `json:"replies,omitempty"`    // who can reply: following, mentioned, followers (Threads only) or verified (X only); empty is anyone
-	Paid        bool   `json:"paid,omitempty"`       // the paid partnership label, on Instagram and X
+	Paid        bool   `json:"paid,omitempty"`       // the paid partnership label, on Instagram, X and YouTube
+	Visible     string `json:"visible,omitempty"`    // on YouTube: unlisted or private; empty is public
+	Kids        bool   `json:"kids,omitempty"`       // on YouTube: made for kids
 	OnePicture  bool   `json:"onePicture,omitempty"` // on X by hand: the page joins the pictures, so the user pastes once
 }
 

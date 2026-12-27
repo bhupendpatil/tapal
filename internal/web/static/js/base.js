@@ -8,6 +8,7 @@ const ACC = {
   x: { mark: 'X', name: 'X', who: '@fernandkiln', limit: 280 },
   li: { mark: 'in', name: 'LinkedIn profile', who: 'Maya Rao', limit: 3000 },
   lp: { mark: 'co', name: 'LinkedIn Page', who: 'Fern & Kiln Studio', limit: 3000 },
+  yt: { mark: 'YT', name: 'YouTube', who: 'Fern & Kiln', limit: 5000 },
 };
 let live = false; // posts for real
 // Only connected accounts are offered. While practising without one, all of them are, so Tapal can be tried out.

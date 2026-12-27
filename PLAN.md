@@ -43,7 +43,7 @@ How long publishing takes after that depends on the platform.
 | LinkedIn profile | Own profile | Text, link card, 1 to 20 images, video, PDF, poll | Log in again every 60 days. Posts cannot be looked up afterwards |
 | LinkedIn Page | Company Page | Same as the profile | A separate app, approved by LinkedIn, for registered organisations only |
 | X | Own account | Text, up to 20 photos **(test)**, GIF, video, poll, chains | $0.015 per post, $0.20 with a link, $0.005 per alt text |
-| YouTube | Own channel | Video | Uploads stay private until Google audits the app |
+| YouTube | Own channel | One video, Shorts by their shape | A title is required. An app left in "Testing" at Google loses its login after 7 days |
 
 ### Limits checked before scheduling
 
@@ -360,9 +360,9 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 4. X | Media, alt text, cost ledger and monthly cap; reply and chains only if the test passes | Real posts appear, and the cost shown matches the bill |
 | 5. Workflow | Posted log, reminders, saved hashtags and signatures, duplicate warning, phone install. Then queue, recurring posts and API, if they are missed | Each works in mock mode and on one real platform |
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
-| 7. More | YouTube, polls, link cards, then others | Per platform |
+| 7. More | YouTube (built), then polls, link cards, then others | Per platform |
 
-**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages, Instagram, Threads and X are built and wait for their first real post.
+**The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages, Instagram, Threads, X and YouTube are built and wait for their first real post.
 
 ### Phase 1b, in order
 
@@ -401,6 +401,10 @@ Left: nothing.
 4. **Duplicate warning, built:** same text, same platform, 30 days either way, with spaces and capitals evened out; of a chain, the first part. It never blocks. "Schedule all" schedules and then lists the repeats.
 5. **Reminders, built:** two switches in Settings, both off at first. Answer comments: an hour after a post is out. Read your notes: at 9:00, or an hour before the first post if that is earlier. They go to the alert address, without post text, notes, idea names or links. Never sent twice, so one whose delivery is unclear is lost, and one that is three hours late is dropped. Notes also show while writing and on the home page on the day.
 6. **Queue, recurring posts and API:** not built. They come if they are missed.
+
+### Phase 7, in order
+
+1. **YouTube, built** (`internal/youtube`): connecting with a login that Tapal keeps alive, one video with a title, text and cover, who can see it, made for kids, AI and paid labels, first comment. The video is uploaded as private and resumed after a break; at the planned time only its visibility changes, so nothing goes out twice and an unclear answer always gets settled. Since 2 November 2026 Google no longer keeps videos of unverified apps private. **Left, all needing a real channel:** that a video really becomes public, whether subscribers are notified, the cover of a Short, and whether Google asks for a home page before the app can be published. Tags, category, playlists and subtitles are not built.
 
 ### Phase 6, in order
 

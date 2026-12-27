@@ -56,6 +56,8 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 	switch {
 	case !slices.Contains([]string{"", "reel", "story"}, p.Options.Kind):
 		return userError{"Pick a post, a Reel or a Story."}
+	case !slices.Contains([]string{"", "unlisted", "private"}, p.Options.Visible):
+		return userError{"Choose again who can see it on YouTube."}
 	case utf8.RuneCountInString(p.Options.Title) > 400:
 		return userError{"A title can have at most 400 characters."}
 	case utf8.RuneCountInString(p.Options.Topic) > 50:

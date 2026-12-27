@@ -92,7 +92,7 @@ func (s *Store) ForgetLogin(account string) error {
 
 // AddAccounts makes a place for every platform, connected or not, so drafts can be made for all of them.
 func AddAccounts(s *Store) error {
-	for _, a := range [][2]string{{"fb", "My Page"}, {"ig", "@me"}, {"th", "@me"}, {"x", "@me"}, {"li", "Me"}, {"lp", "My Company"}} {
+	for _, a := range [][2]string{{"fb", "My Page"}, {"ig", "@me"}, {"th", "@me"}, {"x", "@me"}, {"li", "Me"}, {"lp", "My Company"}, {"yt", "My Channel"}} {
 		if _, err := s.DB.Exec(`INSERT OR IGNORE INTO accounts (id, platform, name) VALUES (?, ?, ?)`, a[0], a[0], a[1]); err != nil {
 			return err
 		}

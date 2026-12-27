@@ -4,7 +4,7 @@
 
 **Plan and schedule social posts from your own computer or server.** Write once, see how it looks on each platform, pick a day, and Tapal sends it. Free, open source, and one small program.
 
-For Facebook, Instagram, Threads, X, and LinkedIn (your profile and a company Page).
+For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a company Page).
 
 ![The calendar: a line at the top says what goes out next, with the week and its posts below it](docs/images/home.png)
 
@@ -262,6 +262,7 @@ All settings are in one text file, `.env`. On your own computer, Tapal makes it 
    | Facebook and Instagram | `META_APP_ID=`, `META_SYSTEM_USER_TOKEN=` | [Guide](GUIDE.md#preparing-facebook) |
    | Threads | `THREADS_APP_ID=`, `THREADS_APP_SECRET=` | [Guide](GUIDE.md#preparing-threads) |
    | X | `X_CLIENT_ID=`, `X_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-x) |
+   | YouTube | `YOUTUBE_CLIENT_ID=`, `YOUTUBE_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-youtube) |
    | LinkedIn profile | `LINKEDIN_CLIENT_ID=`, `LINKEDIN_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-linkedin) |
    | LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID=`, `LINKEDIN_PAGE_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-a-linkedin-page) |
 
@@ -303,6 +304,7 @@ Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with
 | `META_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` | Keys of your own X app. X charges for each post. The [guide](GUIDE.md#preparing-x) shows how to get them |
+| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Keys of your own app at Google, for your YouTube channel. The [guide](GUIDE.md#preparing-youtube) shows how to get them |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
 | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-a-linkedin-page) |
 
@@ -402,7 +404,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
 | `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
 | `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
-| `internal/meta/`, `internal/linkedin/`, `internal/x/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
+| `internal/meta/`, `internal/linkedin/`, `internal/x/`, `internal/youtube/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
 | `internal/public/` | Handing files to platforms that fetch them. Nothing else in Tapal opens without a login |
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |
