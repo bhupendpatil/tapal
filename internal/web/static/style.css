@@ -54,23 +54,23 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
 #nav .theme { margin-top: auto; }
-#nav .theme { justify-content: center; }
+#nav .theme { justify-content: space-between; padding: 0 1rem; } /* from the edge of the icons to the edge of the menu's buttons */
 .theme { white-space: nowrap; }
-.theme span { width: 2.75rem; color: var(--muted); font-weight: 500; } .theme span:first-child { text-align: right; } /* one width, so the switch stays in place when the bold word changes */
-.theme:not([aria-checked=true]) span:first-child, .theme[aria-checked=true] span:last-child { color: var(--ink); font-weight: 800; }
-/* a small sky: the sun by day, the moon and stars by night */
-.theme i { position: relative; flex: none; width: 3.25rem; height: 1.75rem; border-radius: 9rem; background: radial-gradient(circle at 74% 28%, #fff 2.5px, transparent 3px), radial-gradient(circle at 62% 50%, #fff 1px, transparent 1.5px), linear-gradient(#5480e4, #6f97f0); }
-.theme i::before { content: ""; position: absolute; top: .25rem; left: .25rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; transition: transform .2s ease-out; }
-.theme[aria-checked=true] i { background: radial-gradient(circle at 20% 34%, #fff 1.5px, transparent 2px), radial-gradient(circle at 36% 66%, #fff 1px, transparent 1.5px), radial-gradient(circle at 42% 26%, #fff 1px, transparent 1.5px), linear-gradient(#333f86, #4d5cb0); }
-.theme[aria-checked=true] i::before { transform: translateX(1.5rem); background: radial-gradient(circle at 34% 36%, #d8c79a 2.5px, transparent 3px), radial-gradient(circle at 64% 66%, #d8c79a 2px, transparent 2.5px), #fff3d0; }
+.theme span { color: var(--muted); }
+.theme:not([aria-checked=true]) span:first-child, .theme[aria-checked=true] span:last-child { color: var(--ink); }
+.theme i { flex: none; width: 2.75rem; height: 1.5rem; padding: .125rem; border-radius: 9rem; background: #8f7c5e; }
+.theme i::before { content: ""; display: block; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; transition: transform .2s ease-out; }
+.theme[aria-checked=true] i { background: #c2570c; }
+.theme[aria-checked=true] i::before { transform: translateX(1.25rem); }
 .pill.theme { display: flex; align-items: center; gap: .6rem; }
+.phone .pill { flex: 1; } .phone .theme { flex-basis: 100%; justify-content: space-between; } /* the switch has its own line, the other two share one */
 @media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
   .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
   .folded #nav { padding: 1.25rem .75rem; }
   .folded #nav .brand { padding: 0 .25rem; } .folded #nav .brand b { display: none; }
   .folded #nav :is(button, a) { justify-content: center; padding: 0; }
   .folded #nav [data-icon] span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .folded #nav .theme span { display: none; }
+  .folded #nav .theme { justify-content: center; padding: 0; } .folded #nav .theme span { display: none; }
   .folded #fold .icon { scale: -1 1; }
 }
 .shell main { width: 100%; max-width: 84rem; padding: 1.5rem 1.75rem 5rem; }
