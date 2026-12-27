@@ -132,7 +132,7 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 - No double posts after a crash
 - Missed-post rule after downtime
 - Alerts for failed posts and expiring logins, sent to a webhook address
-- A warning **when scheduling** a post dated after the account's login ends
+- A warning **when scheduling** a post dated after the account's login ends, also with **Schedule all** and when moving a post or an idea
 
 ### Running it
 

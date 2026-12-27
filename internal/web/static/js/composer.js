@@ -371,9 +371,9 @@ async function schedule() {
   if (!ready(true)) return;
   const p = await commit();
   if (!p) return;
-  const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date && !DOOR[id]?.renews);
+  const ends = endsNote(p);
   const other = p.idea && posts.find(q => q.idea === p.idea && q.id !== p.id && q.status === 'draft' && same(q.date, p.date)); // easy to forget after "Make a separate version"
-  toast(`${p.acc.every(id => ACC[id].hand && !ACC[id].expires) ? 'Planned' : 'Scheduled'} for ${when(p.date).replace(/^To/, 'to')}.` + (ends ? ` Your ${ACC[ends].name} login ends before that. Connect again in Accounts before then.` : '') + (other ? ` The version for ${new Intl.ListFormat('en').format(other.acc.map(id => ACC[id].name))} is still a draft.` : ''),
+  toast(`${p.acc.every(id => ACC[id].hand && !ACC[id].expires) ? 'Planned' : 'Scheduled'} for ${when(p.date).replace(/^To/, 'to')}.` + ends + (other ? ` The version for ${new Intl.ListFormat('en').format(other.acc.map(id => ACC[id].name))} is still a draft.` : ''),
     early(p) ? 'Schedule it on X' : other && 'Open the draft', () => early(p) ? planOnX(p) : compose(other, other), ends || early(p) || other ? 12 : 6);
 }
 $('c-now').onclick = () => {

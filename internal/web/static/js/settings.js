@@ -11,6 +11,12 @@ const DOOR = {
   th: { at: '/connect/threads', on: 'Threads', title: 'Threads', button: 'Connect Threads', it: 'Threads', what: 'account', renews: true },
   x: { at: '/connect/x', on: 'X', title: 'X', button: 'Connect X', it: 'X', what: 'account', renews: true },
 };
+// What to add when a login ends before one of these posts goes out. Tapal renews some by itself.
+function endsNote(...list) {
+  const ids = Object.keys(ACC).filter(id => ACC[id].expires && !DOOR[id]?.renews && list.some(p => p.status !== 'draft' && p.targets[id]?.status === 'scheduled' && ACC[id].expires < p.date));
+  if (!ids.length) return '';
+  return ` Your ${new Intl.ListFormat('en').format(ids.map(id => ACC[id].name))} ${ids.length > 1 ? 'logins end' : 'login ends'} before ${list.length > 1 ? 'all of them are out' : 'that'}. Connect again in Accounts before then.`;
+}
 const LOGIN = {
   connected: id => `${ACC[id].name} is connected as ${ACC[id].who}.`,
   choose: null, // asks instead

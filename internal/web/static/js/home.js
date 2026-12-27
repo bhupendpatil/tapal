@@ -200,6 +200,7 @@ async function move(p, date) {
   try {
     const q = await save({ ...p, date }, { draft });
     focusPost(q);
-    toast(`Moved to ${when(date)}.`, undo && 'Undo', () => save({ ...q, date: old }, { draft }).then(focusPost, tell));
+    const ends = endsNote(q);
+    toast(`Moved to ${when(date)}.${ends}`, undo && 'Undo', () => save({ ...q, date: old }, { draft }).then(focusPost, tell), undo || ends ? 12 : 6);
   } catch (e) { tell(e); }
 }

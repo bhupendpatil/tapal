@@ -13,7 +13,8 @@ async function moveIdea(id, from, to) {
     if ($('sheet').open) $('sheet').close();
     const near = posts.find(p => p.id === list[0].id);
     focusPost(near);
-    toast(`Moved ${list.length} ${list.length === 1 ? 'post' : 'posts'}.`, back && 'Undo', () => send(Object.fromEntries(list.map(p => [p.id, p.date]))).then(r => apply(r.state), tell));
+    const ends = endsNote(...posts.filter(p => list.some(q => q.id === p.id)));
+    toast(`Moved ${list.length} ${list.length === 1 ? 'post' : 'posts'}.${ends}`, back && 'Undo', () => send(Object.fromEntries(list.map(p => [p.id, p.date]))).then(r => apply(r.state), tell), back || ends ? 12 : 6);
   } catch (e) { tell(e); }
 }
 // A post without the files that were deleted after posting.
@@ -68,18 +69,18 @@ function ideaSheet(id) {
 async function scheduleAll(id) {
   if (busy) return;
   busy = true;
-  const left = [], same = [];
-  let n = 0;
+  const left = [], same = [], out = [];
   try {
     for (const p of ofIdea(id).filter(p => p.status === 'draft')) {
       const bad = p.acc.length ? p.acc.map(a => issue(a, p, true)).find(Boolean)?.[0] : 'No place to post is picked.';
       const why = p.date < now() ? 'Its time has already passed.' : bad;
-      try { if (why) throw new Error(why); const again = repeats(p), q = await save(p); n++; if (again) same.push([q, again]); } catch (e) { left.push([p, e.message]); }
+      try { if (why) throw new Error(why); const again = repeats(p), q = await save(p); out.push(q); if (again) same.push([q, again]); } catch (e) { left.push([p, e.message]); }
     }
   } finally { busy = false; }
+  const n = out.length, ends = endsNote(...out);
   const done = `Scheduled ${n} ${n === 1 ? 'post' : 'posts'}`;
-  if (!left.length && !same.length) { $('sheet').close(); return toast(done + '.'); }
+  if (!left.length && !same.length) { $('sheet').close(); return toast(`${done}.${ends}`, '', null, ends ? 12 : 6); }
   const row = label => ([p, why]) => h('div', { class: 'todo' }, h('strong', {}, `${p.acc.map(a => ACC[a].name).join(', ') || 'No place'}, ${when(p.date)}`), h('p', {}, why), pill(label, closing(() => compose(p, p))));
-  sheet(!n ? 'Nothing was scheduled' : left.length ? `Scheduled ${n}. ${left.length} still to fix` : done,
+  sheet(!n ? 'Nothing was scheduled' : left.length ? `Scheduled ${n}. ${left.length} still to fix` : done, ends && h('p', {}, ends.trim()),
     left.map(row('Fix it')), same.length > 0 && h('p', {}, `${same.length === 1 ? 'This one is' : 'These are'} scheduled, but the text repeats:`), same.map(row('Change it')), cancel());
 }
