@@ -1,5 +1,5 @@
 // X by hand: at the planned time, or before it with the scheduler that x.com has itself, which takes no threads.
-const early = p => ACC.x.hand && !p.more.length && p.status !== 'draft' && p.date > now() && p.targets.x?.status === 'scheduled';
+const early = p => ACC.x.hand && !p.more.length && p.status !== 'draft' && p.date - now() > 6e4 && p.targets.x?.status === 'scheduled';
 const nextForX = () => posts.filter(early).sort((a, b) => a.date - b.date)[0];
 // X schedules no reply. So by hand, the first reply goes into the post itself, or stays apart if the two do not fit.
 function withReply(v) {
@@ -10,7 +10,10 @@ function withReply(v) {
 const face = (id, v) => id === 'x' && withReply(v) ? [withReply(v), ''] : [textOf(id, v), v.comment]; // text and comment as they go out
 // What the user posts on X, in order: one post, or a thread. A reply that is apart goes last, unless the scheduler of X takes the post.
 const partsOnX = p => [{ text: face('x', p)[0], media: p.media }, ...p.more, ...(face('x', p)[1].trim() && !early(p) ? [{ text: p.comment.trim(), media: [] }] : [])];
-const markOnX = async p => apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true, reply: !!withReply(p) })).state);
+const markOnX = async p => {
+  apply((await api('POST', `/posts/${p.id}/resolve`, { account: 'x', posted: true, reply: !!withReply(p) })).state);
+};
+const careful = () => !live && h('p', { class: 'issue' }, 'Careful: X opens for real, also in practice mode. If you post there, everyone can see it. To only practise, close X again.');
 // What the menu offers for X. When its scheduler cannot take the post, it says why.
 function xChoice(p) {
   if (early(p)) return pill('Schedule it on X', () => planOnX(p));
@@ -225,7 +228,7 @@ function fillFloat(win, p, { first, blocked } = {}) {
     h('p', { class: 'on' }, ahead ? h('span', {}, 'Set on X: ', h('b', {}, fmt(p.date, { weekday: 'short', day: 'numeric', month: 'long' }))) : h('span', {}, thread ? 'Your thread on X' : 'Your post on X'),
       h('strong', {}, ahead ? x12 : thread ? `${parts.length} parts` : 'Now')),
     status,
-    h('div', { class: 'list' }, lists,
+    h('div', { class: 'list' }, careful(), lists,
       ahead && face('x', p)[1] && h('p', {}, 'X cannot schedule your first reply. Tapal tells you when to add it.'),
       (p.options.replies || p.options.ai || p.options.paid) && h('p', {}, 'Who can reply and labels do not go along. Set them on X.')),
     h('div', { class: 'stay' }, main, h('div', {}, again, already), ahead && left > 0 && h('p', { class: 'left' }, `${left} more after this`)));
@@ -274,7 +277,7 @@ function onX(p, answer, ahead, skip = !ahead) {
   const further = (v, n) => [h('p', {}, `Part ${n}: `, h('q', {}, v.text)), v.text.trim() && pill(`Copy part ${n}`, () => copyText(v.text, `Part ${n}`)),
     stills(v).map(m => pill(`Part ${n}: copy ${named(v, m).toLowerCase()}`, () => copyPicture(v, m))), altsOn(p, v).map(([m, k]) => pill(`Part ${n}: copy alt text ${k}`, () => copyText(altOf(p, m), `Alt text ${k}`))),
     kept(v).length > 0 && h('p', {}, 'Save: ', kept(v).map((m, k) => [k ? ' · ' : '', h('a', { class: 'link', href: m.url, download: m.name }, m.name)]).flat())].flat();
-  sheet(ahead ? 'Schedule this on X' : 'Post this on X', shown({ ...p, acc: ['x'] }),
+  sheet(ahead ? 'Schedule this on X' : 'Post this on X', careful(), shown({ ...p, acc: ['x'] }),
     h('p', {}, `1. Open X. Your text is filled in already.${still.length ? ` This also copies ${still.length > 1 ? 'the first picture' : 'the picture'}.` : ''}`),
     h('a', { class: 'pill primary', href: intent(p), target: '_blank', rel: 'noopener', onclick: e => { if (still.length) { e.preventDefault(); goToX(p); } } }, 'Open X'),
     all.length > 0 && [h('p', {}, still.length ? `2. Paste the picture into the post on X, with ${PASTE}.${many ? ' Then copy the next one here.' : ''}` : `2. Save ${many ? 'the files' : 'the file'} here, and add ${many ? 'them' : 'it'} on X.`),

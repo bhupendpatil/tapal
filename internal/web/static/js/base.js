@@ -11,7 +11,7 @@ const ACC = {
 };
 let live = false; // posts for real
 // Only connected accounts are offered. While practising without one, all of them are, so Tapal can be tried out.
-const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires || ACC[id].hand); return on.length || live ? on : all; };
+const offered = () => { const all = Object.keys(ACC), on = all.filter(id => ACC[id].expires || ACC[id].hand); return live || on.some(id => ACC[id].expires) ? on : all; };
 const picks = ids => { const on = ids.filter(id => offered().includes(id)); return on.length || !ids.length ? on : offered().slice(0, 1); };
 const linked = id => id === 'li' || id === 'lp';
 const chains = id => id === 'th' || id === 'x' && !!ACC.x.hand; // can have a post in several parts
@@ -53,9 +53,10 @@ function zoned(day, time, zone) {
 const hereZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 let zone = hereZone();
 const awayOn = d => wall(d.getTime(), zone) !== wall(d.getTime(), hereZone()) && d;
-const usualOn = (id, day) => ACC[id].usual ? zoned(day, ACC[id].usual, zone) : null;
+// The usual time that falls on this day here. In a zone far away, it can be the day before or after there.
+const usualOn = (id, day) => ACC[id].usual ? [0, -1, 1].map(n => zoned(key(plus(new Date(day + 'T12:00'), n)), ACC[id].usual, zone)).find(t => key(t) === day) || zoned(day, ACC[id].usual, zone) : null;
 const nine = () => at(0, 9) > now() ? at(0, 9) : at(1, 9); // what an empty usual time means
-const nextUsual = () => [0, 1].flatMap(n => picks(lastAcc).map(id => usualOn(id, key(at(n, 0))))).find(d => d > now());
+const nextUsual = (acc = picks(lastAcc)) => [0, 1].flatMap(n => acc.map(id => usualOn(id, key(at(n, 0))))).find(d => d > now());
 function slot(day) {
   const usual = picks(lastAcc).map(id => usualOn(id, key(day))).find(Boolean), d = usual || setDay(at(0, 9), day);
   return d < now() && same(day, now()) ? soon() : d;

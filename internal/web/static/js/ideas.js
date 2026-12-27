@@ -16,15 +16,21 @@ async function moveIdea(id, from, to) {
     toast(`Moved ${list.length} ${list.length === 1 ? 'post' : 'posts'}.`, back && 'Undo', () => send(Object.fromEntries(list.map(p => [p.id, p.date]))).then(r => apply(r.state), tell));
   } catch (e) { tell(e); }
 }
+// A post without the files that were deleted after posting.
+const still = media => media.filter(m => !m.gone);
+const fresh = p => ({ media: still(p.media), more: p.more.map(x => ({ ...x, media: still(x.media) })), options: files.get(p.options.cover)?.gone ? { ...p.options, cover: undefined } : { ...p.options } });
+const lostFiles = p => [p, ...p.more].some(x => still(x.media).length < x.media.length) || files.get(p.options.cover)?.gone;
+const LOST = ' Files that were deleted after posting are not in it, so add those again.';
 async function copyIdea(id, from, to) {
-  const { name, notes } = ideas.get(id), list = ofIdea(id), still = media => media.filter(m => !m.gone);
-  const lost = list.some(p => [p, ...p.more].some(x => still(x.media).length < x.media.length) || files.get(p.options.cover)?.gone);
+  if (busy) return;
+  busy = true;
+  const { name, notes } = ideas.get(id), list = ofIdea(id), lost = list.some(lostFiles);
   try {
-    const r = await api('POST', '/ideas', { name, notes, posts: list.map(p => ({ date: shift(p.date, from, to), text: p.text, acc: p.acc, per: p.per, media: still(p.media).map(m => m.id), more: bare(p.more.map(x => ({ ...x, media: still(x.media) }))), alt: p.alt, comment: p.comment, options: files.get(p.options.cover)?.gone ? { ...p.options, cover: undefined } : p.options })) });
+    const r = await api('POST', '/ideas', { name, notes, posts: list.map(p => { const f = fresh(p); return { date: shift(p.date, from, to), text: p.text, acc: p.acc, per: p.per, media: f.media.map(m => m.id), more: bare(f.more), alt: p.alt, comment: p.comment, options: f.options }; }) });
     apply(r.state);
     ideaSheet(r.id);
-    toast(`Copied ${list.length} ${list.length === 1 ? 'post' : 'posts'} as drafts.${lost ? ' Files that were deleted after posting are not in them, so add those again.' : ''}`);
-  } catch (e) { tell(e); }
+    toast(`Copied ${list.length} ${list.length === 1 ? 'post' : 'posts'} as drafts.${lost ? LOST : ''}`);
+  } catch (e) { tell(e); } finally { busy = false; }
 }
 function editIdea(id) {
   const idea = ideas.get(id);

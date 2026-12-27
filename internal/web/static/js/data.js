@@ -3,7 +3,7 @@
 
 let posts = [], ideas = new Map(), files = new Map(), snippets = [], watched = 0, xCosts = { spent: 0, cap: 0 }, alerts = false, remind = {}, seen = ''; // watched: sent just now, to say when it is out
 function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x, alerts: canTell, remind: told }) {
-  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x, canTell, told]); // the day, so "Today" is right after midnight
+  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x, canTell, told, list.filter(p => Date.parse(p.date) - Date.now() > 6e4).length]); // the day, so "Today" is right after midnight, and what is still ahead
   if (text === seen) return;
   seen = text;
   live = real;
@@ -21,7 +21,13 @@ function apply({ live: real, zone: home, accounts, media, ideas: names, posts: l
   for (const p of posts) for (const t of Object.values(p.targets)) if (t.sent) t.sent = { ...t.sent, at: new Date(t.sent.at), media: found(t.sent.media), more: (t.sent.more || []).map(x => ({ ...x, media: found(x.media) })) };
   render();
   const q = posts.find(p => p.id === watched);
-  if (q && q.status !== 'published') { if (!['scheduled', 'publishing'].includes(q.status)) watched = 0; } else if (q) {
+  if (q && q.status !== 'published') {
+    if (['scheduled', 'publishing'].includes(q.status)) return;
+    watched = 0;
+    const free = !document.querySelector('dialog[open]'); // else the button would take someone away from what they are writing
+    if (q.status === 'failed') toast(`This did not go out on ${which(q, 'failed')}.`, free && 'See why', () => open(q), 12);
+    else if (q.status === 'unknown' && !handed(q)) toast('Tapal is not sure that this went out.', free && 'Check it', () => check(q), 12);
+  } else if (q) {
     watched = 0;
     const url = Object.values(q.targets).find(t => t.url)?.url;
     toast(`Posted on ${which(q, 'published')}.${live ? '' : ' This was practice, so nobody sees it.'}`, live && url && 'See it', () => window.open(url, '_blank', 'noopener'));
@@ -38,6 +44,9 @@ async function api(method, path, body) {
   return r.json();
 }
 const sent = (p, id) => p.targets?.[id]?.status === 'published';
+const outAt = (p, id) => p.targets[id].sent?.at || p.date; // with the scheduler of X, this can be ahead
+// Whether something of this post still goes out by itself, also when another place already failed.
+const waits = p => p.status !== 'draft' && p.acc.some(id => p.targets[id].status === 'scheduled');
 // How many parts of a chain are out, while the rest is not.
 const partsOut = (p, id) => p?.targets?.[id]?.sent && !sent(p, id) ? 1 + p.targets[id].sent.more.length : 0;
 const begun = p => p?.acc.find(id => partsOut(p, id));
@@ -57,14 +66,28 @@ let toastTimer, toastSec = 6;
 const bar = $('toast');
 const frontmost = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.body; // the sheet can be open over the composer
 function toast(msg, label, run, sec = label ? 12 : 6) {
-  frontmost().append(bar);
+  const had = bar.contains(document.activeElement);
+  if (bar.parentNode !== frontmost()) frontmost().append(bar);
   bar.replaceChildren(h('div', {}, msg, label && pill(label, () => { bar.replaceChildren(); run(); })));
+  if (had) leaveToast();
   toastSec = sec;
   waitToast();
 }
+// For what cannot wait: its button is the next thing the keyboard presses.
+let toastFrom;
+function urgent(...args) {
+  toast(...args);
+  setTimeout(() => { toastFrom = document.activeElement; bar.querySelector('button')?.focus({ preventScroll: true }); }); // after a closing window has put the focus back
+}
+const leaveToast = () => (bar.querySelector('button') || (toastFrom?.isConnected ? toastFrom : $('write'))).focus({ preventScroll: true });
 // It never goes away under someone's hand.
 function waitToast() {
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => bar.matches(':hover, :focus-within') ? waitToast() : bar.replaceChildren(), toastSec * 1000);
+  toastTimer = setTimeout(() => {
+    if (bar.matches(':hover, :has(:focus-visible)')) return waitToast();
+    const had = bar.contains(document.activeElement);
+    bar.replaceChildren();
+    if (had) leaveToast();
+  }, toastSec * 1000);
 }
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => frontmost().append(bar));
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => { if (bar.parentNode !== frontmost()) frontmost().append(bar); });

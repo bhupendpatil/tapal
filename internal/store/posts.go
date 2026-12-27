@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -149,9 +150,10 @@ func savePost(tx *sql.Tx, p *post.Post, asDraft bool) error {
 		}
 		for acc, st := range statuses {
 			done[acc] = st == Published
-			if done[acc] && asDraft {
-				return ErrPosted
-			}
+		}
+		// What is out stays out. The rest can still be stopped, if there is any.
+		if asDraft && slices.Contains(slices.Collect(maps.Values(done)), true) && !slices.ContainsFunc(p.Acc, func(acc string) bool { return !done[acc] }) {
+			return ErrPosted
 		}
 		if err := keepsParts(tx, id, p, asDraft); err != nil {
 			return err
@@ -283,11 +285,16 @@ func (s *Store) resolve(id int64, account string, wasPosted, withReply bool) err
 		switch {
 		case t.Status != Unknown && !early:
 			why = fmt.Sprintf("Only the first %d of %d parts went out.", len(out), len(parts))
+		case !wasPosted && t.Hand && len(p.Targets) > 1: // skipped: the post is for the other places only
+			_, err := tx.Exec(`DELETE FROM targets WHERE post_id = ? AND account_id = ?`, id, account)
+			return err
+		case !wasPosted && t.Hand: // skipped: nothing went wrong, so it is a draft again
+			if _, err := tx.Exec(`UPDATE posts SET draft = 1, revision = revision + 1 WHERE id = ?`, id); err != nil {
+				return err
+			}
+			to = Scheduled
 		case !wasPosted:
 			to, why = Failed, "You checked, and it was not there."
-			if t.Hand {
-				why = "You did not post this."
-			}
 		case len(out) < len(parts):
 			sent := t.Sent.With(parts[len(out)], p.Alt, at, p.Options)
 			if len(out)+1 < len(parts) {
@@ -311,7 +318,8 @@ func (s *Store) resolve(id int64, account string, wasPosted, withReply bool) err
 				return err
 			}
 		}
-		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0 WHERE post_id = ? AND account_id = ?`, to, why, id, account); err != nil {
+		// The user knows, so no alert tells them again.
+		if _, err := tx.Exec(`UPDATE targets SET status = ?, error = ?, tries = 0, next_try = 0, check_at = 0, alerted = ? || ' ' || comment_status WHERE post_id = ? AND account_id = ?`, to, why, to, id, account); err != nil {
 			return err
 		}
 		if early && !withReply && strings.TrimSpace(p.Comment) != "" { // x.com cannot schedule the reply, so the user hears when the post is out
@@ -394,6 +402,17 @@ func (s *Store) SplitPost(id int64, account string) (int64, error) {
 		var isDraft bool
 		if err := tx.QueryRow(`SELECT draft FROM posts WHERE id = ?`, id).Scan(&isDraft); err != nil {
 			return err
+		}
+		var platform string
+		if err := tx.QueryRow(`SELECT platform FROM accounts WHERE id = ?`, account).Scan(&platform); err != nil {
+			return err
+		}
+		hand, err := byHand(tx)
+		if err != nil {
+			return err
+		}
+		if platform != "th" && !(platform == "x" && hand) {
+			p.More = nil // it cannot send parts, and nobody would see them there
 		}
 		p.ID, p.Revision, p.Acc, p.Per = 0, 0, []string{account}, nil
 		// One that failed or was missed waits as a draft, so splitting never sends anything.

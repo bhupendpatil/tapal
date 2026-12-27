@@ -96,6 +96,9 @@ func logRows(st *State, place *time.Location) [][]string {
 				t.Sent = &post.Sent{At: p.Date, Text: p.Parts(acc, platforms[acc])[0].Text, Media: p.Media, Comment: p.Comment, Options: p.Options, More: p.Parts(acc, platforms[acc])[1:]}
 				t.Error = strings.TrimSpace("Tapal kept no copy of what was sent, so this is the post as it is now. " + t.Error)
 			}
+			if t.Sent.At.After(time.Now().Add(time.Minute)) {
+				continue // it waits in the scheduler of X
+			}
 			s, platform, at := *t.Sent, platforms[acc], t.Sent.At.In(place)
 			parts, note := s.Parts(), t.Error
 			var texts, names []string

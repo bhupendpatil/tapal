@@ -1,7 +1,7 @@
 'use strict';
 // The window for writing a post.
 
-let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, tried = false, finished = false, dirty = false, commenting = false, edits = 0;
+let w = null, orig = null, uploads = 0, busy = false, saveTimer, queue = Promise.resolve(), view = null, tried = false, finished = false, dirty = false, commenting = false, edits = 0, untimed = false; // untimed: nobody picked a time yet, so it follows the usual times of the places
 
 // Narrow windows show writing or preview, one at a time. Wide ones show both.
 function mode(m) {
@@ -37,7 +37,8 @@ $('c-all').onclick = () => { const all = step > 0; try { localStorage.setItem('a
 function compose(from = {}, post = null) {
   if (!post && !offered().length) return toast('Connect an account first.', 'Open Accounts', settings);
   orig = post;
-  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : picks(from.acc || lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date ? nextUsual() || nine() : soon() };
+  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : from.acc ? from.acc.filter(id => offered().includes(id)) : picks(lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date ? nextUsual() || nine() : soon() };
+  untimed = !post && !from.date;
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
   const notes = ideas.get(w.idea)?.notes;
@@ -70,12 +71,12 @@ function changed() {
 }
 // Saves run one after another, so a slow early save can never overwrite a later one.
 function drawWhen() {
-  $('c-when').replaceChildren(h('legend', {}, h('i', {}, '3'), 'When should it go out?'), ...picker(() => w.date, d => { w.date = d; changed(); }, 7), h('p', { id: 'c-usual' }));
+  $('c-when').replaceChildren(h('legend', {}, h('i', {}, '3'), 'When should it go out?'), ...picker(() => w.date, d => { w.date = d; untimed = false; changed(); }, 7), h('p', { id: 'c-usual' }));
 }
 // x.com lists only these times, so any other has to be typed there.
 function quarter() {
   const t = new Date(Math.ceil(w.date / 9e5) * 9e5);
-  return link(`Easier to schedule on X: ${clock(t)}`, () => { w.date = t; drawWhen(); changed(); $('c-when').querySelector('input').focus(); });
+  return link(`Easier to schedule on X: ${clock(t)}`, () => { w.date = t; untimed = false; drawWhen(); changed(); $('c-when').querySelector('input').focus(); });
 }
 // One tap to the usual time of each picked place, on the day that is picked.
 function drawUsual() {
@@ -159,7 +160,8 @@ function partBox(i, fixed) {
 }
 function drawParts(out) {
   const box = $('c-parts'), on = w.acc.filter(chains), id = on[0], key = `${w.more.length} ${out}`;
-  $('c-chain').hidden = !id;
+  $('c-chain').hidden = !id && !(w.more.length && w.acc.length);
+  box.hidden = !id;
   // Boxes stay while someone types in them.
   if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...w.more.map((_, i) => partBox(i, i + 1 < out))); }
   w.more.forEach((p, i) => {
@@ -168,10 +170,10 @@ function drawParts(out) {
     el.querySelector('ul').replaceChildren(...thumbs(p, i + 1 < out));
     if (count) count.textContent = left > 300 ? '' : left < 0 ? `${-left} too many` : `${left} left`;
   });
-  $('c-part').hidden = w.more.length > 23;
+  $('c-part').hidden = !id || w.more.length > 23;
   $('c-part').textContent = w.more.length ? '+ Add another part' : '+ Make it a thread';
   $('c-chain-note').hidden = !w.more.length;
-  $('c-chain-note').textContent = !id ? '' : out ? `The parts that are out stay as they are. The rest goes out from part ${out + 1}.` : `The parts are one thread on ${new Intl.ListFormat('en').format(on.map(a => ACC[a].name))}.${w.acc.length > on.length ? ' The other places get only the first text.' : ''}${on.includes('x') ? ' X cannot schedule a thread. Tapal tells you when it is time, and helps you post it there.' : ''}`;
+  $('c-chain-note').textContent = !id ? `Only the first text goes out on ${new Intl.ListFormat('en').format(w.acc.map(a => ACC[a].name))}. Pick Threads as well to send the other ${w.more.length === 1 ? 'part' : `${w.more.length} parts`}.` : out ? `The parts that are out stay as they are. The rest goes out from part ${out + 1}.` : `The parts are one thread on ${new Intl.ListFormat('en').format(on.map(a => ACC[a].name))}.${w.acc.length > on.length ? ' The other places get only the first text.' : ''}${on.includes('x') ? ' X cannot schedule a thread. Tapal tells you when it is time, and helps you post it there.' : ''}`;
 }
 function removePart(i) {
   const mine = w, [gone] = w.more.splice(i, 1);
@@ -192,6 +194,7 @@ function toggle(id) {
   const adding = !w.acc.includes(id);
   w.acc = Object.keys(ACC).filter(a => a === id ? adding : w.acc.includes(a));
   view = adding ? id : w.acc.includes(view) ? view : w.acc[0];
+  if (untimed && w.acc.length) { w.date = nextUsual(w.acc) || nine(); drawWhen(); }
   changed();
 }
 function draw() {
@@ -204,6 +207,7 @@ function draw() {
   const left = tight && ACC[tight].limit - size(tight, t);
   $('c-count').textContent = !tight || left > 300 ? '' : left < 0 ? `${-left} too many for ${ACC[tight].name}` : `${left} left for ${ACC[tight].name}`;
   $('c-count').className = left < 0 ? 'over' : '';
+  $('c-text').setAttribute('aria-invalid', String(left < 0));
   const out = partsOut(orig, begun(orig));
   $('c-text').disabled = $('c-add').disabled = out > 0;
   $('c-media').replaceChildren(...thumbs(w, out > 0));
@@ -214,8 +218,9 @@ function draw() {
   $('c-first').hidden = !can || commenting;
   $('c-comment-box').hidden = !can || !commenting;
   if ($('c-comment').value !== w.comment) $('c-comment').value = w.comment;
-  const byHand = ACC.x?.hand && w.acc.includes('x'), auto = w.acc.filter(id => id !== 'x' || !byHand);
+  const byHand = ACC.x?.hand && w.acc.includes('x'), story = w.acc.filter(id => kindOf(id, w.options) === 'Story'), auto = w.acc.filter(id => (id !== 'x' || !byHand) && !story.includes(id));
   $('c-comment-on').replaceChildren([auto.length && `Added right after the post goes out on ${new Intl.ListFormat('en').format(auto.map(id => ACC[id].name + (chains(id) && w.more.length ? ' (under the last part)' : '')))}.`,
+    story.length && `Not on ${new Intl.ListFormat('en').format(story.map(id => ACC[id].name))}, as a Story has no comments.`,
     byHand && (w.more.length ? 'On X it is the last part of the thread.' : withReply(w) || !w.comment.trim() ? 'On X it goes into the post itself, at the end.' : 'It does not fit into the post on X, so you add it there yourself. Tapal tells you when, and copies it for you.')].filter(Boolean).join(' '),
     byHand && !w.more.length && w.comment.trim() && w.acc.every(chains) ? link('Make it a separate post in a thread', () => {
       w.more.push({ text: w.comment.trim(), media: [] });
@@ -233,9 +238,10 @@ function draw() {
 function drawPlan() {
   const list = ids => new Intl.ListFormat('en').format(ids.map(id => ACC[id].name)), hand = w.acc.filter(id => ACC[id].hand && !ACC[id].expires), auto = w.acc.filter(id => !hand.includes(id));
   const day = dayName(w.date), short = /^[TY]o/.test(day) ? day : fmt(w.date, { weekday: 'short', day: 'numeric', month: 'short' });
-  $('c-go').replaceChildren(...(orig?.status === 'scheduled' ? ['Save changes'] : [auto.length ? 'Schedule' : 'Plan', h('span', {}, ` for ${short}, ${clock(w.date)}`)]));
+  $('c-go').replaceChildren(...(orig?.status === 'scheduled' ? ['Save changes'] : [auto.length ? 'Schedule' : 'Plan', h('span', {}, ` for ${short.replace(/^To/, 'to')}, ${clock(w.date)}`)]));
+  const stuck = w.acc.map(id => issue(id)?.[0]).find(Boolean);
   $('c-plan').replaceChildren(...(step === 1 || step === 2 ? [`Step ${step} of 3. Nothing goes out yet.`] : !w.acc.length ? ['Pick where it should go first.'] : w.date < now() ? ['That time has already passed. Pick a later one.']
-    : [!live && h('b', {}, 'Practice: '), auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself${auto.length ? '' : `, ${when(w.date).replace(/^To/, 'to')}`}. Tapal helps you.`)].filter(Boolean)));
+    : stuck ? [`Not ready yet. ${stuck}`] : [!live && h('b', {}, 'Practice: '), auto.length && h('span', {}, 'Goes out by itself on ', h('b', {}, list(auto)), `, ${when(w.date).replace(/^To/, 'to')}. `), hand.length && h('span', {}, `On ${list(hand)}, you post it yourself${auto.length ? '' : `, ${when(w.date).replace(/^To/, 'to')}`}. Tapal helps you.`)].filter(Boolean)));
 }
 // How many of the rare options are in use.
 const extras = () => [...$('c-extra').querySelectorAll('select, input')].filter(el => el.value && !el.closest('[hidden]')).length;
@@ -301,7 +307,7 @@ function describe(m) {
   box.focus();
 }
 function look() {
-  const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.'];
+  const box = document.querySelector('.look'), bad = w.acc.length ? issue(view) : tried && ['Pick at least one place to post.', 'Pick a place', () => { if (step) goStep(1); $('c-acc').querySelector('button').focus(); }];
   $('c-issue').hidden = !bad;
   $('c-issue').replaceChildren(...(bad ? [bad[0], bad[1] && link(bad[1], () => { if (step) goStep(2); bad[2](); })].filter(Boolean) : []));
   const again = repeats();
@@ -352,7 +358,11 @@ async function commit(options) {
     mine.done = finished = true;
     orig = p;
     lastAcc = [...mine.acc];
-    $('composer').close();
+    if ($('composer').open) {
+      const shut = new Promise(done => $('composer').addEventListener('close', done, { once: true })); // it puts the focus back, so what comes next can take it
+      $('composer').close();
+      await shut;
+    }
     return p;
   } catch (e) { tell(e); } finally { busy = false; }
 }
@@ -361,13 +371,15 @@ async function schedule() {
   if (!ready(true)) return;
   const p = await commit();
   if (!p) return;
-  const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date);
-  toast(`${p.acc.every(id => ACC[id].hand && !ACC[id].expires) ? 'Planned' : 'Scheduled'} for ${when(p.date)}.` + (ends ? ` Your ${ACC[ends].name} login ends before that, so connect again in Settings in time.` : ''), early(p) && 'Schedule it on X', () => planOnX(p), ends || early(p) ? 12 : 6);
+  const ends = p.acc.find(id => ACC[id].expires && ACC[id].expires < p.date && !DOOR[id]?.renews);
+  const other = p.idea && posts.find(q => q.idea === p.idea && q.id !== p.id && q.status === 'draft' && same(q.date, p.date)); // easy to forget after "Make a separate version"
+  toast(`${p.acc.every(id => ACC[id].hand && !ACC[id].expires) ? 'Planned' : 'Scheduled'} for ${when(p.date).replace(/^To/, 'to')}.` + (ends ? ` Your ${ACC[ends].name} login ends before that. Connect again in Accounts before then.` : '') + (other ? ` The version for ${new Intl.ListFormat('en').format(other.acc.map(id => ACC[id].name))} is still a draft.` : ''),
+    early(p) ? 'Schedule it on X' : other && 'Open the draft', () => early(p) ? planOnX(p) : compose(other, other), ends || early(p) || other ? 12 : 6);
 }
 $('c-now').onclick = () => {
   if (!ready(false)) return;
   const names = new Intl.ListFormat('en').format(w.acc.map(id => ACC[id].name)), hand = w.acc.includes('x') && ACC.x.hand;
-  sheet('Post this now?', h('p', {}, `It goes to ${names} right away, and not at the time you picked.`, hand && ' X opens, and you post it there yourself.', !live && ' This is practice mode, so Tapal does not really post.'),
+  sheet('Post this now?', h('p', {}, `It goes to ${names} right away, and not at the time you picked.`, hand && ' X opens, and you post it there yourself.', !live && ` This is practice mode, so Tapal does not really post${hand && w.acc.length > 1 ? ' to the others' : ''}.`), hand && careful(),
     pill('Yes, post it now', closing(sendNow), 'primary'), pill('Not yet', () => $('sheet').close()));
 };
 async function sendNow() {
@@ -377,7 +389,7 @@ async function sendNow() {
   const byHand = ACC.x.hand && p.acc.includes('x') && !sent(p, 'x');
   watched = p.id;
   if (byHand) postOnX(p);
-  if (!byHand || p.acc.length > 1) toast('Posting in a few seconds…', 'Undo', () => {
+  if (!byHand || p.acc.length > 1) urgent('Posting in a few seconds…', 'Undo', () => {
     $('sheet').close();
     const draft = !planned || date < now();
     save({ ...p, date }, { draft }).then(q => { if (draft) compose(q, q); else focusPost(q); toast(draft ? 'Stopped. It is a draft now.' : `Stopped. It is planned for ${when(date)} again.`); }, tell);
@@ -395,13 +407,15 @@ $('composer').addEventListener('close', async () => {
   }
   clearTimeout(saveTimer);
   await queue;
-  if (kept.id) api('DELETE', '/posts/' + kept.id).then(r => apply(r.state), tell);
+  if (kept.id && !was?.acc.some(id => sent(was, id))) api('DELETE', '/posts/' + kept.id).then(r => apply(r.state), tell);
 });
 addEventListener('beforeunload', e => { if (uploads || $('composer').open && dirty && !finished && !(drafting() && $('c-saved').textContent === 'Draft saved')) e.preventDefault(); });
 // Drafts save themselves. Changes to a planned post do not, so nothing is thrown away without asking.
 function leave() {
+  if (uploads && !finished) return toast('Your file is still being added. Try again in a moment.');
   if (finished || !dirty || drafting()) return $('composer').close();
-  sheet('Save your changes?', h('p', {}, 'This post is already planned. Without saving, it goes out as it was before.'), pill('Save changes', closing(schedule), 'primary'),
+  const planned = waits(orig);
+  sheet(planned ? 'Save your changes?' : 'Close without scheduling?', h('p', {}, planned ? 'This post is already planned. Without saving, it goes out as it was before.' : 'This post did not go out. It goes out only if you schedule it again.'), pill(planned ? 'Save changes' : `Schedule it for ${when(w.date).replace(/^To/, 'to')}`, closing(schedule), 'primary'),
     pill('Keep editing', () => $('sheet').close()), pill('Throw the changes away', closing(() => { dirty = false; clearTimeout(saveTimer); $('composer').close(); }), 'warn'));
 }
 $('composer').addEventListener('cancel', e => { if (e.target === $('composer')) { e.preventDefault(); leave(); } }); // a file picker sends one too

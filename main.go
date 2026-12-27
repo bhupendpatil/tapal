@@ -207,8 +207,9 @@ func serve(dir string) error {
 		if xApp != nil {
 			live["x"] = x.NewPublisher(xApp)
 		}
-		pub = schedule.ByHand{Publisher: live, Store: db}
+		pub = live
 	}
+	pub = schedule.ByHand{Publisher: pub, Store: db}
 	sched := &schedule.Scheduler{Store: db, Pub: pub, Now: time.Now, MediaDir: filepath.Join(dir, "media"), Alert: tell}
 	if err := sched.Recover(); err != nil {
 		return err

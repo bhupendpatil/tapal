@@ -31,7 +31,7 @@ function issue(id, v = w, strict = tried) {
   if (over > 0) return [`${over} characters too long for ${ACC[id].name}.`, v.acc.length > 1 && `Make a separate version for ${ACC[id].name}`, () => separate(id)];
   if (long > 0) return [`The first reply is ${long} characters too long for ${ACC[id].name}.`, 'Shorten it', () => { commenting = true; draw(); $('c-comment').focus(); }];
   if (kind && (v.media.length !== 1 || kind === 'Reel' && v.media[0].kind !== 'video' || pdf)) return [kind === 'Reel' ? 'A Reel needs one video, and nothing else.' : 'A Story needs one photo or one video.', 'Make it a normal post', () => { delete w.options.kind; changed(); }];
-  if (pdf && !linked(id)) return ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)];
+  if (pdf && !linked(id)) return v.acc.length > 1 ? ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)] : ['PDFs only work on LinkedIn.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
   if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];
   if (swipes(id, v.options, v.media) && !v.options.title?.trim()) return ['LinkedIn needs a title for the carousel.', 'Write one', () => $('c-title').focus()];
   if (pdf && v.media.length > 1) return ['LinkedIn takes a PDF on its own.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
@@ -44,7 +44,9 @@ function issue(id, v = w, strict = tried) {
     : id === 'ig' && (t.match(/#[\p{L}\p{M}\p{N}_]+/gu) || []).length > 30 ? 'Instagram takes at most 30 hashtags.'
     : id === 'th' && new Set(links(t)).size > 5 ? 'Threads takes at most 5 links.'
     : id === 'th' && /[.&]/.test(v.options?.topic || '') ? 'A Threads topic cannot contain a full stop or &.' : '';
-  if (no) return [no, `Leave out ${ACC[id].name}`, () => toggle(id)];
+  if (no && v.acc.length > 1) return [no, `Leave out ${ACC[id].name}`, () => toggle(id)];
+  if (no && v === w && v.media.length > FILES[id]) return [no, `Keep the first ${FILES[id]}`, () => { w.media = w.media.slice(0, FILES[id]); changed(); }];
+  if (no) return [no];
   if (id === 'ig' && kind === 'Story' && (v.options.ai || v.options.paid)) return ['Tapal cannot put an AI or paid partnership label on an Instagram Story.', 'Turn it off', () => { delete w.options.ai; delete w.options.paid; changed(); }];
   if (id === 'ig' && !v.media.length && (t || strict)) return ['Instagram needs a photo or video.', 'Add one', () => $('c-add').click()];
   if (strict && !t.trim() && !v.media.length) return ['There is nothing to post yet.', 'Write something', () => $('c-text').focus()];

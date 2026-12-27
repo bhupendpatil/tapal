@@ -37,9 +37,11 @@ function login(id) {
 }
 // X charges for posts from apps, but not for its links that open with the text filled in.
 function byHand() {
-  const box = h('input', { id: 's-hand', type: 'checkbox', checked: ACC.x.hand, onchange: async () => {
-    try { apply((await api('POST', '/settings/x-by-hand', { on: box.checked })).state); settings(); toast(box.checked ? 'You can now plan posts for X.' : 'X is off. Nothing waits to go out there any more.'); } catch (e) { box.checked = !box.checked; tell(e); }
-  } });
+  const set = async on => {
+    try { apply((await api('POST', '/settings/x-by-hand', { on })).state); settings(); toast(on ? 'You can now plan posts for X.' : 'X is off. Nothing waits to go out there any more.'); } catch (e) { box.checked = !on; tell(e); }
+  };
+  const box = h('input', { id: 's-hand', type: 'checkbox', checked: ACC.x.hand, onchange: () => box.checked || !waitingFor('x') ? set(box.checked)
+    : sheet('Stop posting on X?', h('p', {}, `${lost('x')}Ticking this again does not bring them back.`), pill('Stop posting on X', () => set(false)), pill('Keep it on', () => account('x'), 'primary')) });
   return h('div', { class: 'picks' }, h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, 'Post on X by hand, for free'), h('small', {}, `Tapal opens X with your text filled in. Schedule it there right away, or press Post at the planned time.${alerts ? ' An alert tells you when.' : ''}`))));
 }
 // For a Tapal without an https address of its own, which is all that Threads sends people back to.
@@ -103,10 +105,11 @@ function reminder(what, name, say) {
 }
 const reminders = () => [h('h3', {}, 'Reminders'), h('p', {}, 'They go where your alerts go, and never say what is in a post or a note.'),
   h('div', { class: 'picks' }, reminder('comments', 'Answer comments', 'An hour after a post is out'), reminder('notes', 'Read your notes', 'In the morning, when an idea with notes has posts that day'))];
+const waitingFor = id => posts.filter(p => p.status !== 'draft' && p.targets[id]?.status === 'scheduled').length;
+const lost = (id, n = waitingFor(id)) => n ? `${n} planned ${n === 1 ? 'post does' : 'posts do'} not go out there any more. ` : '';
 // Asks first, as planned posts lose this place.
 function disconnect(id, path, name) {
-  const n = posts.filter(p => p.status === 'scheduled' && p.acc.includes(id)).length;
-  sheet(`Disconnect ${name}?`, h('p', {}, `${n ? `${n} planned ${n === 1 ? 'post does' : 'posts do'} not go out there any more. ` : ''}What is already posted stays online. You can connect again at any time.`),
+  sheet(`Disconnect ${name}?`, h('p', {}, `${lost(id)}What is already posted stays online. You can connect again at any time.`),
     pill('Disconnect', async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } }),
     pill('Keep it connected', () => account(id), 'primary'));
 }
@@ -122,12 +125,13 @@ const accountsPage = () => [h('ul', { class: 'rows' }, Object.keys(ACC).map(id =
 let keeping = Promise.resolve();
 function timesTab() {
   const zones = [...new Set([zone, hereZone(), ...Intl.supportedValuesOf('timeZone')])].sort(), away = h('p', { class: 'quote' });
-  const keep = () => { keeping = keeping.then(async () => {
-    if (times.some(([, el]) => el.validity.badInput)) return; // still being typed
-    try { apply((await api('POST', '/settings', { zone: pick.value, usual: Object.fromEntries(times.map(([id, el]) => [id, el.value])) })).state); tellAway(); toast('Saved.', '', null, 2); } catch (e) { tell(e); }
+  // Only what changed is sent, so another open window is not undone.
+  const keep = (id, el) => { keeping = keeping.then(async () => {
+    if (el?.validity.badInput) return; // still being typed
+    try { apply((await api('POST', '/settings', id ? { zone, usual: { [id]: el.value } } : { zone: pick.value, usual: {} })).state); tellAway(); toast('Saved.', '', null, 2); } catch (e) { tell(e); }
   }); };
-  const pick = h('select', { id: 's-zone', onchange: keep }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
-  const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}`, onchange: keep })]);
+  const pick = h('select', { id: 's-zone', onchange: () => keep() }, zones.map(z => h('option', { value: z, selected: z === zone }, place(z))));
+  const times = offered().map(id => [id, h('input', { type: 'time', value: ACC[id].usual || '', 'aria-label': `Usual time for ${ACC[id].name}`, onchange: e => keep(id, e.target) })]);
   const tellAway = () => { away.textContent = awayOn(now()) ? `This computer is in ${place(hereZone())}. Usual times and imports follow the zone above. The calendar shows this computer's time.` : ''; away.hidden = !away.textContent; };
   tellAway();
   return [h('p', {}, 'New posts start at these times, so you pick less each time. An empty one means 9:00.'),

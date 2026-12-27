@@ -46,7 +46,7 @@ Your post now shows under its day in the **Calendar**, marked **Planned**. When 
 
 On a phone, the menu is a bar at the bottom. The **Light** / **Dark** switch, **Guide** and **Log out** are at the top of **Settings** there. **Import** is only on a computer.
 
-**Practice mode** shows at the top until you [post for real](#posting-for-real). Until you connect an account, the ones you see are samples. After that, only connected accounts are offered.
+**Practice mode** shows at the top until you [post for real](#posting-for-real). Until you connect an account, the ones you see are samples. After that, only connected accounts are offered. One thing is never practice: if you [post on X by hand](#preparing-x), the real X opens, so what you post there is real.
 
 ### A simple weekly routine
 
@@ -143,7 +143,7 @@ Tap **⋯** on a post:
 
 - **Move to another day.** On a computer, you can also drag it to another day in the week.
 - **Copy this post.** The copy starts one day later.
-- **Stop it, and keep it as a draft.** It does not go out until you schedule it again.
+- **Stop it, and keep it as a draft.** It does not go out until you schedule it again. Where it is already out, it stays online.
 - **Delete.** This does not remove a post that is already out: open it on the platform and delete it there.
 
 Nothing can be scheduled in the past.
@@ -691,7 +691,7 @@ Your notes also show in Tapal itself: under **Before posting** when you open a p
 | **Failed** | The platform did not take it | Read the reason, fix it, schedule it again |
 | **Missed** | Tapal was not running, and it was over an hour late | Pick a new time |
 | **Check this** | It was sent, but no clear answer came back | **Look on the platform first**, then tell Tapal whether it is there |
-| **Partly posted** | Some parts of a chain are out, the rest is not | Fix the next part and send the rest, or leave it like that |
+| **Partly posted** | Some of it is out, the rest is not | Nothing, if the rest is only planned for later. If a chain stopped, fix the next part and send the rest, or leave it like that |
 | **Comment missing** | The post is out, its first comment is not | Try again, or add it yourself |
 
 Tapal never guesses. When it is unsure whether a post went out, it asks you, so nothing is posted twice.
