@@ -3,10 +3,11 @@
   color-scheme: light dark;
   --bg: light-dark(#f6f5f2, #14110d);
   --card: light-dark(#ffffff, #211b14);
-  --soft: light-dark(#ffedbd, #3b2d17);
+  --soft: light-dark(#f8eed8, #3b2d17);
   --line: light-dark(#e3dfd6, #3b3226);
-  --side: light-dark(#ffc93c, #241a0c);
-  --side-soft: light-dark(#ffdc82, #3d2d14);
+  --side: light-dark(#fdfaf3, #241a0c);
+  --side-soft: light-dark(#f5ecd9, #3d2d14);
+  --here: light-dark(#ffe3a0, #4d3a1b); /* where you are now */
   --ink: light-dark(#2a1600, #fbf0dd);
   --muted: light-dark(#655238, #cdb996);
   --main: light-dark(#a03e00, #ffb84d);
@@ -44,11 +45,11 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 .brand { flex: 1; display: flex; align-items: center; gap: .6rem; font-size: 1.4rem; font-weight: 800; letter-spacing: -.02em; }
 .brand span { width: 2.75rem; height: 2.75rem; background: url(/app/icon.svg) center / contain; }
 .shell { display: grid; grid-template-columns: 14.5rem minmax(0, 1fr); }
-#nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: .25rem; height: 100dvh; padding: 1.25rem .9rem; overflow-y: auto; background: var(--side); }
+#nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: .25rem; height: 100dvh; padding: 1.25rem .9rem; overflow-y: auto; background: var(--side); box-shadow: 1px 0 var(--line); }
 #nav .brand { flex: none; margin-bottom: 1.1rem; padding: 0 .4rem; }
 #nav :is(button, a) { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 2.9rem; padding: 0 .9rem; border-radius: 9rem; color: var(--ink); font-weight: 700; text-align: left; text-decoration: none; }
 #nav :is(button, a):hover { background: var(--side-soft); }
-#nav [aria-current] { background: light-dark(#fff, #4d3a1b); }
+#nav [aria-current] { background: var(--here); }
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
 #nav .theme { margin-top: auto; }
@@ -225,7 +226,7 @@ dialog::backdrop { background: #2d1b1080; }
 #c-steps button { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; padding: 0 1rem 0 .6rem; border-radius: 9rem; font-weight: 700; }
 #c-steps i { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--soft); font-style: normal; }
 #c-steps button:hover { background: var(--soft); }
-#c-steps [aria-current] { background: var(--side); }
+#c-steps [aria-current] { background: var(--here); }
 #c-steps [aria-current] i { background: var(--go); color: var(--on-go); }
 /* One question at a time */
 #composer[data-step="0"] :is(#c-steps, #c-back, #c-next), #composer[data-step="1"] :is(#c-back, #c-now, #c-go), #composer[data-step="2"] :is(#c-now, #c-go), #composer[data-step="3"] #c-next,

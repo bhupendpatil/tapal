@@ -142,7 +142,7 @@ Left out: native drafts and native scheduling (Tapal does this), locations and t
 
 ## 4. Screens and UI
 
-The design is a user-approved mix of two drawings, "Desk" and "One at a time" (2026-12-27), in `internal/web/static/`: the logo's yellow with dark brown, large plain sentences, rounded shapes, one colour per platform, large pictures. It replaces the Day Strip.
+The design is a user-approved mix of two drawings, "Desk" and "One at a time" (2026-12-27), in `internal/web/static/`: calm cream and white with dark brown, the logo's yellow only for small accents in light mode (the user found more too much), large plain sentences, rounded shapes, one colour per platform, large pictures. It replaces the Day Strip.
 
 1. **Login**
 2. **Menu:** on the left, with **New post** on top. It folds to its icons. On a phone it is a bar at the bottom.
