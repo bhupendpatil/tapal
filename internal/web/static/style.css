@@ -52,7 +52,6 @@ a.pill { display: grid; place-content: center; color: var(--ink); text-decoratio
 #nav #write { justify-content: center; min-height: 3.4rem; margin-bottom: 1rem; background: var(--go); color: var(--on-go); font-size: 1.1rem; font-weight: 800; }
 #nav #write:hover { filter: brightness(1.15); }
 #import { margin-top: auto; }
-#nav #fold { flex: none; margin-top: -.6rem; margin-bottom: .4rem; font-size: .9rem; }
 @media (min-width: 47.01rem) { /* folded: only the icons, their names show on hover */
   .folded .shell { grid-template-columns: 4.75rem minmax(0, 1fr); }
   .folded #nav { padding: 1.25rem .75rem; }
