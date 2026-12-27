@@ -12,6 +12,7 @@ var (
 	linkMark  = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
 	fileLink  = regexp.MustCompile(`href="([A-Z]+\.md)`)
 	notInSlug = regexp.MustCompile(`[^a-z0-9 -]`)
+	partMark  = regexp.MustCompile(`<(h[23]) id="([^"]+)">(.*)</h[23]>`)
 	numbered  = regexp.MustCompile(`^\d+\. `)
 )
 
@@ -51,6 +52,10 @@ func guideHTML(md string) string {
 		case hashes > 0:
 			enter("", "")
 			tag, title := "h"+string(rune('0'+hashes)), strings.TrimSpace(line[hashes:])
+			if hashes > 3 { // small headings can share a name, and nothing links to them
+				out.WriteString("<" + tag + ">" + inline(title) + "</" + tag + ">\n")
+				continue
+			}
 			slug := strings.ReplaceAll(notInSlug.ReplaceAllString(strings.ToLower(title), ""), " ", "-") // as GitHub does
 			out.WriteString("<" + tag + ` id="` + slug + `">` + inline(title) + "</" + tag + ">\n")
 		case strings.HasPrefix(line, "- [ ] "):
@@ -81,6 +86,15 @@ func guideHTML(md string) string {
 	}
 	enter("", "")
 	return out.String()
+}
+
+// contents lists the chapters and their parts, to show beside the guide.
+func contents(page string) string {
+	var out strings.Builder
+	for _, m := range partMark.FindAllStringSubmatch(page, -1) {
+		out.WriteString(`<li class="` + m[1] + `"><a href="#` + m[2] + `">` + m[3] + "</a></li>\n")
+	}
+	return "<ul>\n" + out.String() + "</ul>"
 }
 
 func inline(s string) string {

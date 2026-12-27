@@ -2,6 +2,7 @@ package web
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -22,6 +23,34 @@ func TestGuide(t *testing.T) {
 		if !strings.Contains(page, `id="`+m[1]+`"`) {
 			t.Errorf("a link goes to #%s, which is not there", m[1])
 		}
+	}
+	ids := map[string]bool{}
+	for _, m := range regexp.MustCompile(` id="([^"]+)"`).FindAllStringSubmatch(page, -1) {
+		if ids[m[1]] {
+			t.Errorf("two parts are called #%s", m[1])
+		}
+		ids[m[1]] = true
+	}
+	// Where the app itself links to.
+	files, _ := filepath.Glob("static/js/*.js")
+	for _, f := range append(files, "static/index.html") {
+		code, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`/guide#([a-z-]+)["'`+"`]").FindAllStringSubmatch(string(code), -1) {
+			if !ids[m[1]] {
+				t.Errorf("%s links to #%s, which is not in the guide", f, m[1])
+			}
+		}
+	}
+	for _, name := range []string{"facebook", "instagram", "threads", "x", "linkedin", "a-linkedin-page"} { // HELP in settings.js
+		if !ids["preparing-"+name] {
+			t.Errorf("no part about preparing %s", name)
+		}
+	}
+	if !strings.Contains(page, `<li class="h3"><a href="#preparing-x">`) || strings.Contains(page, "{{") {
+		t.Error("no contents beside the guide")
 	}
 	if n := strings.Count(page, `href="http`); n == 0 || n != strings.Count(page, `<a target="_blank" rel="noopener" href="http`) {
 		t.Error("a link to another site does not open outside Tapal")

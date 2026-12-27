@@ -110,7 +110,7 @@ function disconnect(id, path, name) {
     pill('Disconnect', async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } }),
     pill('Keep it connected', () => account(id), 'primary'));
 }
-const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'linkedin' };
+const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'a-linkedin-page' };
 const titleOf = id => id === 'fb' ? 'Facebook Page' : ACC[id].name;
 const account = id => sheet(titleOf(id), id in DOOR ? login(id) : meta(id), h('a', { class: 'link', href: `/guide#preparing-${HELP[id]}` }, 'Help with this step'), cancel());
 const accountsPage = () => [h('ul', { class: 'rows' }, Object.keys(ACC).map(id => {

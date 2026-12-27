@@ -127,7 +127,8 @@ func (w *Web) Handler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	guide := strings.Replace(string(page), "{{GUIDE}}", guideHTML(w.Guide), 1)
+	text := guideHTML(w.Guide)
+	guide := strings.NewReplacer("{{GUIDE}}", text, "{{CONTENTS}}", contents(text)).Replace(string(page))
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /style.css", file("style.css"))
 	mux.Handle("GET /js/", http.FileServerFS(files))

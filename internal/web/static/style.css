@@ -515,14 +515,17 @@ summary { font-weight: 700; cursor: pointer; }
 
 /* Guide */
 body:has(.guide) { background: var(--bg); } /* its top bar stays in place while the page moves */
+.toc { display: none; }
 a.pill { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
 a.pill.primary { color: var(--on-go); }
-.top:has(+ .guide) { position: sticky; top: 0; z-index: 2; background: var(--bg); } /* an installed app has no back button */
+.top:has(~ .guide) { position: sticky; top: 0; z-index: 2; background: var(--bg); } /* an installed app has no back button */
 .guide [id] { scroll-margin-top: 6rem; }
+@media (max-width: 30rem) { .top:has(~ .guide) .brand { font-size: 0; } .top:has(~ .guide) .pill { padding: 0 .9rem; } } /* room for both buttons */
 .guide { max-width: 44rem; overflow-wrap: break-word; }
 .guide > * + * { margin-top: 1rem; }
 .guide h1 { font-size: 2rem; }
-.guide h2 { margin-top: 2.75rem; font-size: 1.5rem; }
+.guide h2 { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 2px solid var(--line); font-size: 1.9rem; }
+.guide h3 { margin-top: 2.5rem; font-size: 1.4rem; } .guide h4 { margin-top: 1.75rem; font-size: 1.1rem; } .guide h2 + h3 { margin-top: 1.25rem; }
 .guide a { color: var(--main); font-weight: 700; }
 .guide ul, .guide ol { padding-left: 1.5rem; }
 .guide ul { list-style: disc; }
@@ -536,6 +539,15 @@ a.pill.primary { color: var(--on-go); }
 .guide table { border-collapse: collapse; }
 .guide th, .guide td { min-width: 8rem; padding: .7rem 1rem; text-align: left; vertical-align: top; }
 .guide tr + tr { border-top: 1px solid var(--soft); }
+@media (min-width: 64rem) { /* the contents stay beside the text */
+  body:has(.toc) { display: grid; grid-template-columns: 19rem minmax(0, 44rem); justify-content: center; column-gap: 2rem; }
+  body > .top { grid-column: 1 / -1; width: 100%; max-width: none; } .top .up { display: none; }
+  .toc { display: block; position: sticky; top: 5.5rem; align-self: start; max-height: calc(100dvh - 6.5rem); padding: .5rem .5rem 2rem; overflow-y: auto; }
+  .toc ul { padding: 0; } .toc a { display: block; padding: .3rem .75rem; border-radius: .6rem; color: var(--muted); font-size: .95rem; text-decoration: none; }
+  .toc .h2 { margin-top: .9rem; } .toc .h2 a { color: var(--ink); font-size: 1rem; font-weight: 800; }
+  .toc a:hover { background: var(--soft); color: var(--ink); }
+  .guide > h1 ~ ul:first-of-type { display: none; } /* the same list, already at the side */
+}
 
 /* A focus ring over a picture sits on the button itself, where it always shows. */
 .card .more:focus-visible, :is(#c-media, .files) :is(.round, .alt):focus-visible { outline-offset: -3px; }
