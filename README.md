@@ -4,63 +4,79 @@
 
 **Plan and schedule social posts from your own computer or server.** Write once, see how it looks on each platform, pick a day, and Tapal sends it. Free, open source, and one small program.
 
-For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a company Page).
+For **Facebook, Instagram, Threads, X, YouTube** and **LinkedIn** (your profile and a company Page).
 
 ![The calendar: a line at the top says what goes out next, with the week and its posts below it](docs/images/home.png)
 
-> **Early version.** There is no finished download yet, so for now you [build it yourself](#build-it-yourself) with three commands, or [run it on Dokploy](#run-it-on-dokploy). Tapal starts in **practice mode**, where it only pretends to post. Posting for real is built for every platform above, and it is new, so [start with a small post](GUIDE.md#posting-for-real). YouTube is the newest, and has not been tried with a real channel yet.
+> **Early version.** There is no finished download yet, so for now you build Tapal yourself, or run it on Dokploy. Posting for real is built for every platform above, but it is new, so [start with a small post](GUIDE.md#posting-for-real). YouTube is the newest, and has not been tried with a real channel yet.
+
+## Quick start
+
+You need [Go](https://go.dev/dl/) 1.27.5 or newer, and [Git](https://git-scm.com/downloads).
+
+```sh
+git clone https://github.com/bhupendpatil/tapal.git
+cd tapal
+go build .
+./tapal
+```
+
+On Windows, the last line is `.\tapal.exe`. Choose a password, open <http://localhost:8080> and log in.
+
+Tapal starts in **practice mode**: you can try everything, and nothing is really posted. Go on with [your first post](GUIDE.md#your-first-post-in-two-minutes).
 
 ## Contents
 
-- **[What it does](#what-it-does):** [What you can post where](#what-you-can-post-where)
-- **[Install it on your computer](#install-it-on-your-computer):** [Build it yourself](#build-it-yourself) · [Windows](#windows) · [Mac](#mac) · [Linux](#linux) · [After that](#after-that) · [Start it by itself](#start-it-by-itself)
-- **[Run it all the time](#run-it-all-the-time):** [On Dokploy](#run-it-on-dokploy) · [On a server](#run-it-on-a-server)
-- **[Settings](#settings):** [Make your own `.env`](#make-your-own-env) · [Settings in `.env`](#settings-in-env) · [The secret key](#the-secret-key)
-- **[Look after your posts](#look-after-your-posts):** [Back up](#back-up) · [Restore](#restore) · [Update](#update)
-- **[For developers](#for-developers):** [The code](#the-code) · [Help and changes](#help-and-changes)
+| I want to | Read |
+|---|---|
+| know what Tapal can do | [What it does](#what-it-does) · [What you can post where](#what-you-can-post-where) · [Plan with your AI app](#plan-with-your-ai-app) |
+| install it | [Choose where it runs](#choose-where-it-runs) · [Your computer](#install-it-on-your-computer) · [Dokploy](#run-it-on-dokploy) · [A server](#run-it-on-a-server) |
+| post for real | [Connect your platforms](#connect-your-platforms) |
+| change a setting | [Settings](#settings) · [The secret key](#the-secret-key) |
+| keep my posts safe | [Back up](#back-up) · [Restore](#restore) · [Update](#update) · [Commands](#commands) |
+| know who can see what | [Security and privacy](#security-and-privacy) |
+| fix a problem | [When something goes wrong](GUIDE.md#when-something-goes-wrong), in the guide |
+| change the code | [For developers](#for-developers) |
 
-**Using Tapal** is explained in the [guide](GUIDE.md), which is also in Tapal itself, in the menu. The [plan](PLAN.md) says what comes next, and why things are the way they are.
+There are two more documents:
+
+- **[The guide](GUIDE.md)** explains how to use Tapal and how to connect each platform. It is also in Tapal itself, in the menu.
+- **[The plan](PLAN.md)** says what comes next, and why things are the way they are.
 
 ## What it does
 
 ![Writing a post in three steps, with the text on the left and a preview on the right](docs/images/composer.png)
 
-**Easy to write**
+**Write**
 
 - One question at a time: where, what and when. Or everything on one page
-- One post for several platforms, with a preview for each, and a separate version where one needs other words
-- Photos, videos, GIFs and PDFs, plus Reels, Stories, YouTube videos and Shorts, and LinkedIn swipe carousels
-- Threads on Threads and X, with a button that splits a long text
-- Link previews on Facebook and LinkedIn, polls on Threads and LinkedIn, tags and collaborators on Instagram, playlists on YouTube
-- Alt text, first comments, video covers, saved texts, topics, who can see it or reply, and AI and paid partnership labels
-- Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
+- One post for several platforms, with a preview for each, and other words where one needs them
+- Photos, videos, GIFs, PDFs, Reels, Stories, YouTube Shorts, LinkedIn carousels, and threads
+- Link previews, polls, tags, collaborators, playlists, alt text, first comments, covers and saved texts
+- Tapal checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 
-**Easy to plan**
+**Plan**
 
-- Your week at a glance, a month view, and dragging posts to another day
+- Your week or month at a glance. Drag a post to another day
 - A line that always says in plain words what goes out next, and what needs you
-- Usual posting times for each platform
 - Ideas: posts that belong together, to schedule, move or copy at once
-- Ask [the AI app you already use](GUIDE.md#planning-with-an-ai-app) to write and schedule posts, over MCP. Tapal needs no AI key for it
 - Import a whole month from [folders on your computer](GUIDE.md#importing-from-folders)
+- Let [your own AI app](#plan-with-your-ai-app) write and schedule posts
+
+**Follow up**
+
 - [How each post did](GUIDE.md#how-your-posts-did): views, likes, comments, shares and saves, as each platform tells them
+- [Alerts on your phone](GUIDE.md#getting-alerts-on-your-phone) when a post fails or a login is about to end, and reminders to answer comments
 - A list of everything that went out, for Excel or Google Sheets
 
-**Safe**
+**Avoid mistakes**
 
-- Never sends a post again when it is unsure whether it went out. It asks you to look first
+- Tapal never sends a post again when it is unsure whether it went out. It asks you to look first
 - Nothing can be scheduled in the past, and a post more than an hour late is held back
-- Drafts save themselves, and Tapal asks before changes are lost
-- Warns when the same text already went out on a platform, or is planned there
-- [Alerts on your phone](GUIDE.md#getting-alerts-on-your-phone) when a post fails or a login is about to end, and reminders to answer comments
+- It warns you when the same text already went out on a platform, or is planned there
+- Drafts save themselves
 
-**Yours**
-
-- Your posts and files stay on your machine. No account with us, no tracking
-- Works on Windows, macOS and Linux, and on your phone, where you can [put it on the home screen](GUIDE.md#tapal-on-your-home-screen)
-- Light and dark mode
-- Backup and restore with one command
-- For one person, with one password
+It works on Windows, macOS and Linux, in light and dark mode, and [on your phone](GUIDE.md#tapal-on-your-home-screen). It is made for one person, with one password.
 
 ### What you can post where
 
@@ -80,70 +96,44 @@ For each platform, you make your own app there and give Tapal its keys. The [gui
 
 **YouTube, on time.** Tapal uploads your video as private up to an hour early, and makes it visible at the time you picked. [The guide](GUIDE.md#preparing-youtube) shows how to connect your channel.
 
-## Install it on your computer
+### Plan with your AI app
 
-You need no account with us and no domain. Any browser from 2023 or later works: Chrome or Edge 105, Firefox 121, or Safari 16.4 and newer. For a machine that is always on, see [Run it all the time](#run-it-all-the-time).
+Ask an AI app that you already use, in your own words: "Write three posts about our spring menu for next week, and schedule them at 9:00." Tapal is an **MCP server**, so it needs no AI key, and has no AI of its own.
 
-### Build it yourself
+| The app can | It cannot |
+|---|---|
+| See your posts and how they did | Delete posts, or post right away |
+| Write and change drafts | Reach your accounts, keys and settings |
+| Schedule and stop posts, at least 10 minutes ahead | Schedule YouTube videos: you press **Schedule** |
+| Add files, if it can run commands | Change anything but drafts, if you switch on **Only drafts** |
 
-This works today, on Windows, macOS and Linux. You need [Go](https://go.dev/dl/) 1.27.5 or newer, and [Git](https://git-scm.com/downloads).
+It is off until you open **Settings** and choose **Connect an AI app**. Apps that accept only an OAuth login do not work yet. [The guide](GUIDE.md#planning-with-an-ai-app) shows each step.
 
-```sh
-git clone https://github.com/bhupendpatil/tapal.git
-cd tapal
-go build .
-```
+## Install
 
-Then run `./tapal`, or `.\tapal.exe` on Windows. Choose a password, open <http://localhost:8080> and log in. Go on with [After that](#after-that).
+### Choose where it runs
 
-### Download it
+A post goes out only while Tapal is running. On a machine that is always on, you never have to think about that.
 
-**From the first release on.** Until then, the links for [Windows](#windows), [Mac](#mac) and [Linux](#linux) below lead nowhere. After that, this is the easiest way, and you need no other programs.
+| Where | Good if you | You need |
+|---|---|---|
+| [Your computer](#install-it-on-your-computer) | want to try it, or your computer is on when posts are due | Windows, macOS or Linux |
+| [Dokploy](#run-it-on-dokploy) | want Tapal at your own web address | A Dokploy server, and an address that leads to it |
+| [A server](#run-it-on-a-server) | want it at home, for example in Proxmox | Debian or Ubuntu |
 
-### Windows
+Any browser from 2023 or later works: Chrome or Edge 105, Firefox 121, or Safari 16.4 and newer.
 
-1. **Download** [tapal-windows-amd64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-windows-amd64.zip). Only for a computer with an ARM processor, such as a Snapdragon laptop, take [tapal-windows-arm64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-windows-arm64.zip).
-2. **Unpack it.** Right-click the zip and choose **Extract All**. Do not start Tapal from inside the zip. The new folder has a folder named `tapal` in it.
-3. **Move that `tapal` folder** to a place where it can stay, such as `C:\Users\<your name>`. Your posts will be kept in it. Do not use a folder that OneDrive syncs.
-4. **Double-click `tapal`** in that folder. Windows does not know Tapal, because it is not signed. If it shows a blue warning, choose **More info**, then **Run anyway**.
-5. **Choose a password** in the black window that opens, and press Enter.
-6. **Open <http://localhost:8080>** in your browser and log in.
+**Only ever run one copy** with the same accounts and posts. Two could send a post twice.
 
-If Windows blocks Tapal without a way to go on, **Smart App Control** is on. It cannot make an exception for one program. You can turn it off under **Windows Security**, **App & browser control**, but that lowers the protection of the whole computer. Running Tapal [on a server](#run-it-on-a-server) avoids this.
+### Install it on your computer
 
-### Mac
-
-1. **Download** [tapal-macos-arm64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-macos-arm64.zip) for a Mac with an Apple chip, or [tapal-macos-amd64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-macos-amd64.zip) for one with an Intel processor. The Apple menu, **About This Mac**, says which one you have.
-2. **Unpack it** with a double-click, if your browser has not done that already.
-3. **Move the `tapal` folder** that comes out to your home folder. In Finder, **Go**, **Home** opens it. Your posts will be kept in it. Do not use a folder that iCloud syncs.
-4. **Double-click `tapal`** in that folder. Your Mac says that it cannot check Tapal, because it is not registered with Apple. Choose **Done**, not **Move to Trash**.
-5. **Allow it.** Open **System Settings**, **Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour after step 4. Confirm it, with your Mac's password if it asks.
-6. **Choose a password** for Tapal in the window that opens, and press Enter.
-7. **Open <http://localhost:8080>** in your browser and log in.
-
-### Linux
-
-On a PC. For ARM, replace `amd64` with `arm64`.
-
-```sh
-cd ~
-curl -fLO https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-linux-amd64.tar.gz
-tar -xzf tapal-linux-amd64.tar.gz
-cd tapal
-./tapal
-```
-
-Choose a password, then open <http://localhost:8080> and log in.
-
-### After that
+Today, build it as in the [quick start](#quick-start). You need no account with us and no domain.
 
 - **Leave the window open.** Tapal runs in it. To stop Tapal, press `Ctrl+C` there. Your posts are kept.
 - **To start it again,** double-click `tapal` again, or run `./tapal`. Everything it keeps is in the `tapal` folder.
 - **Tapal has to be running when a post is due.** If your computer sleeps or is switched off at that time, the post waits. More than an hour late, it is marked as missed instead of being sent. For a schedule you can rely on, use a machine that is always on.
 
-**Next:** [make your first post](GUIDE.md#your-first-post-in-two-minutes).
-
-### Start it by itself
+#### Start it by itself
 
 Tapal then starts each time you log in to your computer. The computer still has to stay awake.
 
@@ -159,7 +149,56 @@ Tapal then starts each time you log in to your computer. The computer still has 
 2. Open **System Settings**, **General**, **Login Items & Extensions**.
 3. Use the add button below the list of items that open at login, and pick `tapal` in its folder.
 
-### Check a download
+#### Download it instead
+
+This is the easiest way, and needs no other programs, but it works only **from the first release on**. Until then, these links lead nowhere.
+
+<details>
+<summary><b>Windows</b></summary>
+
+1. **Download** [tapal-windows-amd64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-windows-amd64.zip). Only for a computer with an ARM processor, such as a Snapdragon laptop, take [tapal-windows-arm64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-windows-arm64.zip).
+2. **Unpack it.** Right-click the zip and choose **Extract All**. Do not start Tapal from inside the zip. The new folder has a folder named `tapal` in it.
+3. **Move that `tapal` folder** to a place where it can stay, such as `C:\Users\<your name>`. Your posts will be kept in it. Do not use a folder that OneDrive syncs.
+4. **Double-click `tapal`** in that folder. Windows does not know Tapal, because it is not signed. If it shows a blue warning, choose **More info**, then **Run anyway**.
+5. **Choose a password** in the black window that opens, and press Enter.
+6. **Open <http://localhost:8080>** in your browser and log in.
+
+If Windows blocks Tapal without a way to go on, **Smart App Control** is on. It cannot make an exception for one program. You can turn it off under **Windows Security**, **App & browser control**, but that lowers the protection of the whole computer. Running Tapal [on a server](#run-it-on-a-server) avoids this.
+
+</details>
+
+<details>
+<summary><b>Mac</b></summary>
+
+1. **Download** [tapal-macos-arm64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-macos-arm64.zip) for a Mac with an Apple chip, or [tapal-macos-amd64.zip](https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-macos-amd64.zip) for one with an Intel processor. The Apple menu, **About This Mac**, says which one you have.
+2. **Unpack it** with a double-click, if your browser has not done that already.
+3. **Move the `tapal` folder** that comes out to your home folder. In Finder, **Go**, **Home** opens it. Your posts will be kept in it. Do not use a folder that iCloud syncs.
+4. **Double-click `tapal`** in that folder. Your Mac says that it cannot check Tapal, because it is not registered with Apple. Choose **Done**, not **Move to Trash**.
+5. **Allow it.** Open **System Settings**, **Privacy & Security**, scroll down and choose **Open Anyway**. The button is there for about an hour after step 4. Confirm it, with your Mac's password if it asks.
+6. **Choose a password** for Tapal in the window that opens, and press Enter.
+7. **Open <http://localhost:8080>** in your browser and log in.
+
+</details>
+
+<details>
+<summary><b>Linux</b></summary>
+
+On a PC. For ARM, replace `amd64` with `arm64`.
+
+```sh
+cd ~
+curl -fLO https://github.com/bhupendpatil/tapal/releases/latest/download/tapal-linux-amd64.tar.gz
+tar -xzf tapal-linux-amd64.tar.gz
+cd tapal
+./tapal
+```
+
+Choose a password, then open <http://localhost:8080> and log in.
+
+</details>
+
+<details>
+<summary><b>Check a download</b></summary>
 
 Only if you want to be sure that a file is whole and the one that was published. Print its checksum:
 
@@ -169,21 +208,14 @@ Only if you want to be sure that a file is whole and the one that was published.
 
 Then open [checksums.txt](https://github.com/bhupendpatil/tapal/releases/latest/download/checksums.txt). The line with the name of your file has to show the same letters and digits. Capital letters make no difference.
 
-## Run it all the time
-
-A post goes out only while Tapal is running. On a machine that is always on, you never have to think about that.
-
-| | Good if you | You need |
-|---|---|---|
-| [Dokploy](#run-it-on-dokploy) | want Tapal at your own web address | A Dokploy server, and an address that leads to it |
-| [A server](#run-it-on-a-server) | want it at home, for example in Proxmox | Debian or Ubuntu |
+</details>
 
 ### Run it on Dokploy
 
 [Dokploy](https://dokploy.com) builds Tapal from `docker-compose.yml`. You need one address that leads to your Dokploy server, for example `tapal.example.com`.
 
 1. In a project, create a **Compose** service of the type **Docker Compose**, and choose this repository, or your own copy of it, with the branch `master` and the path `./docker-compose.yml`.
-2. Put your settings under **Environment**, as in [Make your own `.env`](#make-your-own-env). If there is a switch **Create .env file**, turn it on. These matter most:
+2. Put your settings under **Environment**, as in [Settings](#settings), with the keys of [your platforms](#connect-your-platforms). If there is a switch **Create .env file**, turn it on. These matter most:
    - `TAPAL_PASSWORD`: a long one, as the page is on the internet. No `$`, quotes or backslashes.
    - `TAPAL_MOCK`: `false` posts for real, `true` only practises. To change it later, give `TAPAL_DATA_DIR` another folder too, such as `./data-live`. It starts empty, so drafts and settings stay behind in the old one.
    - `TAPAL_BASE_URL=https://tapal.example.com`. Leave `TAPAL_MEDIA_URL` empty: Instagram and Threads then fetch your files under `/files` of the same address. Only what is being fetched right now is there, each under a long random name
@@ -197,6 +229,8 @@ A post goes out only while Tapal is running. On a machine that is always on, you
 **Space:** plan for the files of all posts that are still to come, plus the same again for each backup you leave there. Tapal deletes a file a day after every post with it has gone out.
 
 **Large videos:** if an upload stops after a minute, or a file over 100 MB is refused, [the guide](GUIDE.md#when-something-goes-wrong) says what to change.
+
+**Docker without Dokploy:** the compose file opens no port on the machine. Put your own proxy with HTTPS in front of the service `app`, port `8080`.
 
 ### Run it on a server
 
@@ -255,43 +289,44 @@ systemctl enable --now tapal
 
 **Keep it on your home network.** Do not open port 8080 to the internet: the connection is not encrypted. To reach Tapal from outside, use a private network such as Tailscale or WireGuard.
 
+## Connect your platforms
+
+For each platform, you make your own app there and give Tapal its keys. The guide goes through it step by step, and says what each one costs. You need only the platforms you use.
+
+| Platform | Lines in `.env` | Steps |
+|---|---|---|
+| Facebook Page and Instagram | `META_APP_ID`, `META_SYSTEM_USER_TOKEN` | [Facebook](GUIDE.md#preparing-facebook), then [Instagram](GUIDE.md#preparing-instagram) |
+| Threads | `THREADS_APP_ID`, `THREADS_APP_SECRET`. Also `THREADS_RESULTS=yes` to see how posts did, once your app has the permission for it | [Threads](GUIDE.md#preparing-threads) |
+| X, posted by Tapal | `X_CLIENT_ID`, `X_CLIENT_SECRET` | [X](GUIDE.md#preparing-x) |
+| X, posted by you | None, and it is free | [X](GUIDE.md#preparing-x) |
+| YouTube | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | [YouTube](GUIDE.md#preparing-youtube) |
+| LinkedIn profile | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | [LinkedIn](GUIDE.md#preparing-linkedin) |
+| LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET`, from a second app | [LinkedIn Page](GUIDE.md#preparing-a-linkedin-page) |
+
+Then:
+
+1. Set `TAPAL_MOCK=false` and `TAPAL_DATA_DIR=./data-live`, and restart Tapal. Your real posts are kept apart from the practice ones.
+2. Open **Accounts** in Tapal and connect each platform.
+3. Open **Settings** and choose **Check setup**. It tests your keys and logins.
+
+Instagram, and Threads with pictures, also need [a public address for files](GUIDE.md#a-public-address-for-files). On Dokploy, you already have it.
+
 ## Settings
 
-All settings are in one text file, `.env`. On your own computer, Tapal makes it for you.
+All settings are in one text file, `.env`. Everyone who runs Tapal has their own.
 
-### Make your own `.env`
+- **On your own computer,** Tapal makes the file when you choose your password.
+- **On Dokploy or another server,** start with these lines. Leave out the last one if your server has no `https://` address:
 
-`.env` holds your password and your keys. Everyone who runs Tapal has their own, and nobody gives you one.
-
-**On your own computer,** you do not have to make it. Start Tapal, choose a password, and Tapal writes `.env` with a new `TAPAL_SECRET_KEY` in it. Add the keys of your platforms later.
-
-**On Dokploy or another server,** make it once by hand:
-
-1. Copy these lines, and fill in your own password and address:
-
-   ```sh
-   TAPAL_PASSWORD=
-   TAPAL_MOCK=true
-   TAPAL_BASE_URL=https://tapal.example.com
-   ```
-
-   With `TAPAL_MOCK=true` you can try everything, and nothing is really posted. Leave out `TAPAL_BASE_URL` if your server has no `https://` address.
-2. To post for real, change to `TAPAL_MOCK=false`, add `TAPAL_DATA_DIR=./data-live`, and add the keys of the platforms you use. You need at least one:
-
-   | Platform | Lines to add | How to get them |
-   |---|---|---|
-   | Facebook and Instagram | `META_APP_ID=`, `META_SYSTEM_USER_TOKEN=` | [Guide](GUIDE.md#preparing-facebook) |
-   | Threads | `THREADS_APP_ID=`, `THREADS_APP_SECRET=` | [Guide](GUIDE.md#preparing-threads) |
-   | X | `X_CLIENT_ID=`, `X_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-x) |
-   | YouTube | `YOUTUBE_CLIENT_ID=`, `YOUTUBE_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-youtube) |
-   | LinkedIn profile | `LINKEDIN_CLIENT_ID=`, `LINKEDIN_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-linkedin) |
-   | LinkedIn Page | `LINKEDIN_PAGE_CLIENT_ID=`, `LINKEDIN_PAGE_CLIENT_SECRET=` | [Guide](GUIDE.md#preparing-a-linkedin-page) |
-
-3. Put the lines where your server reads them: on Dokploy under **Environment**, then deploy again. With the [server steps](#run-it-on-a-server) above, in `/etc/tapal.env`, then restart Tapal.
+  ```sh
+  TAPAL_PASSWORD=
+  TAPAL_MOCK=true
+  TAPAL_BASE_URL=https://tapal.example.com
+  ```
 
 ### Settings in `.env`
 
-`.env` is a text file in the `tapal` folder. Tapal makes it when you choose your password. To change it:
+`.env` is a text file in the `tapal` folder. To change it:
 
 - **Windows:** right-click it, choose **Open with** and pick **Notepad**.
 - **Mac:** Finder hides files that start with a dot. Open **Terminal** and run `open -e ~/tapal/.env`, if the folder is in your home folder.
@@ -300,7 +335,7 @@ All settings are in one text file, `.env`. On your own computer, Tapal makes it 
 
 Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with `Ctrl+C` and start it again, or run `systemctl restart tapal` on a server. Never share this file or add it to Git.
 
-**The basics**
+#### The basics
 
 | Name | What it does |
 |---|---|
@@ -310,7 +345,7 @@ Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with
 | `TAPAL_DATA_DIR` | Where posts and files are kept. Normally `./data` |
 | `TAPAL_SECRET_KEY` | Locks your platform logins. Tapal fills it in at the first start. If it is empty, Tapal uses a key of its own in `secret.key` in the data folder. Keep it with your backups: without it, you connect your accounts again |
 
-**Only if you need them**
+#### Only if you need them
 
 | Name | What it does |
 |---|---|
@@ -318,17 +353,7 @@ Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with
 | `TAPAL_MEDIA_URL`, `TAPAL_MEDIA_ADDR` | The public address where Instagram and Threads fetch your files, and where Tapal waits for it. Leave them as they are if the internet reaches Tapal itself at `TAPAL_BASE_URL`: that address is then used. Otherwise the [guide](GUIDE.md#a-public-address-for-files) shows how to make one |
 | `TAPAL_ALERT_URL` | Where Tapal sends a message when a post fails or a login ends. Empty is off. The [guide](GUIDE.md#getting-alerts-on-your-phone) shows how |
 
-**The keys of your platforms**
-
-| Name | What it does |
-|---|---|
-| `META_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
-| `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
-| `THREADS_RESULTS` | `yes` to see [how your Threads posts did](GUIDE.md#preparing-threads), once your app has the permission for it |
-| `X_CLIENT_ID`, `X_CLIENT_SECRET` | Keys of your own X app. X charges for each post. The [guide](GUIDE.md#preparing-x) shows how to get them |
-| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Keys of your own app at Google, for your YouTube channel. The [guide](GUIDE.md#preparing-youtube) shows how to get them |
-| `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |
-| `LINKEDIN_PAGE_CLIENT_ID`, `LINKEDIN_PAGE_CLIENT_SECRET` | Keys of a second LinkedIn app, for your company Page. LinkedIn [has to approve it](GUIDE.md#preparing-a-linkedin-page) |
+The keys of each platform are under [Connect your platforms](#connect-your-platforms). [.env.example](.env.example) has every line, ready to fill in.
 
 ### The secret key
 
@@ -412,6 +437,26 @@ systemctl restart tapal
 **On Dokploy,** make a backup, then choose **Deploy**. It builds the newest version, and your data stays.
 
 An older Tapal cannot open data from a newer one, so keep that backup until you are happy.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `tapal` | Starts Tapal |
+| `tapal version` | Prints the version |
+| `tapal key` | Prints a new line for `TAPAL_SECRET_KEY` |
+| `tapal backup my-backup.zip` | Saves your posts and files |
+| `tapal restore my-backup.zip` | Brings them back, with posts still to come as drafts. With `keep-schedule` at the end, they stay scheduled |
+
+## Security and privacy
+
+- **Your posts and files stay on your machine.** There is no account with us and no tracking. Tapal talks only to the platforms you connect, and to the address for alerts, if you set one.
+- **Logins of your platforms are encrypted** with the [secret key](#the-secret-key). The keys in `.env` are not, so never share that file or add it to Git.
+- **Everything needs your password,** except the login page, the guide, Tapal's own icons and scripts, and the files that a platform is fetching right now, each under a long random name.
+- **Your AI app has a key of its own,** which opens nothing else. **Settings** shows when it was last used, and you can replace it or turn it off at once. What the app reads goes to the company that runs it.
+- **On the internet, use HTTPS** and a long password. Without HTTPS, keep Tapal in your home network.
+
+**Found a security problem?** Please do not describe it in a public issue. Open an issue that only asks for a private way to report it.
 
 ## For developers
 
