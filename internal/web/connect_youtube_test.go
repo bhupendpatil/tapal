@@ -11,11 +11,15 @@ import (
 type fakeYouTube struct {
 	fakeX
 	revoked string
+	gone    bool
 }
 
 func (f *fakeYouTube) Revoke(_ context.Context, l post.Login) error {
 	f.revoked = l.Token
-	return errors.New("Google is not there") // Tapal forgets the login all the same
+	if f.gone {
+		return errors.New("Google is not there")
+	}
+	return nil
 }
 
 func TestConnectYouTube(t *testing.T) {
@@ -46,5 +50,13 @@ func TestConnectYouTube(t *testing.T) {
 	c.want(c.do("DELETE", "http://localhost:8080/connect/youtube", ""), 200, `"id":"yt"`)
 	if on, err := w.isConnected("yt"); err != nil || on || app.revoked != "hush-hush" {
 		t.Fatal("still connected, or not ended at Google:", on, err, app.revoked)
+	}
+	// Tapal forgets the login also without Google, and says what is left to do.
+	app.gone = true
+	c.want(c.do("POST", "http://localhost:8080/connect/youtube", ""), 200, "x.example")
+	c.do("GET", "http://localhost:8080/connect/youtube?code=good&state="+w.try.state, "")
+	c.want(c.do("DELETE", "http://localhost:8080/connect/youtube", ""), 400, "Google did not confirm it")
+	if on, err := w.isConnected("yt"); err != nil || on {
+		t.Fatal("still connected:", on, err)
 	}
 }

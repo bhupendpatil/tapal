@@ -57,10 +57,10 @@ const (
 const space = `\s\v\p{Z}\x{FEFF}`
 
 var (
-	linkPattern = regexp.MustCompile(`(?i)(?:https?://|\bwww\.)[^` + space + `]*[^` + space + `.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu)\b(?:/[^` + space + `]*[^` + space + `.,!?;:)'"])?`)
+	linkPattern = regexp.MustCompile(`(?i)(?:https?://|\bwww\.)[^` + space + `]*[^` + space + `.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu|xyz|online|store|site|tech|blog|link|tv|gg|ly|be|de|fr|es|nl|ca|au)\b(?:/[^` + space + `]*[^` + space + `.,!?;:)'"])?`)
 	emoji       = `[\x{1F000}-\x{1FAFF}\x{2300}-\x{23FF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}](?:\x{FE0F}|[\x{1F3FB}-\x{1F3FF}])?`
 	// One picture on screen, such as a family or a flag, is several characters long.
-	emojiPattern = regexp.MustCompile(`[\x{1F1E6}-\x{1F1FF}]{2}|[0-9#*]\x{FE0F}?\x{20E3}|` + emoji + `[\x{E0020}-\x{E007F}]*(?:\x{200D}` + emoji + `)*|[\x{203C}-\x{3299}]\x{FE0F}`)
+	emojiPattern = regexp.MustCompile(`[\x{1F1E6}-\x{1F1FF}]{2}|[0-9#*]\x{FE0F}?\x{20E3}|` + emoji + `[\x{E0020}-\x{E007F}]*(?:\x{200D}` + emoji + `)*|[\x{A9}\x{AE}\x{203C}-\x{3299}]\x{FE0F}`)
 	hashtag      = regexp.MustCompile(`#[\p{L}\p{M}\p{N}_]+`)
 	mention      = regexp.MustCompile(`@[\p{L}\p{N}_.]+`)
 	cashtag      = regexp.MustCompile(`\$[A-Za-z]{1,6}\b`)
@@ -129,6 +129,8 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "Instagram takes at most 20 @ mentions."
 	case platform == "th" && distinct(linkPattern.FindAllString(text, -1)) > 5:
 		return "Threads takes at most 5 links."
+	case platform == "th" && distinct(linkPattern.FindAllString(p.Comment, -1)) > 5:
+		return "Threads takes at most 5 links in the first reply."
 	case platform == "th" && strings.ContainsAny(p.Options.Topic, ".&"):
 		return "A Threads topic cannot contain a full stop or &."
 	case platform == "th" && p.Options.Replies == "verified":
@@ -137,8 +139,6 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "X cannot limit replies to your followers. Choose someone else who can reply, or give X its own version."
 	case (platform == "th" || platform == "x") && !slices.Contains([]string{"", "following", "mentioned", "followers", "verified"}, p.Options.Replies):
 		return "Choose again who can reply on " + l.Name + "."
-	case platform == "x" && distinct(cashtag.FindAllString(text, -1)) > 1:
-		return "X takes at most one cashtag, such as $ABC."
 	}
 
 	count := map[string]int{}
@@ -253,6 +253,9 @@ func clock(d time.Duration) string {
 	s := int((d + time.Second - 1) / time.Second) // rounded up, so 90.2 seconds never reads as 1:30
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
+
+// Cashtags counts names of stocks. X limits them only for apps, not for people who post by hand.
+func Cashtags(text string) int { return distinct(cashtag.FindAllString(text, -1)) }
 
 func distinct(all []string) int {
 	slices.Sort(all)

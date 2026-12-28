@@ -6,6 +6,14 @@ Researched 2026-12-22. Written for the Go client.
 
 Every fact ends with its source key; the URLs are in section 10. For the `/documentation/` pages, adding `.md` to the URL gives clean Markdown, which is what I read.
 
+## Read again 2026-12-28
+
+- [C] A video that Facebook refuses can keep `video_status: processing` and carry `processing_phase.error.message`. `upload_failed` and `expired` are states too.
+- [C] From v27.0, `POST /{page-post-id}` takes `is_ai_generated`. Tapal does this after a normal post. [U] Whether it works for normal videos and photo Stories, so it is not offered there.
+- [U] `GET /{page}/videos`: one page lists it, another says it cannot be read. Tapal tries it, then looks in `/feed`.
+- [C] Meta advises system user tokens that end after 60 days. Refreshing them needs the app secret, which Tapal does not ask for.
+- [C] v21, v22 and v23 end in 2027. v27.0 has no end date yet.
+
 ## Read again 2026-12-24, for the setup steps in the guide
 
 All `C` unless marked.

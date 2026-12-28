@@ -13,14 +13,14 @@ func TestXCost(t *testing.T) {
 	}
 	var cases []struct {
 		Text, Reply string
-		Alts        int
+		Files, Alts int
 		Cost        int64
 	}
 	if err := json.Unmarshal(data, &cases); err != nil || len(cases) < 10 {
 		t.Fatal(err)
 	}
 	for _, c := range cases {
-		if got := XCost(c.Text, c.Reply, c.Alts); got != c.Cost {
+		if got := XCost(c.Text, c.Reply, c.Files, c.Alts); got != c.Cost {
 			t.Errorf("%+v: %d", c, got)
 		}
 	}

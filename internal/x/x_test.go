@@ -426,22 +426,22 @@ func TestPosts(t *testing.T) {
 		`[{"made_with_ai":true,"paid_partnership":true,"reply_settings":"mentionedUsers","text":"All"}]`)
 	goes(&post.Post{Text: "F", Options: post.Options{Replies: "following"}}, 15_000, `[{"reply_settings":"following","text":"F"}]`)
 	goes(&post.Post{Text: "V", Options: post.Options{Replies: "verified"}}, 15_000, `[{"reply_settings":"verified","text":"V"}]`)
-	goes(&post.Post{Text: "Two", Media: []int64{png, webp}, Alt: map[int64]string{webp: "A kettle"}}, 20_000,
+	goes(&post.Post{Text: "Two", Media: []int64{png, webp}, Alt: map[int64]string{webp: "A kettle"}}, 50_000,
 		`[{"media":{"media_ids":["501","502"]},"text":"Two"}]`, "image/png tweet_image", "image/jpeg tweet_image")
 	if fmt.Sprint(r.f.alts) != "[map[id:502 metadata:map[alt_text:map[text:A kettle]]]]" {
 		t.Error(r.f.alts)
 	}
-	goes(&post.Post{Media: []int64{moving}, Alt: map[int64]string{moving: "Steam"}}, 20_000, `[{"media":{"media_ids":["501"]}}]`, "image/gif tweet_gif")
+	goes(&post.Post{Media: []int64{moving}, Alt: map[int64]string{moving: "Steam"}}, 35_000, `[{"media":{"media_ids":["501"]}}]`, "image/gif tweet_gif")
 	if len(r.f.alts) != 1 {
 		t.Error(r.f.alts)
 	}
 	r.waits, r.f.statuses = nil, []string{`{"state":"pending","check_after_secs":5}`, `{"state":"in_progress","check_after_secs":900}`, `{"state":"succeeded"}`}
-	goes(&post.Post{Text: "Film", Media: []int64{film}, Alt: map[int64]string{film: "Never sent"}}, 15_000, `[{"media":{"media_ids":["501"]},"text":"Film"}]`, "video/mp4 tweet_video")
+	goes(&post.Post{Text: "Film", Media: []int64{film}, Alt: map[int64]string{film: "Never sent"}}, 30_000, `[{"media":{"media_ids":["501"]},"text":"Film"}]`, "video/mp4 tweet_video")
 	if len(r.f.alts) != 0 || fmt.Sprint(r.waits) != "[5s 1m0s]" {
 		t.Error(r.f.alts, r.waits)
 	}
 	r.f.statuses = []string{`{"state":"succeeded"}`}
-	goes(&post.Post{Media: []int64{mov}}, 15_000, `[{"media":{"media_ids":["501"]}}]`, "video/quicktime tweet_video")
+	goes(&post.Post{Media: []int64{mov}}, 30_000, `[{"media":{"media_ids":["501"]}}]`, "video/quicktime tweet_video")
 
 	// A part of a chain replies to the one before it.
 	r.f.posts = nil
@@ -451,7 +451,7 @@ func TestPosts(t *testing.T) {
 	}
 
 	// X may refuse the description of a GIF. The post goes out without it, and without its charge.
-	total += 15_000
+	total += 30_000
 	r.f.fail["POST /2/media/metadata"] = func() (int, string) { return 400, `{"detail":"not for GIFs"}` }
 	res := r.Goes("x", &post.Post{Media: []int64{moving}, Alt: map[int64]string{moving: "Steam"}})
 	if res.Status != store.Published || !strings.Contains(res.Error, "description of the GIF") {
@@ -459,6 +459,7 @@ func TestPosts(t *testing.T) {
 	}
 	total += 15_000
 	r.spent(total)
+	total += 15_000 // its upload
 	if res := r.Goes("x", &post.Post{Media: []int64{png}, Alt: map[int64]string{png: "A kettle"}}); res.Status != store.Failed {
 		t.Errorf("a picture without its description: %+v", res)
 	}
@@ -506,9 +507,9 @@ func TestTryingAgain(t *testing.T) {
 		status     int
 		alts, cost int64
 	}{
-		"upload":      {"POST /2/media/upload/502/finalize", 503, 2, 25_000},
-		"description": {"POST /2/media/metadata", 503, 2, 30_000}, // the first may have been charged
-		"limit":       {"POST /2/media/metadata", 429, 2, 25_000},
+		"upload":      {"POST /2/media/upload/502/finalize", 503, 2, 70_000},
+		"description": {"POST /2/media/metadata", 503, 2, 60_000}, // the first may have been charged
+		"limit":       {"POST /2/media/metadata", 429, 2, 55_000},
 	} {
 		r := newRig(t)
 		a, b := r.Media("a.png", "image", pictures.PngFile(20, 20)), r.Media("b.png", "image", pictures.PngFile(30, 20))
@@ -646,7 +647,8 @@ func TestProblems(t *testing.T) {
 		if got.Status != c.want || !strings.Contains(got.Error, c.says) || strings.Contains(got.Error, "A0") {
 			t.Errorf("%d %s: %+v", c.status, c.answer, got)
 		}
-		r.spent(c.cost)
+		const file = 15_000 // was uploaded in every case
+		r.spent(file + c.cost)
 		r.f.listed = `{}`
 		for range 19 {
 			r.Clock = r.Clock.Add(time.Minute)
@@ -670,7 +672,7 @@ func TestProblems(t *testing.T) {
 				t.Errorf("after the time that X named: %+v", got)
 			}
 		}
-		r.spent(map[bool]int64{true: 15_000, false: c.cost}[c.want == store.Scheduled])
+		r.spent(file + map[bool]int64{true: 15_000, false: c.cost}[c.want == store.Scheduled])
 	}
 	if !strings.Contains(logged.String(), "req-1") {
 		t.Error("the request id is not in the log")
@@ -830,9 +832,9 @@ func TestRefusedReply(t *testing.T) {
 func TestNewMonth(t *testing.T) {
 	r := newRig(t)
 	r.Must(r.Store.SaveSettings("UTC", nil))
-	r.Must(r.Store.SetCap(20_000))
+	r.Must(r.Store.SetCap(35_000))
 	r.Clock = time.Date(2026, 12, 31, 23, 20, 0, 0, time.UTC)
-	_, err := r.Store.Spend("post", 1, 20_000, r.Clock)
+	_, err := r.Store.Spend("post", 1, 35_000, r.Clock)
 	r.Must(err)
 	a := r.Media("a.png", "image", pictures.PngFile(20, 20))
 	p := &post.Post{Text: "Hi", Media: []int64{a}, Alt: map[int64]string{a: "A"}, Acc: []string{"x"}, Date: time.Date(2027, 1, 1, 0, 10, 0, 0, time.UTC)}
@@ -841,16 +843,16 @@ func TestNewMonth(t *testing.T) {
 	if got := r.Target("x", p.ID); got.Status != store.Scheduled || r.f.count("POST /2/media/metadata") != 0 {
 		t.Fatalf("%+v", got)
 	}
-	r.spent(20_000)
+	r.spent(35_000)
 	r.Clock = p.Date.Add(time.Second)
 	r.Tick()
 	r.Tick()
 	if got := r.Target("x", p.ID); got.Status != store.Published || r.f.count("POST /2/media/upload/initialize") != 1 {
 		t.Errorf("%+v %v", got, r.f.calls)
 	}
-	r.spent(20_000)
+	r.spent(35_000)
 
-	r.Must(r.Store.SetCap(49_999)) // enough for a post, but not with its reply
+	r.Must(r.Store.SetCap(64_999)) // enough for a post, but not with its reply
 	if got := r.Goes("x", &post.Post{Text: "Tea", Comment: "Cake"}); got.Status != store.Failed || !strings.Contains(got.Error, "limit") {
 		t.Errorf("%+v", got)
 	}

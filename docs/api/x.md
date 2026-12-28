@@ -34,6 +34,16 @@ Source keys
 - APPS https://docs.x.com/fundamentals/developer-apps
 - GUIDE https://docs.x.com/developer-guidelines
 
+## Read again 2026-12-28
+
+FORUM is devcommunity.x.com, posts by X staff.
+
+- [FORUM 278237] Replies in your own threads succeed. The reference still leaves this out.
+- [FORUM 257909, 257250] Apps may @mention only people who are already part of the conversation.
+- [C] The limit of one cashtag holds for self-serve API customers only, not for posting by hand.
+- [U] `GET /2/users/{id}/tweets`: the fields page says `tweet.fields`, the OpenAPI file only `post.fields`. Tapal sends the first. If X refuses it, the post stays on "Check this".
+- [C] OAuth 1.0a ends on 2027-03-31. Tapal uses OAuth 2.0.
+
 ## 1. Login
 
 - **OAuth 2.0 with PKCE is the only choice.** OAuth 1.0a is disabled for new apps and retires for old ones on 2027-03-31. [C] APPS, EXCH
@@ -165,10 +175,10 @@ Prepaid credits, no subscription and no minimum. X says prices can change and th
 | Own posts, `GET /2/users/{id}/tweets` | $0.001 per post returned, only if the logged-in user **owns the developer app**; otherwise $0.005 |
 | One post, `GET /2/tweets/{id}` | $0.005 |
 | User lookup | $0.010 per user; `/2/users/me` is not on the reduced-price list |
-| Media upload, append, finalize, status | **Not on the price list.** Probably free, [U] |
+| Media upload, append, finalize, status | **Not on the price list.** X staff in the developer forum: one charge for each file, at finalize, not for appends or status (/t/274646, 2026-08-31); still being checked on 2026-10-27 (/t/279445). Tapal counts $0.015 for each |
 | `/2/usage/*` | Not on the price list, [U] |
 
-- Worked examples: text $0.015; 4 photos with alt text $0.035; 5-part thread $0.075; same thread with a link in one part $0.260.
+- Worked examples: text $0.015; 4 photos with alt text $0.095; 5-part thread $0.075; same thread with a link in one part $0.260.
 - What counts as a URL is **not defined** (x.com links, bare domains). Estimate $0.20 for anything twitter-text sees as a URL. [I]
 - "Only successful responses that return data are billed." [C] BILL
 - Repeat reads of the same item in one UTC day are normally charged once (soft guarantee). [C]

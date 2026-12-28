@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"cmp"
 	"context"
 	"crypto/cipher"
 	"encoding/json"
@@ -195,7 +196,7 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 			return post.Receipt{}, post.Rejected{Reason: "The files were uploaded for another Page. Open this post and schedule it again."}
 		}
 	}
-	page, story := "/"+login.ID, j.Options.Kind == "story"
+	page, story, label := "/"+login.ID, j.Options.Kind == "story", false
 	var got struct {
 		ID      string
 		Post    json.RawMessage `json:"post_id"` // a number for Stories, though ids are text elsewhere
@@ -227,6 +228,7 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 			q.Set(fmt.Sprintf("attached_media[%d]", i), `{"media_fbid":"`+id+`"}`)
 		}
 		err = p.call(ctx, login, "POST", page+"/feed", q, &got)
+		label = j.Options.AI
 	}
 	if err != nil {
 		return post.Receipt{}, post.SendError("Facebook", err)
@@ -247,6 +249,17 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 		}
 	}
 	out := receipt(j, id)
+	if label { // Facebook takes it only on a post that is there already
+		var done struct{}
+		err := errors.New("the post has no id")
+		if out.ID != "" {
+			err = p.call(ctx, login, "POST", "/"+id, url.Values{"is_ai_generated": {"true"}}, &done)
+		}
+		if err != nil {
+			log.Printf("the post is out, but without its AI label: %v", err)
+			out.Warning = "Facebook did not take the AI label. You can add it to the post on Facebook."
+		}
+	}
 	if have.Video != "" && j.CoverFile != "" {
 		// The Reel is out, so a cover that fails must not make it look unsent.
 		var done struct{}
@@ -271,19 +284,36 @@ func receipt(j post.Job, id string) post.Receipt {
 }
 
 type videoStatus struct {
-	Video      string                  `json:"video_status"`
-	Processing struct{ Status string } `json:"processing_phase"`
+	Video      string `json:"video_status"`
+	Uploading  phase  `json:"uploading_phase"`
+	Processing phase  `json:"processing_phase"`
 	Publishing struct {
-		Status  string
+		phase
 		Publish string `json:"publish_status"`
 	} `json:"publishing_phase"`
 }
 
+type phase struct {
+	Status string
+	Error  struct{ Message string }
+}
+
+// broken: Facebook can give a reason while the status still says that it is working on it.
+func (s phase) broken() bool { return s.Status == "error" || s.Error.Message != "" }
+
 func (s videoStatus) out() bool {
-	return s.Publishing.Status == "published" || s.Publishing.Publish == "published"
+	return s.Publishing.Status == "published" || s.Publishing.Publish == "published" && s.Publishing.Status != "not_started"
 }
 func (s videoStatus) failed() bool {
-	return s.Video == "error" || s.Processing.Status == "error" || s.Publishing.Status == "error"
+	return slices.Contains([]string{"error", "upload_failed", "expired"}, s.Video) || s.Uploading.broken() || s.Processing.broken() || s.Publishing.broken()
+}
+
+func (s videoStatus) refused() post.Rejected {
+	why := cmp.Or(s.Processing.Error.Message, s.Publishing.Error.Message, s.Uploading.Error.Message)
+	if why == "" {
+		why = "Save it as an MP4 with H.264 and try again."
+	}
+	return post.Rejected{Reason: "Facebook could not use this video. " + why}
 }
 
 func (p Publisher) status(ctx context.Context, login post.Login, id string) (videoStatus, error) {
@@ -308,7 +338,7 @@ func (p Publisher) settle(ctx context.Context, login post.Login, id string) erro
 		case err != nil: // it was accepted, so not being able to look changes nothing
 			log.Printf("looking at a Facebook video: %v", err)
 		case s.failed():
-			return post.Rejected{Reason: "Facebook could not process this video. Save it as an MP4 with H.264 and try again."}
+			return s.refused()
 		case s.out(), s.Video == "ready":
 			return nil
 		}
@@ -369,7 +399,15 @@ func (p Publisher) Check(ctx context.Context, j post.Job) (post.Receipt, error) 
 		list, words = "/videos", "description"
 	}
 	var got struct{ Data []map[string]any }
-	if err := p.call(ctx, login, "GET", "/"+login.ID+list, url.Values{"fields": {"id,created_time," + words}, "limit": {"25"}}, &got); err != nil {
+	look := func() error {
+		return p.call(ctx, login, "GET", "/"+login.ID+list, url.Values{"fields": {"id,created_time," + words}, "limit": {"25"}}, &got)
+	}
+	err = look()
+	if have.Handle != "" && errors.As(err, new(refused)) { // Meta's pages disagree on whether videos can be listed
+		list, words = "/feed", "message"
+		err = look()
+	}
+	if err != nil {
 		return post.Receipt{}, err
 	}
 	for _, q := range got.Data {

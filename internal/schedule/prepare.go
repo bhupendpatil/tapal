@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/bhupendpatil/tapal/internal/media"
@@ -126,12 +127,14 @@ func (s *Scheduler) addFiles(job *post.Job, withMedia bool) (remove func(), err 
 		path := f.Path
 		if f.Kind == "image" {
 			ok, err := l.Fits(f)
-			if i == len(files) && l.Name == "LinkedIn" && f.Ext != ".jpg" {
-				ok = false // for a cover, LinkedIn documents nothing but a JPEG
+			most := l.ImageSize
+			if i == len(files) && strings.HasPrefix(l.Name, "LinkedIn") {
+				most = 2 * media.Mb // LinkedIn's limit for a cover
+				ok = ok && f.Ext == ".jpg" && f.Size <= most
 			}
 			if err == nil && !ok {
 				var data []byte
-				if data, _, err = media.ToJPEG(f.Path, l.ImageSize); err == nil {
+				if data, _, err = media.ToJPEG(f.Path, most); err == nil {
 					path = filepath.Join(dir, fmt.Sprintf("%d.jpg", i+1))
 					err = os.WriteFile(path, data, 0o600)
 				}

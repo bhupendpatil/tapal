@@ -46,9 +46,9 @@ type upload struct {
 	Ready   bool   `json:"ready"`
 }
 
-// status is sent whole each time: YouTube turns off what is left out.
-func status(o post.Options, seen string) map[string]any {
-	return map[string]any{"privacyStatus": seen, "selfDeclaredMadeForKids": o.Kids, "containsSyntheticMedia": o.AI, "embeddable": true, "publicStatsViewable": true, "license": "youtube"}
+// status has what YouTube resets if it is left out. It keeps the answers about children and AI by itself.
+func status(seen string) map[string]any {
+	return map[string]any{"privacyStatus": seen, "embeddable": true, "publicStatsViewable": true, "license": "youtube"}
 }
 
 func seenBy(o post.Options) string { return cmp.Or(o.Visible, "public") }
@@ -105,10 +105,14 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 	if have.Ready {
 		return nil
 	}
-	if err := p.processed(ctx, have.ID); err != nil {
+	done, err := p.processed(ctx, have.ID)
+	if err != nil {
 		return err
 	}
 	if j.CoverFile != "" {
+		if left := time.Until(j.Due); !done && left > 0 { // a Short can lose a cover that comes earlier
+			return post.RetryLater{Reason: "YouTube is still working on this video.", After: min(left, 5*time.Minute)}
+		}
 		var no post.Rejected
 		err := p.cover(ctx, have.ID, j.CoverFile)
 		left := time.Until(j.Due)
@@ -116,11 +120,13 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 		case ctx.Err() != nil:
 			return ctx.Err()
 		case errors.As(err, &no):
-			have.Cover = "The video is out, but YouTube did not take its cover. Only channels with a confirmed phone number can have one: see youtube.com/verify. You can add it in YouTube Studio. (" + no.Reason + ")"
+			have.Cover = "The video is out, but YouTube did not take its cover. Often the channel still needs a confirmed phone number: see youtube.com/verify. You can add the cover in YouTube Studio. (" + no.Reason + ")"
 		case err != nil && left > 0:
 			return post.RetryLater{Reason: "YouTube did not take the cover yet.", After: min(left, 5*time.Minute)}
 		case err != nil: // the video matters more than its cover
 			have.Cover = "The video is out, but its cover could not be added in time. You can add it in YouTube Studio."
+		case !done:
+			have.Cover = "The video is out, but YouTube was still working on it when the cover came, so the cover may be missing. You can add it in YouTube Studio."
 		}
 	}
 	have.Ready = true
@@ -133,9 +139,11 @@ func (p Publisher) begin(ctx context.Context, j post.Job) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	about := status("private")
+	about["selfDeclaredMadeForKids"], about["containsSyntheticMedia"] = j.Options.Kids, j.Options.AI
 	body, err := json.Marshal(map[string]any{
 		"snippet":                     map[string]any{"title": strings.TrimSpace(j.Options.Title), "description": j.Text},
-		"status":                      status(j.Options, "private"),
+		"status":                      about,
 		"paidProductPlacementDetails": map[string]any{"hasPaidProductPlacement": j.Options.Paid},
 	})
 	if err != nil {
@@ -274,45 +282,49 @@ func (p Publisher) look(ctx context.Context, id, parts string) (*video, error) {
 }
 
 var whyNot = map[string]string{
-	"length":        "It is too long for your channel. Videos over 15 minutes need a confirmed phone number: see youtube.com/verify.",
-	"duplicate":     "It is already on YouTube.",
-	"copyright":     "It has a copyright problem.",
-	"claim":         "Someone claims a part of it.",
-	"trademark":     "It has a trademark problem.",
-	"termsOfUse":    "It breaks YouTube's terms.",
-	"codec":         "YouTube cannot read this kind of video. Save it as an MP4 with H.264.",
-	"conversion":    "YouTube could not convert it. Save it as an MP4 with H.264.",
-	"invalidFile":   "YouTube cannot read this file. Save it as an MP4 with H.264.",
-	"emptyFile":     "The file is empty.",
-	"tooSmall":      "The file is too small.",
-	"uploadAborted": "The upload was cut off.",
+	"length":                   "It is too long for your channel. Videos over 15 minutes need a confirmed phone number: see youtube.com/verify.",
+	"duplicate":                "It is already on YouTube.",
+	"copyright":                "It has a copyright problem.",
+	"claim":                    "Someone claims a part of it.",
+	"trademark":                "It has a trademark problem.",
+	"termsOfUse":               "It breaks YouTube's terms.",
+	"codec":                    "YouTube cannot read this kind of video. Save it as an MP4 with H.264.",
+	"conversion":               "YouTube could not convert it. Save it as an MP4 with H.264.",
+	"invalidFile":              "YouTube cannot read this file. Save it as an MP4 with H.264.",
+	"emptyFile":                "The file is empty.",
+	"tooSmall":                 "The file is too small.",
+	"uploadAborted":            "The upload was cut off.",
+	"inappropriate":            "It says that the video is not appropriate.",
+	"legal":                    "It has a legal problem.",
+	"uploaderAccountSuspended": "Your channel is suspended.",
+	"uploaderAccountClosed":    "Your channel is closed.",
 }
 
-// processed waits until YouTube is done with the video. A very long one takes longer than that, and may go out before all sizes of it are there.
-func (p Publisher) processed(ctx context.Context, id string) error {
+// processed waits until YouTube is done with the video, and tells whether it is. A very long one takes longer than that, and may go out before all sizes of it are there.
+func (p Publisher) processed(ctx context.Context, id string) (bool, error) {
 	pause := 5 * time.Second
 	for range 20 {
 		if err := p.wait(ctx, pause); err != nil {
-			return err
+			return false, err
 		}
 		pause = min(2*pause, time.Minute)
 		v, err := p.look(ctx, id, "status,processingDetails")
 		if err != nil {
-			return err
+			return false, err
 		}
 		if v == nil {
 			continue // it can take a moment to show up
 		}
 		if v.gone() {
-			return v.refused()
+			return false, v.refused()
 		}
 		if s := v.Details.ProcessingStatus; s == "succeeded" || s == "" && v.Status.UploadStatus == "processed" {
-			return nil
+			return true, nil
 		} else if s == "failed" || s == "terminated" {
-			return post.Rejected{Reason: "YouTube could not process this video. Save it as an MP4 with H.264, then try again."}
+			return false, post.Rejected{Reason: "YouTube could not process this video. Save it as an MP4 with H.264, then try again."}
 		}
 	}
-	return nil
+	return false, nil
 }
 
 func (p Publisher) cover(ctx context.Context, id, path string) error {
@@ -349,7 +361,7 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 	if err != nil {
 		return post.Receipt{}, err
 	}
-	body, err := json.Marshal(map[string]any{"id": have.ID, "status": status(j.Options, seenBy(j.Options))})
+	body, err := json.Marshal(map[string]any{"id": have.ID, "status": status(seenBy(j.Options))})
 	if err != nil {
 		return post.Receipt{}, unsent(err)
 	}

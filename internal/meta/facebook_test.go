@@ -96,7 +96,7 @@ func (f *fakeFacebook) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			return
 		}
 		fmt.Fprint(rw, `{"success":true,"post_id":1234}`)
-	case "POST /up/300", "POST /300/thumbnails":
+	case "POST /up/300", "POST /300/thumbnails", "POST /5_100":
 		fmt.Fprint(rw, `{"success":true}`)
 	case "POST /77/uploads":
 		fmt.Fprint(rw, `{"id":"upload:abc"}`)
@@ -237,8 +237,20 @@ func TestFacebookPosts(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 
-	f.status = []string{broken}
-	if got := r.Goes("fb", &post.Post{Text: "Bad film", Media: []int64{film}, Options: post.Options{Kind: "reel"}}); got.Status != store.Failed || !strings.Contains(got.Error, "could not process") {
+	// Facebook can say "processing" and give an error all the same.
+	for status, says := range map[string]string{broken: "H.264",
+		`{"video_status":"upload_failed"}`: "H.264",
+		`{"video_status":"processing","uploading_phase":{"status":"complete"},"processing_phase":{"status":"not_started","error":{"message":"Resolution too low."}},"publishing_phase":{"status":"not_started"}}`: "Resolution too low."} {
+		f.status = []string{status}
+		if got := r.Goes("fb", &post.Post{Text: "Bad film", Media: []int64{film}, Options: post.Options{Kind: "reel"}}); got.Status != store.Failed || !strings.Contains(got.Error, "could not use this video") || !strings.Contains(got.Error, says) {
+			t.Fatalf("%s: %+v", status, got)
+		}
+	}
+
+	goes(&post.Post{Text: "AI", Media: []int64{a}, Options: post.Options{AI: true}}, "https://www.facebook.com/5_100")
+	is("POST /5_100", map[string]string{"is_ai_generated": "true"})
+	f.on("/5_100", 400, `{"error":{"code":100,"message":"no"}}`)
+	if got := r.Goes("fb", &post.Post{Text: "AI", Options: post.Options{AI: true}}); got.Status != store.Published || !strings.Contains(got.Error, "AI label") {
 		t.Fatalf("%+v", got)
 	}
 }

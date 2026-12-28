@@ -40,6 +40,12 @@ Source keys (official pages; add `.md` for raw markdown; index: https://develope
 | GERR | https://developers.facebook.com/docs/graph-api/guides/error-handling |
 | IGERR | https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/error-codes |
 
+## Read again 2026-12-28
+
+- [C] More than 5 links stop a reply too, not only a post.
+- [C] Publishing a container again returns the post it has become. If that is refused, the post is out all the same.
+- [C] The newest entry in the changelog is of 18 August 2026. Sections 7 and 9 are from before Tapal was built.
+
 ## Read again 2026-12-24
 
 - [C] **"Starting March 22, 2027, only public 18+ profiles will be able to use the Threads API."** OVER. Not in the changelog. What happens to a private profile that is already connected is not said.

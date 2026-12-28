@@ -147,7 +147,12 @@ func (a *App) Revoke(ctx context.Context, login post.Login) error {
 	a.forget()
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	return a.do(ctx, "POST", a.Token+"/revoke", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, strings.NewReader(url.Values{"token": {login.Token}}.Encode()), nil)
+	err := a.do(ctx, "POST", a.Token+"/revoke", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, strings.NewReader(url.Values{"token": {login.Token}}.Encode()), nil)
+	var no answered
+	if errors.As(err, &no) && no.kind == "invalid_token" { // it is over already
+		return nil
+	}
+	return err
 }
 
 func (a *App) forget() {
@@ -233,6 +238,8 @@ func (e answered) Unwrap() error {
 		return post.Rejected{Reason: "This Google account has no YouTube channel. Make one on YouTube first."}
 	case "insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT":
 		return post.Rejected{Reason: "Google did not give Tapal every permission. Connect YouTube again in Accounts, and allow everything it asks for."}
+	case "processingFailure":
+		return post.RetryLater{Reason: "YouTube had trouble of its own.", After: 2 * time.Minute}
 	case "commentsDisabled":
 		return post.Rejected{Reason: "Comments are turned off for this video."}
 	case "forbiddenPrivacySetting":

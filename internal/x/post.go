@@ -90,6 +90,9 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 		if i < len(have.Files) && have.Files[i].Ends.After(needed.Add(margin)) {
 			files[i] = have.Files[i]
 		}
+		if files[i].ID == "" {
+			cost += media.XFile
+		}
 		if types[filepath.Ext(path)][1] != "tweet_video" { // X has no descriptions for videos
 			alts[i] = strings.TrimSpace(j.Alt[j.Media[i]])
 		}
@@ -114,7 +117,7 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 	for i, path := range j.Files {
 		f := &files[i]
 		if f.ID == "" {
-			if *f, err = p.upload(ctx, login.ID, path); err != nil {
+			if *f, err = p.upload(ctx, login.ID, j, path); err != nil {
 				return err
 			}
 			if err := keep(); err != nil {
@@ -187,7 +190,7 @@ var isJSON = http.Header{"Content-Type": {"application/json"}}
 
 // upload sends one file, a chunk at a time.
 // shortcut: a file that is cut off starts again from its first chunk; keep the finished chunks if large videos fail often
-func (p Publisher) upload(ctx context.Context, id, path string) (file, error) {
+func (p Publisher) upload(ctx context.Context, id string, j post.Job, path string) (done file, err error) {
 	kind, ok := types[filepath.Ext(path)]
 	if !ok {
 		return file{}, post.Rejected{Reason: "X does not take " + filepath.Ext(path) + " files."}
@@ -205,6 +208,15 @@ func (p Publisher) upload(ctx context.Context, id, path string) (file, error) {
 	if err != nil {
 		return file{}, err
 	}
+	undo, err := p.spend("file", j, media.XFile)
+	if err != nil {
+		return file{}, err
+	}
+	defer func() {
+		if err != nil {
+			settle(err, undo)
+		}
+	}()
 	started := p.now()
 	var got uploaded
 	if err := p.app.call(ctx, id, "POST", "/2/media/upload/initialize", isJSON, ask, &got); err != nil {
@@ -263,17 +275,23 @@ func (p Publisher) ready(ctx context.Context, id string, f *file) error {
 	return post.RetryLater{Reason: "X is taking long to process this.", After: 5 * time.Minute}
 }
 
+// spend writes down what getting a post ready costs.
+func (p Publisher) spend(what string, j post.Job, amount int64) (undo func() error, err error) {
+	undo, err = p.app.store.Spend(what, j.Post, amount, p.now())
+	if wait := j.Due.Sub(p.now()); wait > 0 && errors.As(err, new(post.Rejected)) { // a new month may start before it is due
+		err = post.RetryLater{Reason: "Your limit for X is used up for now. Tapal tries again when this is due.", After: wait}
+	}
+	return undo, err
+}
+
 // describe adds the alt text of a picture.
 func (p Publisher) describe(ctx context.Context, id string, j post.Job, name, alt string) error {
 	body, err := json.Marshal(map[string]any{"id": name, "metadata": map[string]any{"alt_text": map[string]string{"text": alt}}})
 	if err != nil {
 		return err
 	}
-	undo, err := p.app.store.Spend("alt text", j.Post, media.XAltText, p.now())
+	undo, err := p.spend("alt text", j, media.XAltText)
 	if err != nil {
-		if wait := j.Due.Sub(p.now()); wait > 0 && errors.As(err, new(post.Rejected)) { // a new month may start before it is due
-			return post.RetryLater{Reason: "Your limit for X is used up for now. Tapal tries again when this is due.", After: wait}
-		}
 		return err
 	}
 	if err := p.app.call(ctx, id, "POST", "/2/media/metadata", isJSON, body, nil); err != nil {

@@ -248,6 +248,9 @@ func (w *Web) checkLimits(p *post.Post) error {
 			if why := media.Problem(platform, &q, part.Text, files); why != "" {
 				return userError{where + why}
 			}
+			if platform == "x" && !hand && (media.Cashtags(part.Text) > 1 || media.Cashtags(q.Comment) > 1) {
+				return userError{where + "X lets apps send at most one cashtag, such as $ABC, in a post or reply."}
+			}
 			fetched = fetched || needsAddress(platform, p.Options, files)
 			alts := 0
 			for _, f := range files {
@@ -255,7 +258,7 @@ func (w *Web) checkLimits(p *post.Post) error {
 					alts++
 				}
 			}
-			cost += media.XCost(part.Text, q.Comment, alts)
+			cost += media.XCost(part.Text, q.Comment, len(files), alts)
 		}
 		if !w.Live || platform == "" {
 			continue

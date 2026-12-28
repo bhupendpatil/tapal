@@ -2,6 +2,7 @@ package youtube
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -38,6 +39,7 @@ type fakeGoogle struct {
 	fail     map[string]func() (int, string) // by path; 0 answers as usual
 	lose     bool                            // makes the video visible, but the answer gets lost
 	upload   string                          // what YouTube says about the video
+	working  string                          // how far YouTube is with it, if it is not done
 }
 
 const videoData = "this is a video, of thirty-odd bytes"
@@ -56,7 +58,7 @@ func (f *fakeGoogle) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	video := func() {
-		fmt.Fprintf(rw, `{"id":"vid_-1","status":{"uploadStatus":"%s","privacyStatus":"%s"},"processingDetails":{"processingStatus":"succeeded"}}`, f.upload, f.seen)
+		fmt.Fprintf(rw, `{"id":"vid_-1","status":{"uploadStatus":"%s","privacyStatus":"%s"},"processingDetails":{"processingStatus":"%s"}}`, f.upload, f.seen, cmp.Or(f.working, "succeeded"))
 	}
 	switch r.Method + " " + r.URL.Path {
 	case "POST /token":
@@ -154,7 +156,7 @@ func TestVideo(t *testing.T) {
 		t.Fatalf("%v", f.about)
 	}
 	last := f.updates[0]["status"].(map[string]any)
-	if last["privacyStatus"] != "unlisted" || last["containsSyntheticMedia"] != true || last["selfDeclaredMadeForKids"] != false || last["embeddable"] != true || last["publicStatsViewable"] != true {
+	if last["privacyStatus"] != "unlisted" || first["containsSyntheticMedia"] != true || first["selfDeclaredMadeForKids"] != false || len(last) != 4 || last["embeddable"] != true || last["publicStatsViewable"] != true {
 		t.Fatalf("%v", last)
 	}
 	if string(f.file) != videoData || len(f.cover) == 0 || len(f.comments) != 1 || !strings.Contains(f.comments[0], `"videoId":"vid_-1"`) || !strings.Contains(f.comments[0], "First") {
@@ -312,6 +314,25 @@ func TestCoverNeverStopsTheVideo(t *testing.T) {
 		if got := r.Target("yt", p.ID); got.Status != store.Published || !strings.Contains(got.Error, "cover could not be added in time") {
 			t.Errorf("%d: %+v", status, got)
 		}
+	}
+}
+
+// A cover waits until YouTube is done with the video, but not past the planned time.
+func TestCoverWaits(t *testing.T) {
+	r, f, _ := setUp(t)
+	f.working = "processing"
+	p := clip(r, post.Options{Cover: r.Media("cover.jpg", "image", pictures.JpegFile(700, 400, 1))})
+	p.Date, p.Acc = time.Now().Add(30*time.Minute), []string{"yt"}
+	r.Clock = time.Now()
+	r.Must(r.Store.SavePost(p, false))
+	r.Tick()
+	if len(f.file) == 0 || len(f.cover) != 0 {
+		t.Fatal("the cover did not wait", len(f.file), len(f.cover))
+	}
+	r, f, _ = setUp(t)
+	f.working = "processing"
+	if got := r.Goes("yt", clip(r, post.Options{Cover: r.Media("cover.jpg", "image", pictures.JpegFile(700, 400, 1))})); got.Status != store.Published || !strings.Contains(got.Error, "cover may be missing") || len(f.cover) == 0 {
+		t.Errorf("%+v", got)
 	}
 }
 

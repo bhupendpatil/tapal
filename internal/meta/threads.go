@@ -156,7 +156,7 @@ func threadsReason(why string) error {
 	}[why]
 	switch {
 	case fix != "":
-		return post.Rejected{Reason: "Threads cannot use this video. " + fix}
+		return post.Rejected{Reason: "Threads cannot use this file. " + fix}
 	case why == "FAILED_DOWNLOADING_VIDEO":
 		return containerSays("Threads", 2207052, why)
 	case why == "UNKNOWN":

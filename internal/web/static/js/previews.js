@@ -41,7 +41,7 @@ const covers = id => id !== 'th' && id !== 'x'; // the platforms that take a cov
 const SEEN = { unlisted: 'Only people with the link', private: 'Only you' }; // on YouTube
 const quiet = (id, o) => id === 'yt' && !!(o?.kids || o?.visible === 'private'); // such a video has no comments
 const REPLIERS = { following: 'Only people you follow can reply', followers: 'Only your followers can reply', mentioned: 'Only people you mention can reply', verified: 'Only verified accounts can reply' };
-const takesAI = (id, o, list) => id === 'th' || id === 'x' || id === 'yt' || (id === 'ig' ? o?.kind !== 'story' : id === 'fb' && (o?.kind === 'reel' || o?.kind === 'story' && list[0]?.kind === 'video'));
+const takesAI = (id, o, list) => id === 'th' || id === 'x' || id === 'yt' || (id === 'ig' ? o?.kind !== 'story' : id === 'fb' && (o?.kind === 'reel' || (o?.kind === 'story') === (list[0]?.kind === 'video')));
 // Instagram shows a picture whole, from 4:5 to 1.91:1, and gives all files of a post the shape of the first one.
 const shapes = new Map(); // by address, so a preview that is drawn again does not jump
 function shaped(id, box, list) {

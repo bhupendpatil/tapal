@@ -58,6 +58,14 @@ Source keys (each fact cites one):
 | MAKE | https://community.make.com/t/403-permissions-error-linkedin-repost-like-commenting/88270 |
 | DEVTO | https://dev.to/nicolasai/posting-to-linkedin-from-nodejs-7-api-quirks-that-burned-me-5885 |
 
+## Read again 2026-12-28
+
+- [C] API terms 3.1 forbid using the API "to automate posting". Whether planning your own posts counts is not said. The guide tells users.
+- [C] 202611 is still the newest version, and ends 2027-11-16.
+- [C] Covers: JPG or PNG up to 2 MB (help a424737, for ads). [U] For normal posts. Tapal keeps to it.
+- [U] Whether a profile may ask if its PDF is ready. Tapal asks, and only waits if it is refused.
+- [C] Access requests can take up to 30 business days.
+
 ## Read again 2026-12-24, for the setup steps in the guide
 
 - [C] Create an app: App name, LinkedIn Page, Privacy policy URL, Upload a logo, terms, **Create app**. Which fields are optional is not said. https://www.linkedin.com/help/linkedin/answer/a1667239

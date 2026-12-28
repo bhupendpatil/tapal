@@ -306,6 +306,7 @@ func (w *Web) disconnectYouTube(rw http.ResponseWriter, r *http.Request) error {
 	if ok {
 		if err := ends.Revoke(context.WithoutCancel(r.Context()), login); err != nil {
 			log.Printf("ending the login at Google: %v", err)
+			return userError{"Tapal has forgotten your channel, but Google did not confirm it. Remove your app at myaccount.google.com/connections too."}
 		}
 	}
 	return w.reply(rw, 0)

@@ -1,6 +1,7 @@
 package web
 
 import (
+	"errors"
 	"context"
 	"net/http/httptest"
 	"regexp"
@@ -211,11 +212,18 @@ func TestXPostOverTheWholeLimit(t *testing.T) {
 	c.want(c.do("POST", "/posts", x("hi", `,"comment":"more"`)), 400, "$0.03 ")
 	c.want(c.do("POST", "/posts", x("see example.com", "")), 400, "$0.20 ")
 	c.want(c.do("POST", "/posts", x("see example.com", `,"per":{"x":"hi"}`)), 200, "")
+	c.want(c.do("POST", "/posts", x("$AAPL and $TSLA", "")), 400, "at most one cashtag")
+	c.want(c.do("POST", "/posts", x("hi", `,"comment":"$AAPL and $TSLA"`)), 400, "at most one cashtag")
+	limit(35_000)
 	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":"A cat"}`)), 200, "") // exactly the limit
-	limit(19_999)
-	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":"A cat"}`)), 400, "$0.02 ")
+	limit(34_999)
+	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":"A cat"}`)), 400, "$0.035 ")
 	c.want(c.do("POST", "/posts", x("hi", `,"media":[1],"alt":{"1":" "}`)), 200, "")
 	c.want(c.do("POST", "/posts", x("hi", `,"media":[2],"alt":{"2":"A film"}`)), 200, "")
+	if err := errors.Join(w.Store.ForgetLogin("x"), w.Store.SetByHand(true)); err != nil {
+		t.Fatal(err)
+	}
+	c.want(c.do("POST", "/posts", x("$AAPL and $TSLA", "")), 200, "") // only apps may not
 }
 
 func TestReminderSettings(t *testing.T) {

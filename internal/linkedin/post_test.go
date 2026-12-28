@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -212,6 +214,7 @@ func TestLinkedInPosts(t *testing.T) {
 	if !bytes.Equal(f.files[1], two) || !bytes.Equal(f.files[2], one) {
 		t.Fatal("wrong order")
 	}
+	f.statuses = []string{"PROCESSING", "AVAILABLE", "AVAILABLE"}
 	r.Goes("li", &post.Post{Text: "Menu", Media: []int64{pdf}, Options: post.Options{Title: "Spring (menu)"}})
 	content(`{"media":{"id":"urn:li:document:4","title":"Spring (menu)"}}`)
 	r.Goes("li", &post.Post{Text: "Swipe", Media: []int64{a, b}, Options: post.Options{Title: "Two photos", Carousel: true}})
@@ -259,14 +262,47 @@ func TestLinkedInOptions(t *testing.T) {
 	if got := goes(r.Media("c.jpg", "image", jpg)); got.Status != store.Published || !bytes.Equal(f.cover, jpg) {
 		t.Fatalf("%+v, cover %.20q", got, f.cover)
 	}
-	png := r.Media("c.png", "image", pictures.PngFile(20, 10))
-	if got := goes(png); got.Status != store.Published || !bytes.HasPrefix(f.cover, []byte("\xff\xd8")) {
+	cover := r.Media("c.png", "image", pictures.PngFile(20, 10))
+	if got := goes(cover); got.Status != store.Published || !bytes.HasPrefix(f.cover, []byte("\xff\xd8")) {
 		t.Fatalf("a PNG cover has to become a JPEG: %+v, cover %.20q", got, f.cover)
+	}
+	var big bytes.Buffer
+	r.Must(png.Encode(&big, noise(1200, 900)))
+	if got := goes(r.Media("big.png", "image", big.Bytes())); got.Status != store.Published || len(f.cover) == 0 || len(f.cover) > 2<<20 || big.Len() < 2<<20 {
+		t.Fatalf("a cover can have 2 MB: %+v, %d of %d", got, len(f.cover), big.Len())
 	}
 	sent := len(f.posts)
 	f.on("/cover", func() (int, string) { return 500, "" })
-	if got := goes(png); got.Status != store.Scheduled || !strings.Contains(got.Error, "video cover") || len(f.posts) != sent {
+	if got := goes(cover); got.Status != store.Scheduled || !strings.Contains(got.Error, "video cover") || len(f.posts) != sent {
 		t.Fatalf("without its cover it has to wait: %+v", got)
+	}
+}
+
+func noise(w, h int) image.Image {
+	m := image.NewNRGBA(image.Rect(0, 0, w, h))
+	x := uint32(1)
+	for i := range m.Pix {
+		x ^= x << 13
+		x ^= x >> 17
+		x ^= x << 5
+		m.Pix[i] = byte(x) | byte(255*(i%4/3)) // no see-through pixels
+	}
+	return m
+}
+
+// A PDF that LinkedIn cannot read must not become a post that nobody sees. If a profile may not look, Tapal only waits.
+func TestLinkedInPDFs(t *testing.T) {
+	for _, c := range []struct {
+		status int
+		want   string
+	}{{0, store.Failed}, {403, store.Published}, {404, store.Published}} {
+		r, f, _ := liveRig(t)
+		f.statuses = []string{"PROCESSING_FAILED"}
+		f.on("/rest/documents/urn:li:document:1", func() (int, string) { return c.status, "" })
+		got := r.Goes("li", &post.Post{Text: "Menu", Media: []int64{r.Media("m.pdf", "pdf", []byte("%PDF-1.4"))}, Options: post.Options{Title: "Menu"}})
+		if got.Status != c.want {
+			t.Errorf("%d: %+v", c.status, got)
+		}
 	}
 }
 

@@ -120,7 +120,7 @@ const lost = (id, n = waitingFor(id)) => n ? `${n} planned ${n === 1 ? 'post doe
 // Asks first, as planned posts lose this place.
 function disconnect(id, path, name) {
   sheet(`Disconnect ${name}?`, h('p', {}, `${lost(id)}What is already posted stays online. You can connect again at any time.`),
-    pill('Disconnect', async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { tell(e); } }),
+    pill('Disconnect', async () => { try { apply((await api('DELETE', path)).state); settings(); toast(`${name} is disconnected. Nothing waits to go out there any more.`); } catch (e) { try { apply((await api('GET', '/state')).state); settings(); } catch {} tell(e); } }),
     pill('Keep it connected', () => account(id), 'primary'));
 }
 const HELP = { fb: 'facebook', ig: 'instagram', th: 'threads', x: 'x', li: 'linkedin', lp: 'a-linkedin-page', yt: 'youtube' };

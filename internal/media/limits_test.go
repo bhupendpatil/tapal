@@ -140,7 +140,7 @@ func TestLimits(t *testing.T) {
 		{"x", strings.Repeat("a", 281), o{}, nil, "1 characters too long for X."},
 		{"x", strings.Repeat("a", 256) + " https://example.com/" + strings.Repeat("b", 300), o{}, nil, ""},
 		{"x", strings.Repeat("👋", 141), o{}, nil, "2 characters too long"},
-		{"x", "$AAPL $TSLA", o{}, nil, "one cashtag"},
+		{"x", "$AAPL $TSLA", o{}, nil, ""}, // only apps may not
 		{"x", "costs $5 or $10", o{}, nil, ""},
 		{"th", strings.Repeat("a", 497) + "👋", o{}, nil, "1 characters too long for Threads."},
 		{"li", strings.Repeat("👋", 1501), o{}, nil, "2 characters too long for LinkedIn."},
@@ -161,6 +161,8 @@ func TestLimits(t *testing.T) {
 		{"x", "x", o{}, many(gif, 1), ""},
 		{"x", "x", o{}, []post.File{{Kind: "image", Ext: ".gif", Size: 16 * Mb}}, "15 MB"},
 		{"th", "x", o{}, many(gif, 1), "does not move on Threads"},
+		{"th", strings.Repeat("a", 495) + "©️", o{}, nil, ""},
+		{"th", strings.Repeat("a", 496) + "©️", o{}, nil, "1 characters too long for Threads."},
 		{"x", "x", o{}, many(pdf, 1), "only work on LinkedIn"},
 		{"lp", "x", o{}, many(pdf, 1), "needs a title"},
 		{"lp", "x", o{Title: "T"}, many(pdf, 1), ""},
@@ -198,6 +200,9 @@ func TestLimits(t *testing.T) {
 		}
 	}
 	if got := Problem("th", &post.Post{Comment: strings.Repeat("a", 501)}, "x", nil); !strings.Contains(got, "first reply is 1 characters") {
+		t.Error(got)
+	}
+	if got := Problem("th", &post.Post{Comment: "a.com b.com c.com d.com e.com f.com"}, "x", nil); !strings.Contains(got, "5 links in the first reply") {
 		t.Error(got)
 	}
 }

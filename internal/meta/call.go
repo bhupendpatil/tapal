@@ -152,7 +152,8 @@ func (a *App) send(ctx context.Context, method, to string, head http.Header, bod
 			Sub     int    `json:"error_subcode"`
 			User    string `json:"error_user_msg"`
 		}
-		Text string `json:"error_message"` // while logging in to Threads
+		Text  string                   `json:"error_message"` // while logging in to Threads
+		Debug struct{ Message string } `json:"debug_info"`    // for uploads
 	}
 	json.Unmarshal(answer, &why) // without a reason, the status has to do
 	switch {
@@ -166,7 +167,7 @@ func (a *App) send(ctx context.Context, method, to string, head http.Header, bod
 		}
 		return refused{a.name, res.StatusCode, why.Error.Code, why.Error.Sub, text}
 	case res.StatusCode/100 != 2:
-		return refused{from: a.name, status: res.StatusCode, reason: cmp.Or(why.Text, "no reason given")}
+		return refused{from: a.name, status: res.StatusCode, reason: cmp.Or(why.Text, why.Debug.Message, "no reason given")}
 	case method == "GET" && readErr != nil:
 		return readErr
 	}

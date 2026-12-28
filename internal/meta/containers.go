@@ -165,7 +165,11 @@ func (p containers) Publish(ctx context.Context, j post.Job) (post.Receipt, erro
 	case err != nil:
 		return post.Receipt{}, p.unsent(err)
 	case code == "PUBLISHED":
-		return p.already(ctx, login, j, have.ID)
+		got, err := p.already(ctx, login, j, have.ID)
+		if err != nil { // the post is out, so this must not pass as a Rejected or RetryLater. Check asks again.
+			err = fmt.Errorf("the post is out, but %s did not say which one it is: %v", p.app.name, err)
+		}
+		return got, err
 	case code == "EXPIRED", code == "ERROR":
 		return post.Receipt{}, post.Rejected{Reason: p.app.name + " dropped the files of this post, so it was not sent. Open it and schedule it again."}
 	}

@@ -277,7 +277,7 @@ function drawOptions() {
   $('c-reposts').value = o.noReposts ? '1' : '';
   const ig = w.acc.includes('ig'), fb = w.acc.includes('fb'), fbAI = fb && takesAI('fb', o, w.media), th = w.acc.includes('th'), x = w.acc.includes('x'), list = names => new Intl.ListFormat('en').format(names.filter(Boolean));
   $('c-meta').hidden = !(ig || th || x || fbAI || yt);
-  $('c-tube').hidden = !yt;
+  $('c-tube').hidden = $('c-terms').hidden = !yt;
   $('c-visible').value = o.visible || '';
   $('c-kids').value = o.kids ? '1' : '';
   $('c-feed-box').hidden = !(ig && video && w.media.length === 1 && o.kind !== 'story');
@@ -326,7 +326,7 @@ function look() {
   const again = repeats();
   if ($('c-same').textContent !== again) { $('c-same').textContent = again; $('c-same').className = again && 'issue'; } // read aloud only when it changes
   $('c-cost').hidden = !w.acc.includes('x') || ACC.x.hand;
-  const cost = xCost(textOf('x'), w.comment, w.media.filter(m => m.kind === 'image' && altOf(w, m).trim()).length), { spent, cap } = xCosts;
+  const cost = xCost(textOf('x'), w.comment, w.media.length, w.media.filter(m => m.kind === 'image' && altOf(w, m).trim()).length), { spent, cap } = xCosts;
   const month = d => d.toLocaleDateString('sv-SE', { timeZone: zone }).slice(0, 7), over = cost > cap ? `Your limit is ${usd(cap)} for a whole month, so it would be stopped. You can raise it in Settings.`
     : spent + cost > cap && month(w.date) === month(now()) ? `Only ${usd(Math.max(0, cap - spent))} is left of your limit this month, so it would be stopped. Raise the limit in Settings, or pick a day next month.` : '';
   $('c-cost').className = over && 'issue';

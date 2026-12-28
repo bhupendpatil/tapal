@@ -340,7 +340,7 @@ dialog::backdrop { background: light-dark(#2d1b1080, #000000a6); }
 .notes { white-space: pre-wrap; margin-top: .5rem; overflow-wrap: anywhere; }
 .note { color: var(--muted); font-size: .95rem; }
 #c-notes { margin-bottom: 1.25rem; }
-#sheet p a { color: var(--main); }
+#sheet p a, #c-terms a { color: var(--main); }
 summary { font-weight: 700; cursor: pointer; } #sheet summary { padding: .6rem 0; }
 .doc { padding: .7rem 1rem; background: var(--soft); font-weight: 700; }
 .pv-story { max-width: 19rem; margin: 0 auto; }
@@ -423,7 +423,7 @@ summary { font-weight: 700; cursor: pointer; } #sheet summary { padding: .6rem 0
 .shots .pic.pdf small { font-size: .95rem; }
 .issue { margin-bottom: .9rem; padding: .8rem 1.1rem; border-radius: var(--r-s); background: var(--warn); color: var(--warn-ink); font-weight: 600; }
 .issue .link { color: inherit; display: block; }
-#c-story, #c-cost { margin-top: .6rem; color: var(--muted); font-size: .95rem; }
+#c-story, #c-cost, #c-terms { margin-top: .6rem; color: var(--muted); font-size: .95rem; }
 #c-cost.issue { color: var(--warn-ink); }
 
 /* Small windows */

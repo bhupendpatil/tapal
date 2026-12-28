@@ -116,7 +116,7 @@ What you rarely need is behind this one button. It shows only what fits the plac
 | **Reel shows in** | Instagram | The feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it |
 | **Threads topic** | Threads | The topic your post is listed under |
 | **Who can reply** | Threads, X | Anyone, people you follow, or people you mention. Threads can also limit it to your followers, and X to verified accounts. If you post to both, pick a choice that both have |
-| **AI label** | Facebook, Instagram, Threads, X, YouTube | Says that this was made with AI. Facebook takes it only for Reels and video Stories. On X it is about pictures and videos, not text |
+| **AI label** | Facebook, Instagram, Threads, X, YouTube | Says that this was made with AI. Facebook does not take it for a normal video or a photo Story. On X it is about pictures and videos, not text |
 | **Paid partnership label** | Instagram, X, YouTube | Says that a brand paid for this. On Instagram, your account must have branded content turned on |
 | **Who can see it** | LinkedIn profile | Anyone, or only your connections. A LinkedIn Page is always public. You can also turn off reposts |
 | **Who can see it** | YouTube | Everyone, only people with the link, or only you |
@@ -320,14 +320,14 @@ Until you do, only people with a role on your app, such as its administrators an
 1. In your app, open **Settings**, then **Basic**. Fill in the icon (a square of 512 to 1024 pixels, under 5 MB), the category, the contact email and the address of your privacy page. For data deletion, you can use the same address if the page says how to ask for it. If Meta insists on a terms of service address, that needs a public page too.
 2. Choose **Publish** in the left menu, then the button at the bottom right, **Publish** or **Go live**.
 
-An app that only you use needs no **App Review**. Meta's pages disagree on whether your business has to be verified before you can publish. If Meta asks for it, follow its steps. It does not say how long that takes.
+An app that only you use needs no **App Review**, although one of Meta's pages about system users says otherwise. Meta's pages disagree on whether your business has to be verified before you can publish. If Meta asks for it, follow its steps. It does not say how long that takes.
 
 #### 4. Make the token
 
 1. Open [business.facebook.com/settings](https://business.facebook.com/settings/), then **System users**, and choose **Add**. A system user is not a person: it stands for Tapal. Give it a name and the role **Employee**. Meta may allow you only one.
 2. Select it and choose **Assign assets**. Give it your app, with **Manage app**, and your Page, with full control.
 3. Reload the page, choose **Generate token** and pick your app.
-4. For the expiration, choose never if Meta offers it. Otherwise you make a new token every 60 days.
+4. For the expiration, choose never if Meta offers it. Otherwise you make a new token every 60 days. Meta advises tokens that end, because they are safer, and some businesses can only make those.
 5. Tick the same permissions as above, choose **Generate token** and copy it. If you want Instagram too, first add [its permissions](#preparing-instagram), so that you make only one token.
 6. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`.
 
@@ -386,7 +386,7 @@ Threads has its own keys and login, inside a Meta app. First do the steps in [Be
 
 **Moving Tapal to another address,** such as from your computer to a server? Add the new redirect URL first, as in step 4 above, then connect again there.
 
-Your login lasts 60 days, and Tapal renews it every week by itself while it is running. If your Threads profile is private, you have to connect again every 90 days.
+Your login lasts 60 days, and Tapal renews it every week by itself while it is running. If your Threads profile is private, you have to connect again every 90 days, and from 22 March 2027 only public profiles can use apps like this.
 
 Text works right away. For photos and videos you also need [a public address](#a-public-address-for-files).
 
@@ -473,7 +473,9 @@ X does not send people back to an address such as `http://192.168.1.20:8080`. Th
 
 **After restoring a backup,** connect X again. Each login of X works only once, and the one in the backup has been used since. Tapal has also forgotten what X cost since the backup, so compare with the console of X and lower your limit for the rest of the month.
 
-**First replies.** X lets apps reply only to people who mentioned or quoted you first. It does not say whether you may reply to your own post. If X refuses, Tapal tells you, and the post itself is fine. Add the reply yourself.
+**First replies.** X lets apps reply only to people who mentioned or quoted you first. Replying to your own posts works, X staff say. If X refuses all the same, Tapal tells you, and the post itself is fine. Add the reply yourself.
+
+**@names.** X staff say that apps may name only people who are already part of the conversation, and X has limited an app for naming others. Leave @names out, or [post by hand](#preparing-x).
 
 **To use another X account,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
@@ -493,20 +495,22 @@ To put videos on your channel, you make your own app at Google and connect your 
 
 1. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and choose **Get started**.
 2. **App name:** any name of your own, again without "YouTube". Add your email address.
-3. **Audience:** choose **External**. Google also has **Personal**, which only works for the account that made the app. You cannot change that one later, and Google does not say whether it works with a channel that has several managers.
+3. **Audience:** you cannot change **Personal** later, so pick with care.
+   - **Personal** is the easier one, if you made this project with the same Google account that owns the channel. It works only for that account. Skip step 3 below: nothing has to be published, and the login does not end after 7 days.
+   - **External** is for every other case, such as a channel that several people manage. Google does not say whether Personal works there.
 4. Accept the terms and choose **Create**.
 
 #### 3. Publish the app
 
 Open [Audience](https://console.cloud.google.com/auth/audience) and choose **Publish app**, so that it says **In production**. **Do not skip this.** While it says **Testing**, Google ends your login after 7 days, and your posts stop.
 
-Google may ask for a home page and a privacy page. The privacy page for Meta, step 2 of [Preparing Facebook](#preparing-facebook), can serve here too, if it also names YouTube. You do not have to send the app to Google for verification: up to 100 people can use it without that, and you are one.
+This step is only for **External**. Google may ask for a home page and a privacy page, and wants both on a domain that you own and have confirmed with Google. It does not say whether you can publish without them. If it stops you, use **Personal** in a new project. You do not have to send the app to Google for verification: up to 100 people can use it without that, and you are one.
 
 #### 4. Get the keys
 
 1. Open [Clients](https://console.cloud.google.com/auth/clients) and choose **Create client**.
 2. **Application type:** choose **Web application**.
-3. Under **Authorized redirect URIs**, add `http://localhost:8080/connect/youtube`, exactly like this, with `localhost` and not `127.0.0.1`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, such as on Dokploy, add that address followed by `/connect/youtube`, for example `https://social.example.com/connect/youtube`. You can add both.
+3. Under **Authorized redirect URIs**, add `http://localhost:8080/connect/youtube`, exactly like this, with `localhost` and not `127.0.0.1`. If your Tapal has its own `https://` address in `TAPAL_BASE_URL`, such as on Dokploy, add that address followed by `/connect/youtube`, for example `https://social.example.com/connect/youtube`. Google wants your domain, such as `example.com`, under **Authorized domains** on the [Branding](https://console.cloud.google.com/auth/branding) page first. You can add both addresses.
 4. Choose **Create**. Copy the **Client ID** into `.env` after `YOUTUBE_CLIENT_ID=`, and the **Client secret** after `YOUTUBE_CLIENT_SECRET=`. Google may show the secret only once.
 
 #### 5. Connect your channel
@@ -514,7 +518,7 @@ Google may ask for a home page and a privacy page. The privacy page for Meta, st
 1. Restart Tapal and open `http://localhost:8080`, or your own `https://` address.
 2. Open **Accounts**, tap **YouTube**, and choose **Connect YouTube**.
 3. Pick your Google account, and then your channel if Google asks.
-4. Google warns that it has not verified this app. That is your own app from step 2. Choose **Advanced**, then the line that goes on to your app.
+4. With **External**, Google warns that it has not verified this app. That is your own app from step 2. Choose **Advanced**, then the line that goes on to your app.
 5. Allow it to manage your YouTube account, and leave everything switched on. You come back to Tapal, and it shows the name of your channel.
 
 **On a server without an `https://` address,** connect the same way as for LinkedIn: see the end of [Preparing LinkedIn](#preparing-linkedin).
@@ -522,6 +526,8 @@ Google may ask for a home page and a privacy page. The privacy page for Meta, st
 **To use another channel,** choose **Disconnect** first. Tapal then also ends the login at Google.
 
 ### Preparing LinkedIn
+
+**Know this first:** LinkedIn's [API terms](https://www.linkedin.com/legal/l/api-terms-of-use) forbid using it "to automate posting". They do not say whether that covers posts that you write yourself and only plan ahead. LinkedIn also says that it may show posts to fewer people if it thinks a tool made too many. Whether to use it is your decision. Few posts that you wrote yourself are the safest.
 
 To post to LinkedIn, you make your own LinkedIn app and connect your profile. First do the steps in [Before you start](#before-you-start). The steps here are for your **personal profile**. A company Page needs more: see [Preparing a LinkedIn Page](#preparing-a-linkedin-page).
 
@@ -531,7 +537,7 @@ To post to LinkedIn, you make your own LinkedIn app and connect your profile. Fi
 
 1. Open [linkedin.com/developers/apps/new](https://www.linkedin.com/developers/apps/new) and log in.
 2. **App name:** any name of your own, such as `My post planner`. Do not put "LinkedIn" in it.
-3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page. If LinkedIn offers a default Page for individual developers, choose your own instead: LinkedIn does not say whether posting works with the default one.
+3. **LinkedIn Page:** choose your Page. **This is permanent.** An app cannot move to another Page. If LinkedIn offers a default Page for individual developers, choose your own instead: LinkedIn says that some products for single developers need the default one, but not which. If **Share on LinkedIn** is missing later, make a new app with it.
 4. **Privacy policy URL:** the address of your privacy policy. LinkedIn does not say that you must have one here, so try leaving it empty if you have none.
 5. Upload the logo, accept the terms and choose **Create app**.
 
@@ -575,7 +581,7 @@ LinkedIn sends your browser back to `localhost`, so the server has to answer the
 
 ### Preparing a LinkedIn Page
 
-To post to a company Page, LinkedIn has to approve you first. It does not promise a date, but says that it writes to your business email within 10 to 14 business days if it needs more documents. The status is under **Products** in the app. It approves only registered organisations, for commercial use.
+To post to a company Page, LinkedIn has to approve you first. It says that this can take up to 30 business days, and it may write to your business email for more documents. The status is under **Products** in the app. It approves only registered organisations, for commercial use.
 
 #### 1. Apply
 
@@ -586,7 +592,7 @@ To post to a company Page, LinkedIn has to approve you first. It does not promis
 5. Fill in the form completely, and describe truthfully what you will do: plan and publish posts on your own organisation's Page. If the app is only for your own Page, the primary use case that fits is **Direct Advertiser** ("only owned and operated"), and the only other use case you need is **Page management**. LinkedIn's public pages do not show this form, so its words can differ.
 6. Confirm your business email when LinkedIn asks.
 
-Check everything before you send it. After a refusal you need a new app to apply again. An approval first gives you the **Development tier**: 500 requests a day, and LinkedIn wants you to finish within 12 months. The next tier needs a second review, with a screen recording. LinkedIn does not say whether you can keep posting without it. Your first app keeps working for your profile, whatever the answer is.
+Check everything before you send it. After a refusal you need a new app to apply again. An approval first gives you the **Development tier**: 100 requests a day for each person, where a post with 20 pictures takes about 41, and LinkedIn wants you to finish within 12 months. The next tier needs a second review, with a screen recording. LinkedIn does not say whether you can keep posting without it. Your first app keeps working for your profile, whatever the answer is.
 
 #### 2. Connect your Page, once LinkedIn has approved the app
 
@@ -831,11 +837,11 @@ Tapal checks these before it schedules, and says what is wrong.
 
 | | Text | Files in one post | Good to know |
 |---|---|---|---|
-| Facebook | 63,206 | 10 photos, or 1 video | Reels from 3 to 90 seconds. A MOV video only as a Reel or Story |
+| Facebook | 63,206 | 10 photos, or 1 video | Reels from 3 to 90 seconds. Reels and Stories need at least 540 x 960 pixels and 24 to 60 frames a second. A MOV video only as a Reel or Story |
 | Instagram | 2,200 | 20 photos and videos | Always needs one. Up to 30 hashtags and 20 @ names. Photos from 4:5 (tall) to 1.91:1 (wide) |
 | Threads | 500 | 20 photos and videos | Up to 5 links. Videos up to 5 minutes |
 | X | 280 | 20 photos, or 1 video or GIF | A link counts as 23 characters |
-| LinkedIn | 3,000 | 20 photos, or 1 video or PDF | PDFs up to 100 MB, with a title |
+| LinkedIn | 3,000 | 20 photos, or 1 video or PDF | PDFs up to 100 MB and 300 pages, with a title |
 | YouTube | 5,000 | 1 video | Always needs one, and a title of up to 100 characters. No < or > |
 
 **Pictures:** use JPEG, PNG, GIF or WebP. Tapal converts a copy only where a platform needs it, and leaves the rest as they are. GIFs move only on X and LinkedIn, and other platforms refuse them.
@@ -892,7 +898,9 @@ Platforms change their rules, so these can become out of date.
 - Your own cover needs a phone number confirmed at [youtube.com/verify](https://www.youtube.com/verify). Without it, or if YouTube does not take the cover in time, the video still goes out, with a cover that YouTube picks. Tap the post in Tapal to see this.
 - A video that is private or made for kids has no comments, so Tapal leaves out the first comment.
 - After an unclear answer, Tapal finds out by itself whether the video is visible.
-- Google does not say whether subscribers get a notification for a video that was uploaded as private first. We have not tested it yet.
+- YouTube says that subscribers are notified the first time a video becomes public, also if it was uploaded as private. It sends at most 3 such notifications a day for one channel. We have not tested this with Tapal yet.
+- Web addresses in the text or comments of a Short cannot be tapped.
+- Above **Schedule**, Tapal shows a notice about YouTube's terms. YouTube asks every app for it.
 - Your app can upload up to 100 videos a day. YouTube has a limit of its own for each channel.
 
 #### On LinkedIn
@@ -914,6 +922,7 @@ Nothing, if you [post by hand](#preparing-x). If Tapal posts for you, X charges:
 | A post | About $0.015 |
 | A post with a link | $0.20 |
 | A first reply | The same as a post |
+| Each picture, GIF or video | About $0.015, which X staff say but the price list does not show |
 | Alt text | $0.005 for each picture |
 | Connecting | About $0.01 |
 

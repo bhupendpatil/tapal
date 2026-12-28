@@ -3,9 +3,9 @@
 
 const textOf = (id, v = w) => v.per[id] ?? v.text;
 // Counts text the way each platform does. limits.go does the same and has the last word.
-const LINK = /(?:https?:\/\/|\bwww\.)\S*[^\s.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu)\b(?:\/\S*[^\s.,!?;:)'"])?/gi;
+const LINK = /(?:https?:\/\/|\bwww\.)\S*[^\s.,!?;:)'"]|\b(?:[a-z0-9-]+\.)+(?:com|org|net|in|io|co|ai|me|shop|app|dev|info|biz|uk|us|eu|xyz|online|store|site|tech|blog|link|tv|gg|ly|be|de|fr|es|nl|ca|au)\b(?:\/\S*[^\s.,!?;:)'"])?/gi;
 const E = '[\\u{1F000}-\\u{1FAFF}\\u2300-\\u23FF\\u2600-\\u27BF\\u2B00-\\u2BFF](?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])?';
-const EMOJI = new RegExp(`[\\u{1F1E6}-\\u{1F1FF}]{2}|[0-9#*]\\uFE0F?\\u20E3|${E}[\\u{E0020}-\\u{E007F}]*(?:\\u200D${E})*|[\\u203C-\\u3299]\\uFE0F`, 'gu');
+const EMOJI = new RegExp(`[\\u{1F1E6}-\\u{1F1FF}]{2}|[0-9#*]\\uFE0F?\\u20E3|${E}[\\u{E0020}-\\u{E007F}]*(?:\\u200D${E})*|[\\xA9\\xAE\\u203C-\\u3299]\\uFE0F`, 'gu');
 const links = t => t.match(LINK) || [], hasLink = t => links(t).length > 0;
 function size(id, t) {
   if (id === 'li' || id === 'lp') return t.length;
@@ -21,7 +21,7 @@ function size(id, t) {
 // What X charges, in millionths of a dollar. price.go works out the same, and testdata/prices.json holds both to it.
 const MAYBE_LINK = /[\p{L}\p{M}\p{N}]\.[\p{L}\p{M}]{2,}/u; // X does not say what counts as a link
 const xPrice = t => hasLink(t) || MAYBE_LINK.test(t) ? 200000 : 15000;
-const xCost = (text, reply, altTexts) => xPrice(text) + (reply.trim() ? xPrice(reply) : 0) + 5000 * altTexts;
+const xCost = (text, reply, files, altTexts) => xPrice(text) + 15000 * files + (reply.trim() ? xPrice(reply) : 0) + 5000 * altTexts;
 const usd = n => '$' + (n / 1e6).toFixed(3).replace(/0$/, '');
 const FILES = { fb: 10, ig: 20, th: 20, x: 20, li: 20, lp: 20, yt: 1 };
 function issue(id, v = w, strict = tried) {
@@ -30,6 +30,8 @@ function issue(id, v = w, strict = tried) {
   if (over > 0 && chains(id) && v.acc.length === 1) return [`${over} characters too long for ${ACC[id].name}.`, 'Split it into parts', () => split(id, -1)];
   if (over > 0) return [`${over} characters too long for ${ACC[id].name}.`, v.acc.length > 1 && `Make a separate version for ${ACC[id].name}`, () => separate(id)];
   if (long > 0) return [`The first reply is ${long} characters too long for ${ACC[id].name}.`, 'Shorten it', () => { commenting = true; draw(); $('c-comment').focus(); }];
+  if (id === 'th' && new Set(links(v.comment || '')).size > 5) return ['Threads takes at most 5 links in the first reply.', 'Change it', () => { commenting = true; draw(); $('c-comment').focus(); }];
+  if (id === 'x' && !ACC.x.hand && [t, v.comment || ''].some(s => new Set(s.match(/\$[A-Za-z]{1,6}\b/g)).size > 1)) return ['X lets apps send at most one cashtag, such as $ABC, in a post or reply.', 'Change it', () => $('c-text').focus()];
   if (id === 'yt' && v.media.length && (v.media.length > 1 || v.media[0].kind !== 'video')) return v.acc.length > 1 ? ['YouTube needs one video, and nothing else.', 'Leave out YouTube', () => toggle(id)] : ['YouTube needs one video, and nothing else.'];
   if (id === 'yt' && !v.media.length && (t || title || strict)) return ['YouTube needs a video.', 'Add one', () => $('c-add').click()];
   if (id === 'yt' && !title && (v.media.length || strict)) return ['YouTube needs a title.', 'Write one', () => $('c-title').focus()];

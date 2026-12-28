@@ -99,7 +99,7 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 	if have.Ready {
 		return nil
 	}
-	if have.Kind == "videos" || p.app.page {
+	if have.Kind != "images" || p.app.page {
 		pause := 5 * time.Second
 		for _, id := range have.IDs {
 			if err = p.fileReady(ctx, login, have.Kind, id, pause); errors.Is(err, errMayNotLook) {
@@ -218,7 +218,7 @@ func (p Publisher) fileReady(ctx context.Context, login post.Login, kind, id str
 		_, err := p.call(ctx, login, "GET", "/rest/"+kind+"/"+url.QueryEscape(id), nil, &got)
 		var no refused
 		switch {
-		case errors.As(err, &no) && no.status == http.StatusForbidden:
+		case errors.As(err, &no) && (no.status == http.StatusForbidden || kind == "documents" && !p.app.page && (no.status == http.StatusBadRequest || no.status == http.StatusNotFound)): // LinkedIn does not say whether a profile may look at its PDFs
 			return errMayNotLook
 		case err != nil:
 			return err

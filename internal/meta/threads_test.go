@@ -221,6 +221,33 @@ func TestThreadsAfterALostAnswer(t *testing.T) {
 		}
 	}
 
+	// It went out late. A refusal to name it must not look like a post that never went out, or the user posts it twice.
+	r, f := threadsRig(t)
+	lost, live := false, false
+	f.fail["POST /17/threads_publish"] = func() (int, string) {
+		if live {
+			return 400, `{"error":{"code":100}}`
+		}
+		lost = true
+		return 502, ""
+	}
+	f.fail["GET /101"] = func() (int, string) {
+		if live {
+			return 200, `{"status":"PUBLISHED"}`
+		}
+		return 0, ""
+	}
+	late := &post.Post{Text: "Hello"}
+	r.Goes("th", late)
+	for range 12 {
+		live = live || lost && r.Target("th", late.ID).Status == store.Scheduled
+		r.Clock = r.Clock.Add(time.Minute)
+		r.Tick()
+	}
+	if got := r.Target("th", late.ID); !live || got.Status != store.Unknown {
+		t.Errorf("out late: %v %+v", live, got)
+	}
+
 	// A reply finds out at once, because its container is not kept.
 	for name, c := range map[string]struct {
 		status  int
@@ -241,7 +268,7 @@ func TestThreadsAfterALostAnswer(t *testing.T) {
 			t.Errorf("reply, %s: %+v", name, got)
 		}
 	}
-	r, f := threadsRig(t)
+	r, f = threadsRig(t)
 	f.fail["GET /102"] = func() (int, string) { return 502, "" }
 	if got := r.Goes("th", &post.Post{Text: "Hello", Comment: "First"}); got.Comment != store.Scheduled || !strings.Contains(got.CommentError, "Nothing was posted") {
 		t.Errorf("a reply that was not sent yet: %+v", got)

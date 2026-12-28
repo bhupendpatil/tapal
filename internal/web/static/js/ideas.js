@@ -61,11 +61,13 @@ function ideaSheet(id) {
       h('span', { class: 'badges' }, p.acc.map(badge)), h('span', {}, h('b', {}, when(p.date)), h('small', {}, [kindFor(p), p.text || p.media[0]?.name].filter(Boolean).join(' · '))),
       p.status === 'draft' && p.date < now() ? h('span', { class: 'tag bad' }, 'Past') : tagOf(p)), h('button', { type: 'button', class: 'round more', 'aria-label': `More for ${p.acc.map(a => ACC[a].name).join(', ')}, ${when(p.date)}`, onclick: () => menu(p) }, '⋯')))),
     idea.notes && h('details', { open: list.some(movable) }, h('summary', {}, 'Before posting'), h('p', { class: 'notes' }, idea.notes)),
+    drafts.some(p => p.acc.includes('yt')) && uploadTerms(),
     drafts.length > 0 && pill(drafts.length > 1 ? `Schedule all ${drafts.length} drafts` : 'Schedule the draft', () => scheduleAll(id), 'primary'),
     pill('Edit name and notes', () => editIdea(id)), list.some(movable) && pill('Move to another day', () => ideaDay(id)), pill('Copy to another day', () => ideaDay(id, true)), cancel());
 }
 // Checks each draft as the composer would. Whatever is not ready stays a draft, with the reason.
 // A text that repeats is scheduled all the same, and the user is told.
+const uploadTerms = () => { const p = $('c-terms').cloneNode(true); p.removeAttribute('id'); p.hidden = false; return p; }; // YouTube wants this wherever a video is sent off
 async function scheduleAll(id) {
   if (busy) return;
   busy = true;

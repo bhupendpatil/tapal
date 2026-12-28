@@ -11,6 +11,7 @@ import (
 const (
 	XPost    = 15_000
 	XLink    = 200_000 // instead of XPost, for a post with a link in it
+	XFile    = 15_000  // for each picture, GIF or video that is uploaded
 	XAltText = 5_000   // for each picture
 	XRead    = 5_000   // for each post that is read
 	XLogin   = 10_000  // for asking who logged in
@@ -28,8 +29,8 @@ func XPrice(text string) int64 {
 }
 
 // XCost is what a whole post costs, with its first reply.
-func XCost(text, reply string, altTexts int) int64 {
-	cost := XPrice(text) + XAltText*int64(altTexts)
+func XCost(text, reply string, files, altTexts int) int64 {
+	cost := XPrice(text) + XFile*int64(files) + XAltText*int64(altTexts)
 	if strings.TrimSpace(reply) != "" {
 		cost += XPrice(reply)
 	}
