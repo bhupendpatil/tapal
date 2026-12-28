@@ -388,3 +388,50 @@ func TestOldLoginLeavesNewOne(t *testing.T) {
 		t.Fatal(l.Token, err)
 	}
 }
+
+// Once the user has made a held back video visible, Tapal knows which one it is, so the link and the comment are not lost.
+func TestUserMadeItVisible(t *testing.T) {
+	for _, x := range []struct {
+		visible string
+		comment string
+	}{{"", store.Published}, {"private", ""}} {
+		r, f, _ := setUp(t)
+		f.fail["/youtube/v3/videos"] = func() (int, string) {
+			if strings.HasPrefix(f.calls[len(f.calls)-1], "PUT") {
+				return 403, `{"error":{"message":"no","errors":[{"reason":"forbiddenPrivacySetting"}]}}`
+			}
+			return 0, ""
+		}
+		p := clip(r, post.Options{Visible: x.visible})
+		p.Comment = "First"
+		if got := r.Goes("yt", p); got.Status != store.Unknown {
+			t.Fatalf("%+v", got)
+		}
+		r.Must(r.Store.Resolve(p.ID, "yt", true))
+		r.Tick()
+		r.Tick()
+		if got := r.Target("yt", p.ID); got.Status != store.Published || got.URL != "https://www.youtube.com/watch?v=vid_-1" || got.Comment != x.comment || got.CommentError != "" {
+			t.Errorf("%q: %+v", x.visible, got)
+		}
+	}
+}
+
+// A video that was made visible a moment ago may not be known yet where comments go.
+func TestCommentTooEarly(t *testing.T) {
+	r, f, _ := setUp(t)
+	n := 0
+	f.fail["/youtube/v3/commentThreads"] = func() (int, string) {
+		if n++; n == 1 {
+			return 404, `{"error":{"message":"The video could not be found.","errors":[{"reason":"videoNotFound"}]}}`
+		}
+		return 0, ""
+	}
+	p := clip(r, post.Options{})
+	p.Comment = "First"
+	r.Goes("yt", p)
+	r.Clock = r.Clock.Add(3 * time.Minute)
+	r.Tick()
+	if got := r.Target("yt", p.ID); got.Comment != store.Published || len(f.comments) != 1 {
+		t.Errorf("%+v, %d comments", got, len(f.comments))
+	}
+}

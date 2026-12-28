@@ -399,6 +399,10 @@ func (p Publisher) Comment(ctx context.Context, j post.Job) error {
 		return unsent(err)
 	}
 	_, err = p.call(ctx, "POST", "/youtube/v3/commentThreads?part=snippet", http.Header{"Content-Type": {"application/json; charset=UTF-8"}}, bytes.NewReader(body), nil)
+	var no answered
+	if errors.As(err, &no) && no.status == http.StatusNotFound { // it became visible a moment ago
+		return post.RetryLater{Reason: "YouTube does not know this video yet, so the comment was not added.", After: 2 * time.Minute}
+	}
 	return err
 }
 

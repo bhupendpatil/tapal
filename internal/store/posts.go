@@ -284,6 +284,12 @@ func (s *Store) resolve(id int64, account string, wasPosted, withReply bool) err
 			at = time.UnixMilli(attempt)
 		}
 		parts, to, why := p.Parts(account, platform), Published, ""
+		var video string // YouTube has the video before it is out, so its id is known
+		if platform == "yt" && wasPosted {
+			if err := tx.QueryRow(`SELECT coalesce(CASE WHEN json_valid(prep_state) THEN json_extract(prep_state, '$.id') END, '') FROM targets WHERE post_id = ? AND account_id = ?`, id, account).Scan(&video); err != nil {
+				return err
+			}
+		}
 		switch {
 		case t.Status != Unknown && !early:
 			why = fmt.Sprintf("Only the first %d of %d parts went out.", len(out), len(parts))
@@ -326,6 +332,14 @@ func (s *Store) resolve(id int64, account string, wasPosted, withReply bool) err
 		}
 		if early && !withReply && strings.TrimSpace(p.Comment) != "" { // x.com cannot schedule the reply, so the user hears when the post is out
 			_, err := tx.Exec(`UPDATE targets SET comment_status = ?, comment_error = '', next_try = ? WHERE post_id = ? AND account_id = ?`, Scheduled, p.Date.Add(time.Minute).UnixMilli(), id, account)
+			return err
+		}
+		if video != "" {
+			comment := ""
+			if strings.TrimSpace(p.Comment) != "" && !p.Options.Kids && p.Options.Visible != "private" {
+				comment = Scheduled
+			}
+			_, err := tx.Exec(`UPDATE targets SET url = ?, remote_id = ?, comment_status = ?, comment_error = '' WHERE post_id = ? AND account_id = ?`, "https://www.youtube.com/watch?v="+video, video, comment, id, account)
 			return err
 		}
 		if to != Published || t.Status != Unknown || t.Hand { // by hand, the user adds the comment too
