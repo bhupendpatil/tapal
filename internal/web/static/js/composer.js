@@ -37,7 +37,7 @@ $('c-all').onclick = () => { const all = step > 0; try { localStorage.setItem('a
 function compose(from = {}, post = null) {
   if (!post && !offered().length) return toast('Connect an account first.', 'Open Accounts', settings);
   orig = post;
-  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : from.acc ? from.acc.filter(id => offered().includes(id)) : picks(lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: { ...from.options }, date: from.date > now() ? from.date : !from.date ? nextUsual() || nine() : soon() };
+  w = { id: post?.id, revision: post?.revision, acc: post ? from.acc.filter(id => !sent(post, id)) : from.acc ? from.acc.filter(id => offered().includes(id)) : picks(lastAcc), text: from.text || '', per: { ...from.per }, media: [...(from.media || [])], more: (from.more || []).map(p => ({ text: p.text, media: [...p.media] })), alt: { ...from.alt }, comment: from.comment || '', idea: from.idea, options: structuredClone(from.options || {}), date: from.date > now() ? from.date : !from.date ? nextUsual() || nine() : soon() };
   untimed = !post && !from.date;
   if (w.acc.length === 1 && w.acc[0] in w.per) { w.text = w.per[w.acc[0]]; w.per = {}; }
   view = w.acc[0]; tried = finished = dirty = false; commenting = !!w.comment;
@@ -59,7 +59,8 @@ function compose(from = {}, post = null) {
   $('composer').scrollTop = 0;
   begun(orig) ? ($('part-' + (partsOut(orig, begun(orig)) - 1)) || $('c-part')).focus() : stageFocus();
 }
-const blank = v => !v.text.trim() && !v.options.title?.trim() && !v.options.topic?.trim() && !v.more.some(p => p.text.trim() || p.media.length) && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
+const asks = p => !!p && [p.question || '', ...p.choices].some(t => t.trim()); // whether anything of a poll is written
+const blank = v => !v.text.trim() && !v.options.link && !asks(v.options.poll) && !v.options.people?.length && !v.options.collaborators?.length && !v.options.title?.trim() && !v.options.topic?.trim() && !v.more.some(p => p.text.trim() || p.media.length) && !v.comment.trim() && !v.media.length && !Object.values(v.per).some(Boolean);
 const drafting = () => !orig || orig.status === 'draft';
 function changed() {
   dirty = true;
@@ -155,6 +156,87 @@ const thumbs = (v, fixed) => v.media.map((m, i) => h('li', fixed ? {} : sortable
     h('button', { type: 'button', class: 'round', 'aria-label': `Remove ${m.name}`, onclick: () => { v.media.splice(i, 1); changed(); (v === w ? $('c-add') : shelf(v).parentElement.querySelector('.part-add')).focus(); } }, '✕'),
     v.media.length > 1 && h('div', { class: 'order' }, nudge(v, m, i, -1), h('span', { 'aria-hidden': 'true' }, i + 1), nudge(v, m, i, 1))]));
 
+/* A poll, and the preview of a link. */
+// Takes options away, and can bring them back.
+function drop(said, ...keys) {
+  const mine = w, was = Object.fromEntries(keys.filter(k => k in w.options).map(k => [k, w.options[k]]));
+  for (const k of keys) delete w.options[k];
+  changed();
+  $('c-add').focus();
+  toast(said, 'Undo', () => { if (w === mine && $('composer').open) { Object.assign(w.options, was); changed(); } });
+}
+// The title and picture of the link go with it, unless something else uses them.
+const dropLink = () => drop('The link preview is removed.', 'link', ...(w.media.some(m => m.kind === 'video') ? [] : ['cover']), ...(w.acc.includes('yt') || w.options.carousel || w.media.some(m => m.kind === 'pdf') ? [] : ['title']));
+const dropPoll = () => drop('The poll is removed.', 'poll');
+const addChoice = () => { w.options.poll.choices.push(''); changed(); $('c-choice-' + (w.options.poll.choices.length - 1)).focus(); };
+function pollBox(poll, li, th) {
+  const say = (id, label, set) => h('input', { id, 'aria-label': label, placeholder: label, oninput: e => { set(e.target.value); changed(); } });
+  return [h('div', { class: 'part-top' }, 'Poll', h('button', { type: 'button', class: 'round', 'aria-label': 'Remove the poll', onclick: dropPoll }, '✕')),
+    li && say('c-question', 'Question on LinkedIn', t => { w.options.poll.question = t; }),
+    ...poll.choices.map((_, i) => h('div', { class: 'choice' }, say('c-choice-' + i, `Choice ${i + 1}`, t => { w.options.poll.choices[i] = t; }),
+      poll.choices.length > 2 && h('button', { type: 'button', class: 'round', 'aria-label': `Remove choice ${i + 1}`, onclick: () => { w.options.poll.choices.splice(i, 1); changed(); $('c-choice-' + Math.max(0, i - 1)).focus(); } }, '✕'))),
+    poll.choices.length < 4 && link('+ Add a choice', addChoice),
+    li && h('label', {}, 'How long on LinkedIn', h('select', { id: 'c-days', onchange: e => { w.options.poll.days = +e.target.value; changed(); } }, Object.entries(DAYS).map(([n, name]) => h('option', { value: n }, name)))),
+    th && h('p', {}, 'On Threads, your text above is the question, and the poll runs for a day.')].filter(Boolean);
+}
+function drawPoll(out) {
+  const box = $('c-poll'), { poll } = w.options, li = w.acc.some(linked), th = w.acc.includes('th'), key = poll ? `${poll.choices.length} ${li} ${th}` : '';
+  $('c-poll-add').hidden = !!poll || out > 0 || w.media.length > 0 || !w.acc.some(id => id in POLL);
+  box.hidden = !poll || out > 0;
+  // The fields stay while someone types in them.
+  if (box.dataset.key !== key) { box.dataset.key = key; box.replaceChildren(...(poll ? pollBox(poll, li, th) : [])); }
+  if (!poll) return;
+  for (const [id, now] of [['c-question', poll.question || ''], ['c-days', String(poll.days)], ...poll.choices.map((c, i) => ['c-choice-' + i, c])]) if ($(id) && $(id).value !== now) $(id).value = now;
+}
+$('c-poll-add').onclick = () => { w.options.poll = { choices: ['', ''], days: 3 }; changed(); $('c-poll').querySelector('input').focus(); };
+// The web address in the text that could be shown as a preview.
+function offer() {
+  const id = w.acc.find(id => takesLink(id) && kindOf(id, w.options) !== 'Story'), found = id && !w.media.length && !w.options.link && !w.options.poll && linkIn(textOf(id));
+  return found && hostOf(found) ? found : '';
+}
+function drawLink(out) {
+  const o = w.options, on = w.acc.some(takesLink) && !!o.link, found = !out && offer();
+  $('c-link-add').hidden = !found;
+  $('c-link-add').textContent = found ? `Show a preview of ${hostOf(found)}` : '';
+  $('c-link-box').hidden = !w.acc.some(takesLink) || !o.link && (w.media.length > 0 || out > 0);
+  if (document.activeElement !== $('c-link') && $('c-link').value !== (o.link || '')) $('c-link').value = o.link || '';
+  $('c-link-on').hidden = !on;
+  if (!$('c-link-on').firstChild) $('c-link-on').append(h('span', {}), link('Remove', dropLink));
+  $('c-link-on').firstChild.textContent = `Preview of ${hostOf(o.link) || 'your link'}`;
+}
+$('c-link-add').onclick = () => {
+  w.options.link = offer();
+  const id = w.acc.find(linked);
+  if (id) w.options.title ||= textOf(id).trim().split('\n')[0].replace(LINK, '').trim().slice(0, 100);
+  changed();
+  (id ? $('c-title') : $('c-link-on').querySelector('button')).focus();
+};
+$('c-link').oninput = e => { w.options.link = whole(e.target.value.trim()); changed(); };
+$('c-link').onchange = e => { e.target.value = w.options.link || ''; };
+// Names on Instagram, with or without the @.
+const namesIn = text => [...new Set(text.split(/[\s,;]+/).map(n => n.replace(/^@+/, '')).filter(Boolean))];
+for (const k of ['people', 'collaborators']) $('c-' + k).oninput = e => { w.options[k] = namesIn(e.target.value); changed(); };
+function drawPeople() {
+  const o = w.options, ig = w.acc.includes('ig');
+  for (const k of ['people', 'collaborators']) if (String(namesIn($('c-' + k).value)) !== String(o[k] || [])) $('c-' + k).value = (o[k] || []).map(n => '@' + n).join(', ');
+  $('c-people-box').hidden = !ig;
+  $('c-collaborators-box').hidden = !ig || o.kind === 'story' && !o.collaborators?.length;
+  $('c-collaborators-note').hidden = !ig || !o.collaborators?.length;
+}
+let playlists = null, askedLists = false; // the user's own on YouTube, once they are known
+function drawPlaylists() {
+  const mine = w.options.playlist || '', all = playlists || [], el = $('c-playlist');
+  if (!askedLists && live && w.acc.includes('yt') && ACC.yt.expires > Date.now()) {
+    askedLists = true;
+    api('GET', '/youtube/playlists').then(r => { playlists = r.playlists || []; if ($('composer').open) drawOptions(); }, () => {}); // a video goes out without one too
+  }
+  $('c-playlist-box').hidden = !all.length && !mine;
+  const list = [['', 'None'], ...all.map(l => [l.id, l.name]), ...(mine && !all.some(l => l.id === mine) ? [[mine, playlists ? 'One that is not in your list any more' : 'The one you picked before']] : [])], key = JSON.stringify(list);
+  if (el.dataset.key !== key) { el.dataset.key = key; el.replaceChildren(...list.map(([id, name]) => h('option', { value: id }, name))); }
+  el.value = mine;
+}
+$('c-playlist').onchange = e => { w.options.playlist = e.target.value; changed(); };
+
 /* Chains: the parts after the first. */
 let into = null; // the part that the next picked file is for
 function partBox(i, fixed) {
@@ -219,6 +301,8 @@ function draw() {
   $('c-text').disabled = $('c-add').disabled = out > 0;
   $('c-media').replaceChildren(...thumbs(w, out > 0));
   drawParts(out);
+  drawPoll(out);
+  drawLink(out);
   const can = w.acc.length > 0, replies = w.acc.every(id => id === 'th' || id === 'x');
   $('c-first').textContent = replies ? '+ First reply' : '+ First comment';
   $('c-comment-label').textContent = replies ? 'First reply' : 'First comment';
@@ -265,12 +349,14 @@ function drawOptions() {
   $('c-join-box').hidden = !(w.acc.includes('x') && ACC.x.hand && [w, ...w.more].some(v => joinable(v.media)));
   $('c-join-note').hidden = $('c-join-box').hidden || !o.onePicture;
   $('c-join-note').textContent = 'You paste only once on X. Look at the preview: small words can get hard to read on a phone.' + ([w, ...w.more].some(v => joinable(v.media) && altTogether(w, v.media).length > ALT_MAX) ? ` The alt texts are over ${ALT_MAX} characters together, so shorten them, or the end is cut on X.` : '');
-  const yt = w.acc.includes('yt');
-  $('c-title-label').textContent = yt ? 'YouTube title' : swipe ? 'Carousel title' : 'PDF title';
-  $('c-title-box').hidden = !(yt || swipe || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
+  const yt = w.acc.includes('yt'), linkOn = !!o.link && !w.media.length && w.acc.some(linked);
+  $('c-title-label').textContent = yt ? 'YouTube title' : swipe ? 'Carousel title' : linkOn ? 'Link title on LinkedIn' : 'PDF title';
+  $('c-title-box').hidden = !(yt || swipe || linkOn || w.acc.some(linked) && w.media.some(m => m.kind === 'pdf'));
   $('c-topic-box').hidden = !w.acc.includes('th');
   for (const k of ['title', 'topic']) if ($('c-' + k).value !== (o[k] || '')) $('c-' + k).value = o[k] || '';
-  $('c-cover-box').hidden = !(video && w.acc.some(covers));
+  $('c-cover-box').hidden = !(video && w.acc.some(covers) || linkOn);
+  drawPeople();
+  drawPlaylists();
   $('c-more').hidden = !w.acc.some(linked);
   $('c-sees-box').hidden = !w.acc.includes('li');
   $('c-sees').value = o.connections ? '1' : '';
@@ -292,7 +378,7 @@ function drawOptions() {
   for (const [id, k] of META) $(id).value = o[k] ? '1' : '';
   $('c-extra').hidden = !w.acc.length;
   $('c-extra-on').textContent = extras() ? `${extras()} in use` : '';
-  $('c-cover').replaceChildren(...(cover ? [pic(cover), link('Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link('+ Video cover', () => $('c-cover-file').click())]));
+  $('c-cover').replaceChildren(...(cover ? [pic(cover), link(linkOn ? 'Remove picture' : 'Remove cover', () => { delete o.cover; changed(); $('c-cover').querySelector('button').focus(); })] : [link(linkOn ? '+ Picture for the link on LinkedIn' : '+ Video cover', () => $('c-cover-file').click())]));
 }
 $('c-extra').ontoggle = () => { if ($('c-extra').contains(document.activeElement)) $('c-extra').scrollIntoView({ block: 'nearest' }); }; // not when it opens with the post
 $('c-replies').onchange = e => { w.options.replies = e.target.value; changed(); };
@@ -332,10 +418,10 @@ function look() {
   $('c-cost').className = over && 'issue';
   $('c-cost').textContent = `X charges about ${usd(cost)} for this${[textOf('x'), w.comment].some(hasLink) ? ', mostly for the link' : [textOf('x'), w.comment].some(t => MAYBE_LINK.test(t)) ? ', because X may take a word with a dot in it for a link' : ''}. ${over}`;
   // While typing only the words change, so a PDF, video or carousel is not reloaded on every key.
-  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), { ...w.options, title: !!w.options.title?.trim() }, w.date.toDateString(), blank(w)]);
+  const key = JSON.stringify([view, w.acc.map(id => [id, !!issue(id)]), w.per[view], w.media.map(m => [m.url, altOf(w, m)]), w.more.map(p => p.media.map(m => [m.url, altOf(w, m)])), { ...w.options, title: !!w.options.title?.trim(), link: !!w.options.link, poll: !!w.options.poll, people: !!w.options.people?.length, collaborators: !!w.options.collaborators?.length, playlist: null }, w.date.toDateString(), blank(w)]);
   if (w.acc.length && box.dataset.key === key) {
     const fresh = postView(view, face(view, w)[0], w.media, w.date, {}, face(view, w)[1], w.options, w.more), all = (el, part) => [...(el.matches('.pv') ? [el] : el.querySelectorAll('.pv'))].map(e => e.querySelector(part));
-    for (const part of ['.say', '.reply', '.doc']) { const now = all(fresh, part); all(box, part).forEach((el, i) => now[i] && el?.replaceWith(now[i])); }
+    for (const part of ['.say', '.reply', '.doc', '.site', '.poll', 'header']) { const now = all(fresh, part); all(box, part).forEach((el, i) => now[i] && el?.replaceWith(now[i])); }
     return;
   }
   box.dataset.key = w.acc.length ? key : '';

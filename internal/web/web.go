@@ -58,6 +58,9 @@ type Web struct {
 	Vault        cipher.AEAD                         // nil without TAPAL_SECRET_KEY
 	Alert        func(context.Context, string) error // nil without an address
 
+	Measures func(platform string) bool         // whether it tells how posts did
+	AskNow   func(context.Context, int64) error // asks how a post did
+
 	mu     sync.Mutex
 	wrong  int
 	window time.Time
@@ -72,6 +75,9 @@ type Account struct {
 	Usual    string `json:"usual"`   // usual time to post, in the user's time zone
 	Expires  int64  `json:"expires"` // when its login ends, 0 if not connected
 	Hand     bool   `json:"hand"`    // the user posts there themselves
+	// Whether the platform tells Tapal how posts did, and what the user has to do if it refuses.
+	Measured     bool   `json:"measured"`
+	MeasureError string `json:"measureError"`
 }
 
 type Media struct {
@@ -162,6 +168,8 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /ideas/{id}/move", w.private(w.moveIdea))
 	mux.HandleFunc("POST /posts/{id}/resolve", w.private(w.resolvePost))
 	mux.HandleFunc("POST /posts/{id}/comment", w.private(w.resolveComment))
+	mux.HandleFunc("POST /posts/{id}/stats", w.private(w.askStats))
+	mux.HandleFunc("GET /youtube/playlists", w.private(w.playlists))
 	mux.HandleFunc("POST /snippets", w.private(w.saveSnippet))
 	mux.HandleFunc("DELETE /snippets/{id}", w.private(w.deleteSnippet))
 	mux.HandleFunc("POST /settings", w.private(w.saveSettings))
@@ -233,15 +241,19 @@ func (w *Web) fail(rw http.ResponseWriter, err error) {
 
 func (w *Web) state() (*State, error) {
 	st := &State{Live: w.Live, Alerts: w.Alert != nil, Accounts: []Account{}, Media: []Media{}}
-	rows, err := w.Store.DB.Query(`SELECT id, platform, name, usual, expires_at FROM accounts ORDER BY rowid`)
+	rows, err := w.Store.DB.Query(`SELECT id, platform, name, usual, expires_at, stats_error FROM accounts ORDER BY rowid`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var a Account
-		if err := rows.Scan(&a.ID, &a.Platform, &a.Name, &a.Usual, &a.Expires); err != nil {
+		if err := rows.Scan(&a.ID, &a.Platform, &a.Name, &a.Usual, &a.Expires, &a.MeasureError); err != nil {
 			return nil, err
+		}
+		a.Measured = w.Live && a.Expires != 0 && w.Measures != nil && w.Measures(a.Platform)
+		if !a.Measured {
+			a.MeasureError = ""
 		}
 		st.Accounts = append(st.Accounts, a)
 	}

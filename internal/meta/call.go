@@ -43,6 +43,8 @@ func (e refused) Unwrap() error {
 	switch c := e.code; {
 	case e.ended():
 		return store.LoginEnded(e.from)
+	case c == 1500, c == 1609005, e.sub == 1609005:
+		return post.Rejected{Reason: e.from + " could not open the link of this post. Check that it works for everyone, without a login. (" + e.reason + ")"}
 	case e.from == "Threads" && (c == 10 || c >= 200 && c <= 299):
 		return post.Rejected{Reason: "Threads did not allow this. Connect it again in Accounts, and allow everything it asks for. (" + e.reason + ")"}
 	case c == 3, c == 10, c >= 200 && c <= 299:

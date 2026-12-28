@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -30,7 +31,7 @@ func (w *Web) postedLog(rw http.ResponseWriter, r *http.Request) error {
 		}
 		zone = st.Zone
 	}
-	head, file := []string{"Date", "Time (" + zone + ")", "Idea", "Platform", "Kind", "Text", "Files", "Link", "First comment", "Is the comment out?", "Note"}, "tapal-posted-"
+	head, file := []string{"Date", "Time (" + zone + ")", "Idea", "Platform", "Kind", "Text", "Files", "Link", "First comment", "Is the comment out?", "Note", "Views", "Likes", "Comments", "Shares", "Saves", "Counted on"}, "tapal-posted-"
 	if !w.Live {
 		head, file = append(head, "Practice mode"), "tapal-practice-posts-"
 	}
@@ -123,8 +124,8 @@ func logRows(st *State, place *time.Location) [][]string {
 				there = cmp.Or(there, "Not yet")
 			}
 			name := map[string]string{"li": "LinkedIn profile", "lp": "LinkedIn Page"}[platform]
-			all = append(all, entry{s.At, []string{at.Format(time.DateOnly), at.Format("15:04"), ideas[p.Idea], cmp.Or(name, media.Platforms[platform].Name),
-				kind, text, strings.Join(names, ", "), t.URL, comment, there, note}})
+			all = append(all, entry{s.At, append([]string{at.Format(time.DateOnly), at.Format("15:04"), ideas[p.Idea], cmp.Or(name, media.Platforms[platform].Name),
+				kind, text, strings.Join(names, ", "), t.URL, comment, there, note}, results(t, place)...)})
 		}
 	}
 	slices.SortStableFunc(all, func(a, b entry) int { return b.at.Compare(a.at) })
@@ -133,6 +134,20 @@ func logRows(st *State, place *time.Location) [][]string {
 		rows = append(rows, e.row)
 	}
 	return rows
+}
+
+// results leaves a cell empty where the platform does not tell.
+func results(t post.Target, place *time.Location) []string {
+	cells := make([]string, 6)
+	for i, name := range []string{post.Views, post.Likes, post.Comments, post.Shares, post.Saves} {
+		if n, ok := t.Stats[name]; ok {
+			cells[i] = strconv.FormatInt(n, 10)
+		}
+	}
+	if t.StatsAt > 0 {
+		cells[5] = time.UnixMilli(t.StatsAt).In(place).Format(time.DateOnly)
+	}
+	return cells
 }
 
 func kindSent(platform string, s post.Sent, files map[int64]Media) string {

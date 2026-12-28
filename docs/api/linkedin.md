@@ -66,6 +66,16 @@ Source keys (each fact cites one):
 - [U] Whether a profile may ask if its PDF is ready. Tapal asks, and only waits if it is refused.
 - [C] Access requests can take up to 30 business days.
 
+### Link cards, polls and results (version 202611)
+
+- [C] Link: `source` and `title` (under 400 characters) are required, `description`, `thumbnail` (an image URN) and `thumbnailAltText` are optional. LinkedIn does not read the page. ARTICLE. Its samples of a link post that was read back show no `thumbnail`, so Tapal looks for one by text plus address or title. [U] A size limit for the picture; Tapal keeps to 2 MB.
+- [C] Poll: unchanged from section 2. `w_member_social` and `w_organization_social` are both listed. POLL. [U] With a self-service app, and with empty commentary.
+- [C] Results of a Page: `GET /rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity={URN}&shares=List({URN})`, or `ugcPosts=` for a ugcPost. Counts impressions, likes, comments, shares and clicks, organic only, from the last 12 months. No saves. Likes can be below 0. A post that is missing from the answer has 0 for everything. https://learn.microsoft.com/en-us/linkedin/marketing/community-management/organizations/share-statistics
+- [C] It needs `rw_organization_admin`, which the Page login already asks for, and the role ADMINISTRATOR. Someone who may only post gets no results.
+- [R] The ugcPost sample still uses `ugcPosts[0]=`, the form of protocol 1.0. Tapal sends protocol 2.0, where it is `List(...)`. https://learn.microsoft.com/en-us/linkedin/shared/api-guide/concepts/protocol-version [U] on a real Page.
+- [C] Results of a profile: `memberCreatorPostAnalytics` needs `r_member_postAnalytics`, which comes only with the Community Management API. A self-service app gets `profile`, `email` and `w_member_social`, so there are none. https://learn.microsoft.com/en-us/linkedin/marketing/community-management/members/post-statistics INCR, ACCESS
+- [C] Reporting data of a Page may be kept for one year. STORAGE
+
 ## Read again 2026-12-24, for the setup steps in the guide
 
 - [C] Create an app: App name, LinkedIn Page, Privacy policy URL, Upload a logo, terms, **Create app**. Which fields are optional is not said. https://www.linkedin.com/help/linkedin/answer/a1667239
@@ -462,4 +472,4 @@ With a self-service app and a throwaway post each time:
 - The Marketing API Terms and general API Terms were not read in full.
 - CHANGES was read for January to November 2026 only through a page summary.
 - Search extracts, not full pages: HELPC2PA, the Microsoft Q&A thread, Sendible.
-- Page likes, reactions, analytics, events and ads were out of scope.
+- Page likes, reactions, events and ads were out of scope.

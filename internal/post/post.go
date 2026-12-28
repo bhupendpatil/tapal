@@ -25,8 +25,8 @@ type File struct {
 // Options only matter on the platforms that have them.
 type Options struct {
 	Kind     string `json:"kind,omitempty"`     // reel or story, on Facebook and Instagram
-	Cover    int64  `json:"cover,omitempty"`    // media id of a video's cover
-	Title    string `json:"title,omitempty"`    // of a video on YouTube, and of a PDF or carousel on LinkedIn
+	Cover    int64  `json:"cover,omitempty"`    // media id of a video's cover, or of the picture of a link on LinkedIn
+	Title    string `json:"title,omitempty"`    // of a video on YouTube, and of a PDF, carousel or link on LinkedIn
 	Carousel bool   `json:"carousel,omitempty"` // photos become a PDF to swipe through, on LinkedIn
 	Topic    string `json:"topic,omitempty"`    // on Threads
 	// On LinkedIn. Connections is for profiles only: a Page has none.
@@ -39,6 +39,37 @@ type Options struct {
 	Visible     string `json:"visible,omitempty"`    // on YouTube: unlisted or private; empty is public
 	Kids        bool   `json:"kids,omitempty"`       // on YouTube: made for kids
 	OnePicture  bool   `json:"onePicture,omitempty"` // on X by hand: the page joins the pictures, so the user pastes once
+	Link        string `json:"link,omitempty"`       // shown as a preview, on Facebook and LinkedIn, only in a post without files
+	Poll        *Poll  `json:"poll,omitempty"`       // on Threads and LinkedIn, only in a post without files
+	// On Instagram, names without the @.
+	Collaborators []string `json:"collaborators,omitempty"` // the post is theirs too, once they accept
+	People        []string `json:"people,omitempty"`        // tagged in the picture or video
+	Playlist      string   `json:"playlist,omitempty"`      // YouTube's id of the playlist that the video goes into
+}
+
+// Poll asks something. On Threads, the text of the post is the question, and it ends after a day.
+type Poll struct {
+	Question string   `json:"question,omitempty"` // on LinkedIn
+	Choices  []string `json:"choices"`
+	Days     int      `json:"days,omitempty"` // on LinkedIn: 1, 3, 7 or 14
+}
+
+// Stats is how a post did. What a platform does not tell is left out, so 0 always means none.
+type Stats map[string]int64
+
+// The names in Stats.
+const (
+	Views    = "views"
+	Likes    = "likes" // all reactions
+	Comments = "comments"
+	Shares   = "shares" // also reposts and quotes
+	Saves    = "saves"
+)
+
+// Playlist is one of the user's own on YouTube.
+type Playlist struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Sent is exactly what went out. The post itself can still be edited for its other accounts.
@@ -97,6 +128,9 @@ type Target struct {
 	Sent     *Sent `json:"sent,omitempty"`
 	Checking bool  `json:"checking,omitempty"` // Tapal is still finding out what happened
 	Hand     bool  `json:"hand,omitempty"`     // it waits for the user to post it
+	// How the post did, and when Tapal last asked, in Unix milliseconds. Empty until the first answer.
+	Stats   Stats `json:"stats,omitempty"`
+	StatsAt int64 `json:"statsAt,omitempty"`
 }
 
 type Post struct {

@@ -43,6 +43,12 @@ Source keys (official pages; add `.md` for raw markdown; index: https://develope
 ## Read again 2026-12-28
 
 - [C] More than 5 links stop a reply too, not only a post.
+- [C] A poll is `poll_attachment`, a JSON string in the form field, in text-only posts. The options have 1 to 25 "characters"; how those are counted is not said. Nothing is said against a topic, `reply_control`, `is_made_with_ai` or replies together with a poll. POLL, REF
+- [U] Meta's sample app counts the 25 in UTF-8 bytes. Tapal counts characters, so Threads may refuse a long choice with emoji or in Hindi. That happens before anything is posted.
+- [C] Results: `GET /{media-id}/insights?metric=views,likes,replies,reposts,quotes,shares`, with `threads_manage_insights`. Each is `data[].values[0].value`. `views` and `shares` are "in development". Reposts, quotes and shares are three separate metrics; Tapal adds them up. https://developers.facebook.com/documentation/threads/insights
+- [C] `replies` of a first post counts all replies, of a reply only the direct ones. The numbers leave out those of nested replies. So for a chain Tapal asks for `root_post` of the last part, and shows the results of the first. [I] The user's own later parts and first reply are in `replies` too.
+- [C] `threads_manage_insights` is optional in the app's use case, and has to be added there. APP
+- [3P] Threads refuses the whole login when it is asked for a permission that the app does not have. Meta's pages do not say. So Tapal asks for this one only with `THREADS_RESULTS=yes`, and a login without it is fine.
 - [C] Publishing a container again returns the post it has become. If that is refused, the post is out all the same.
 - [C] The newest entry in the changelog is of 18 August 2026. Sections 7 and 9 are from before Tapal was built.
 

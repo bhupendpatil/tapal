@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -15,8 +16,28 @@ import (
 	"github.com/bhupendpatil/tapal/internal/store"
 )
 
+var playlistID = regexp.MustCompile(`^[\w-]{0,100}$`)
+
+// tidy takes away what people type around names and choices.
+func tidy(o *post.Options) {
+	o.Link, o.Playlist = strings.TrimSpace(o.Link), strings.TrimSpace(o.Playlist)
+	for _, names := range []*[]string{&o.Collaborators, &o.People} {
+		for i, name := range *names {
+			(*names)[i] = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "@"))
+		}
+		*names = slices.DeleteFunc(*names, func(name string) bool { return name == "" })
+	}
+	if o.Poll != nil {
+		o.Poll.Question = strings.TrimSpace(o.Poll.Question)
+		for i, c := range o.Poll.Choices {
+			o.Poll.Choices[i] = strings.TrimSpace(c)
+		}
+	}
+}
+
 // check refuses anything that must not be saved, whichever way it arrived.
 func (w *Web) check(p *post.Post, asDraft bool) error {
+	tidy(&p.Options)
 	size := len(p.Text)
 	for _, t := range p.Per {
 		size += len(t)
@@ -64,6 +85,12 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 		return userError{"A title can have at most 400 characters."}
 	case utf8.RuneCountInString(p.Options.Topic) > 50:
 		return userError{"A Threads topic can have at most 50 characters."}
+	case len(p.Options.Link) > 2000:
+		return userError{"This web address is too long."}
+	case !playlistID.MatchString(p.Options.Playlist):
+		return userError{"Choose the YouTube playlist again."}
+	case len(p.Options.Collaborators) > 20 || len(p.Options.People) > 50 || p.Options.Poll != nil && len(p.Options.Poll.Choices) > 10:
+		return userError{"That is too many names or choices."}
 	}
 	files := slices.Clone(p.Media)
 	for _, part := range p.More {
@@ -240,6 +267,7 @@ func (w *Web) checkLimits(p *post.Post) error {
 			}
 			q, where := *p, ""
 			if i > 0 {
+				q.Options.Poll = nil // it belongs to the first part
 				q.Comment, where = "", fmt.Sprintf("Part %d: ", i+1)
 				if strings.TrimSpace(part.Text) == "" && len(files) == 0 {
 					return userError{fmt.Sprintf("Part %d is empty. Write something, or remove it.", i+1)}
@@ -301,7 +329,10 @@ func needsAddress(platform string, o post.Options, files []post.File) bool {
 	case platform != "ig":
 		return false
 	case len(files) == 1 && files[0].Kind == "video":
-		return o.Kind != "story" && (o.ReelsOnly || o.Paid || o.Cover != 0)
+		if o.Kind == "story" {
+			return len(o.People) > 0
+		}
+		return o.ReelsOnly || o.Paid || o.Cover != 0
 	}
-	return slices.ContainsFunc(files, func(f post.File) bool { return f.Kind == "image" })
+	return len(o.People) > 0 || slices.ContainsFunc(files, func(f post.File) bool { return f.Kind == "image" })
 }

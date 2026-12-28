@@ -38,10 +38,7 @@ func (s *Scheduler) prepare(id int64) {
 		return nil
 	}
 	started := s.Now()
-	stop := s.Stop
-	if stop == nil {
-		stop = context.Background()
-	}
+	stop := s.stopping()
 	err = guard(stop, PrepareTimeout, func(ctx context.Context) error {
 		if job.Part > 0 && job.RemoteID == "" {
 			return post.Rejected{Reason: store.NoLink} // or it would start a new chain
@@ -99,7 +96,8 @@ func (s *Scheduler) addFiles(job *post.Job, withMedia bool) (remove func(), err 
 		}
 	}
 	var cover []post.File
-	if job.Options.Cover != 0 {
+	// Without files, it is the picture of a link, which only LinkedIn takes. Elsewhere it must not stop the post.
+	if linkedIn := job.Platform == "li" || job.Platform == "lp"; job.Options.Cover != 0 && (linkedIn || len(job.Media) > 0) {
 		if cover, err = s.Store.Files(s.MediaDir, []int64{job.Options.Cover}); err != nil {
 			return nil, err
 		}
@@ -112,7 +110,7 @@ func (s *Scheduler) addFiles(job *post.Job, withMedia bool) (remove func(), err 
 	kept := false
 	defer func() {
 		if !kept { // also after a crash in a picture library
-			remove()
+			os.RemoveAll(dir) // not remove, which is nil after an error
 		}
 	}()
 	media.OnePicture.Lock()

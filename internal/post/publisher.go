@@ -24,6 +24,7 @@ type Job struct {
 	Attempt           time.Time // when Publish was last started
 	Part, Parts       int       // which part of a chain this is, from 0, and how many there are
 	Sent              *Sent     // the parts that are out
+	Held              bool      // the platform keeps the post until its time, or will: set for Prepare, Hold, Check and Cancel
 
 	// Keep saves what Prepare has so far. An error means the post was changed, so Prepare should stop.
 	Keep func(state string) error
@@ -48,6 +49,38 @@ type Publisher interface {
 	// Comment adds job.Comment under the post job.RemoteID. Its errors mean the same as those of Publish.
 	Comment(context.Context, Job) error
 }
+
+// Measurer is a Publisher whose platform tells how a post did. It is asked with the Job of a post that is out, which
+// has RemoteID and Sent. A Rejected means that asking again will not help until the user does what it says,
+// such as connecting again, ErrNoStats that this post has none, and any other error that it may work later.
+type Measurer interface {
+	Stats(context.Context, Job) (Stats, error)
+}
+
+var ErrNoStats = errors.New("this platform does not tell how the post did")
+
+// Holder is a Publisher whose platform can keep a post and publish it at its time, without Tapal.
+type Holder interface {
+	// Holds tells whether the platform can keep this post. It asks nobody. The time is not its business.
+	Holds(platform string, o Options, video bool) bool
+	// Hold hands over a prepared post, to go out at Job.Due, and returns its id there. Its errors mean the same as
+	// those of Publish: after any that is not a Rejected or RetryLater, the platform may have the post.
+	// From then on, Check returns Waiting for a post that the platform keeps and has not published yet.
+	Hold(context.Context, Job) (id string, err error)
+	// Cancel takes the post Job.RemoteID back. No error means it certainly will not go out. A Rejected means it is
+	// certainly still kept, ErrOut that it is out already, and any other error that nobody knows.
+	Cancel(context.Context, Job) error
+}
+
+// Waiting is what Check says about a post that the platform keeps until its time.
+type Waiting struct {
+	ID string
+	At time.Time
+}
+
+func (Waiting) Error() string { return "the platform keeps this post until its time" }
+
+var ErrOut = errors.New("the post is out already")
 
 // NotThere is only for proof that the post did not go out, because it will be sent again.
 type NotThere struct{}

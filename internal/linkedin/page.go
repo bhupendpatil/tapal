@@ -71,7 +71,7 @@ func (p Publisher) find(ctx context.Context, login post.Login, j post.Job) (post
 			return post.Receipt{}, err
 		}
 	}
-	if files.Owner != "" && files.Owner != login.ID || len(files.IDs) == 0 && strings.TrimSpace(j.Text) == "" {
+	if files.Owner != "" && files.Owner != login.ID || len(files.IDs) == 0 && strings.TrimSpace(j.Text) == "" && j.Options.Poll == nil && j.Options.Link == "" {
 		return post.Receipt{}, post.ErrCannotCheck
 	}
 	var got struct {
@@ -89,8 +89,18 @@ func (p Publisher) find(ctx context.Context, login post.Login, j post.Job) (post
 		if q.LifecycleState != "PUBLISHED" || time.UnixMilli(q.CreatedAt).Before(j.Attempt.Add(-2*time.Minute)) {
 			continue
 		}
-		same := strings.TrimSpace(j.Text) != "" && words(q.Commentary) == words(littleText(j.Text))
-		if len(files.IDs) > 0 { // each file was uploaded for this post only
+		var has struct {
+			Poll    struct{ Question string }
+			Article struct{ Source, Title string }
+		}
+		json.Unmarshal(q.Content, &has) // most posts have neither
+		same := words(q.Commentary) == words(littleText(j.Text))
+		switch {
+		case len(j.Media) == 0 && j.Options.Poll != nil:
+			same = same && strings.TrimSpace(has.Poll.Question) == strings.TrimSpace(j.Options.Poll.Question)
+		case len(j.Media) == 0 && j.Options.Link != "": // LinkedIn's own samples leave out the picture here
+			same = same && has.Article.Title != "" && (has.Article.Source == j.Options.Link || has.Article.Title == strings.TrimSpace(j.Options.Title))
+		case len(files.IDs) > 0: // each file was uploaded for this post only
 			same = strings.Contains(string(q.Content), `"`+files.IDs[0]+`"`)
 		}
 		if same {

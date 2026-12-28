@@ -60,7 +60,7 @@ function card(p) {
     p.media[0] && pic(p.media[0]),
     h('a', { href: '#post-' + p.id, class: 'open', draggable: String(canMove(p)), 'data-id': p.id, onclick: e => { e.preventDefault(); open(p); } },
       h('span', { class: 'meta' }, h('time', {}, clock(p.date)), h('span', { class: 'badges' }, p.acc.map(badge)), p.acc.length < 4 && h('span', { class: 'names', 'aria-hidden': 'true' }, p.acc.map(id => ACC[id].name).join(', ')), tagOf(p), badComments(p).length > 0 && h('span', { class: 'tag bad' }, 'Comment missing')),
-      h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet')), noteOf([p])),
+      h('span', { class: 'words' }, p.text || (p.media[0]?.name ?? 'No text yet')), page === 'past' && didOf([p]), noteOf([p])),
     h('button', { type: 'button', class: 'round more', 'aria-label': `More for ${when(p.date)}, ${p.text.slice(0, 40)}`, onclick: () => menu(p) }, '⋯'));
   return el;
 }
@@ -87,7 +87,7 @@ function ideaCard(idea, list) {
     ondragend: () => { dragged = null; el.classList.remove('dragging'); } }, cover && pic(cover),
     h('a', { href: '#idea-' + idea.id, class: 'open', draggable: String(free), 'data-idea': idea.id, onclick: e => { e.preventDefault(); ideaSheet(idea.id); } },
       h('span', { class: 'words' }, h('strong', {}, idea.name)),
-      h('span', { class: 'meta' }, h('time', {}, [...new Set([list[0], list.at(-1)].map(p => clock(p.date)))].join(' to ')), h('span', { class: 'badges' }, [...new Set(list.flatMap(p => p.acc))].map(badge)), worst && tagOf(worst)), noteOf(list)));
+      h('span', { class: 'meta' }, h('time', {}, [...new Set([list[0], list.at(-1)].map(p => clock(p.date)))].join(' to ')), h('span', { class: 'badges' }, [...new Set(list.flatMap(p => p.acc))].map(badge)), worst && tagOf(worst)), page === 'past' && didOf(list), noteOf(list)));
   return el;
 }
 
@@ -180,7 +180,7 @@ function drawHome() {
   $('feed').replaceChildren(...{
     week: () => Array.from({ length: 7 }, (_, i) => column(at(week + i, 0))),
     month: () => [on(picked).length ? group(picked) : say('Tap a day to see its posts, or a free day to fill it.')],
-    past: () => { const list = past(); return list.length ? list : [say('Nothing here yet. Posts show up here as soon as they are out.')]; },
+    past: () => { const list = past(); return list.length ? [best(), ...list].filter(Boolean) : [say('Nothing here yet. Posts show up here as soon as they are out.')]; },
     accounts: accountsPage,
     settings: settingsPage,
   }[page]());

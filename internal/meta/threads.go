@@ -3,6 +3,7 @@ package meta
 import (
 	"context"
 	"crypto/cipher"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/url"
@@ -21,6 +22,9 @@ type Threads struct {
 	secret string
 	WWW    string // address, so tests can use their own
 	Tokens *App   // where logins are made and renewed
+	// Results asks for the permission to see how posts did. The user has to add it to the app first: Threads may
+	// refuse the whole login over a permission that the app does not have.
+	Results bool
 }
 
 func NewThreads(id, secret string) *Threads {
@@ -28,15 +32,19 @@ func NewThreads(id, secret string) *Threads {
 	app.name, app.API = "Threads", "https://graph.threads.com/v1.0"
 	tokens := *app
 	tokens.API = "https://graph.threads.com"
-	return &Threads{app, secret, "https://threads.com", &tokens}
+	return &Threads{App: app, secret: secret, WWW: "https://threads.com", Tokens: &tokens}
 }
 
 var neededThreads = []string{"threads_basic", "threads_content_publish", "threads_manage_replies", "threads_read_replies"}
 
 // LoginURL is where the user gives permission.
 func (t *Threads) LoginURL(back, state string) string {
+	scope := strings.Join(neededThreads, ",")
+	if t.Results {
+		scope += "," + seeThreads // not in neededThreads, because posting works without it
+	}
 	return t.WWW + "/oauth/authorize?" + url.Values{"response_type": {"code"}, "client_id": {t.id}, "redirect_uri": {back},
-		"state": {state}, "scope": {strings.Join(neededThreads, ",")}}.Encode()
+		"state": {state}, "scope": {scope}}.Encode()
 }
 
 type threadsToken struct {
@@ -200,6 +208,17 @@ func (p ThreadsPublisher) build(ctx context.Context, login post.Login, j post.Jo
 	}
 	if j.Options.AI {
 		whole.Set("is_made_with_ai", "true")
+	}
+	if poll := j.Options.Poll; poll != nil && j.Part == 0 {
+		options := map[string]string{}
+		for i, c := range poll.Choices {
+			options["option_"+string(rune('a'+i))] = strings.TrimSpace(c)
+		}
+		choices, err := json.Marshal(options)
+		if err != nil {
+			return "", err
+		}
+		whole.Set("poll_attachment", string(choices))
 	}
 	var items []string
 	for i, path := range j.Files {

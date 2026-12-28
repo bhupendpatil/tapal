@@ -44,6 +44,11 @@ type Scheduler struct {
 
 	reminding atomic.Bool
 	remindAt  atomic.Int64 // no reminder before this time
+
+	asking    atomic.Bool
+	resultsAt atomic.Int64        // no look at results before this time
+	asked     map[int64]time.Time // when a target's results were last asked for
+	pageAsked []time.Time         // the same for the LinkedIn Page, in the last day
 }
 
 // Recover must run once at start-up, before the first Tick. Anything still marked as
@@ -136,13 +141,14 @@ func (s *Scheduler) Tick() error {
 	for _, id := range ids {
 		s.wg.Go(func() { s.comment(id) })
 	}
+	s.results()
 	return nil
 }
 
 // ClaimDue claims every post that is ready and due, or only the given target.
 func (s *Scheduler) ClaimDue(only int64) ([]int64, error) {
 	now := s.Now().UnixMilli()
-	return s.claim(`UPDATE targets SET status = ?, attempt_at = ? WHERE status = ? AND prep = 'ready' AND next_try <= ? AND (? = 0 OR id = ?)
+	return s.claim(`UPDATE targets SET status = ?, attempt_at = ?, owner = (SELECT remote_id FROM accounts WHERE id = account_id) WHERE status = ? AND prep = 'ready' AND next_try <= ? AND (? = 0 OR id = ?)
 		AND post_id IN (SELECT id FROM posts WHERE draft = 0 AND run_at <= ? AND revision = prep_revision) RETURNING id`,
 		store.Publishing, now, store.Scheduled, now, only, only, now)
 }
@@ -221,9 +227,9 @@ func (s *Scheduler) out(job post.Job, got post.Receipt, from string, at time.Tim
 		log.Printf("keeping a copy of what was sent: %v", err)
 	}
 	// Saved together, so a crash can never leave a live post without its comment waiting, or send a part again.
-	s.save(job.Target, `UPDATE targets SET status = ?, error = ?, url = CASE WHEN ? = 0 THEN ? ELSE url END, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = ?, check_at = 0,
+	s.save(job.Target, `UPDATE targets SET status = ?, error = ?, url = CASE WHEN ? = 0 THEN ? ELSE url END, first_id = CASE WHEN ? = 0 THEN ? ELSE first_id END, remote_id = ?, comment_status = ?, comment_error = ?, sent = ?, tries = 0, next_try = ?, check_at = 0,
 		prep = '', prep_state = '' WHERE id = ? AND post_id = ? AND status = ? AND attempt_at = ?`,
-		status, why, job.Part, got.URL, got.ID, comment, commentWhy, string(copy), next, job.Target, job.Post, from, job.Attempt.UnixMilli())
+		status, why, job.Part, got.URL, job.Part, got.ID, got.ID, comment, commentWhy, string(copy), next, job.Target, job.Post, from, job.Attempt.UnixMilli())
 }
 
 // check finds out what happened to a post that got no clear answer, where the platform allows it.
@@ -352,6 +358,9 @@ func (s *Scheduler) load(id int64) (post.Job, int, error) {
 		return job, tries, errors.New("no part is left to send")
 	}
 	job.Text, job.Media, job.Alt, job.Options = parts[job.Part].Text, parts[job.Part].Media, p.Alt, options
+	if job.Part > 0 {
+		job.Options.Poll = nil // it belongs to the first part
+	}
 	if job.Options.Kind == "story" && (job.Platform == "fb" || job.Platform == "ig") {
 		job.Comment = "" // a Story has no comments
 	}

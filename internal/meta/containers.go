@@ -180,7 +180,7 @@ func (p containers) Publish(ctx context.Context, j post.Job) (post.Receipt, erro
 func (p containers) send(ctx context.Context, login post.Login, id string) (post.Receipt, error) {
 	var got struct {
 		ID    string
-		Issue json.RawMessage `json:"config_issue"` // only Instagram has this
+		Issue json.RawMessage `json:"config_issue"` // what was left out; only Instagram has this
 	}
 	if err := p.call(ctx, login, "POST", "/"+login.ID+p.publish, url.Values{"creation_id": {id}}, &got); err != nil {
 		return post.Receipt{}, post.SendError(p.app.name, err)
@@ -192,6 +192,9 @@ func (p containers) send(ctx context.Context, login post.Login, id string) (post
 	out := post.Receipt{ID: got.ID}
 	if strings.Contains(string(got.Issue), "CAPTION_NOT_ATTACHED") {
 		out.Warning = "This is out, but Instagram left out the text. Add it in the Instagram app."
+	}
+	if strings.Contains(string(got.Issue), "USER_TAGGING_FAILURE") {
+		out.Warning = strings.TrimSpace(out.Warning + " This is out, but Instagram did not tag the people. Tag them in the Instagram app.")
 	}
 	var at struct{ Permalink string }
 	if err := p.call(ctx, login, "GET", "/"+got.ID, url.Values{"fields": {"permalink"}}, &at); err != nil {

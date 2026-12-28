@@ -23,7 +23,7 @@ func (s *Store) SaveLogin(account string, l post.Login, vault cipher.AEAD) error
 		if have != "" && have != l.ID {
 			return ErrOtherLogin
 		}
-		_, err := tx.Exec(`UPDATE accounts SET name = ?, remote_id = ?, token = ?, expires_at = ? WHERE id = ?`, l.Name, l.ID, token, l.Expires.UnixMilli(), account)
+		_, err := tx.Exec(`UPDATE accounts SET name = ?, remote_id = ?, token = ?, expires_at = ?, stats_error = '', stats_next = 0 WHERE id = ?`, l.Name, l.ID, token, l.Expires.UnixMilli(), account)
 		return err
 	})
 }
@@ -96,9 +96,23 @@ func (s *Store) ForgetLogin(account string) error {
 		if _, err := tx.Exec(`UPDATE targets SET remote_id = '' WHERE account_id = ? AND (status <> ? OR comment_status IN (?, ?))`, account, Published, Failed, Unknown); err != nil {
 			return err
 		}
-		_, err := tx.Exec(`UPDATE accounts SET remote_id = '', token = NULL, expires_at = 0 WHERE id = ?`, account)
+		// YouTube's rules: the numbers go with the permission. Once the same channel is back, it is asked again.
+		if account == "yt" {
+			if _, err := tx.Exec(`UPDATE targets SET stats = '', stats_at = 0, stats_next = min(stats_next, 0) WHERE account_id = ?`, account); err != nil {
+				return err
+			}
+		}
+		_, err := tx.Exec(`UPDATE accounts SET remote_id = '', token = NULL, expires_at = 0, stats_error = '', stats_next = 0 WHERE id = ?`, account)
 		return err
 	})
+}
+
+// DropOldStats deletes results that a platform's rules do not let Tapal keep any longer:
+// after 30 days without asking again on YouTube, and after a year for a LinkedIn Page.
+func (s *Store) DropOldStats(now time.Time) error {
+	_, err := s.DB.Exec(`UPDATE targets SET stats = '', stats_at = 0 WHERE stats <> '' AND stats_at <= CASE (SELECT platform FROM accounts WHERE id = account_id)
+		WHEN 'yt' THEN ? WHEN 'lp' THEN ? ELSE 0 END`, now.AddDate(0, 0, -30).UnixMilli(), now.AddDate(-1, 0, 0).UnixMilli())
+	return err
 }
 
 // AddAccounts makes a place for every platform, connected or not, so drafts can be made for all of them.

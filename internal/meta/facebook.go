@@ -224,6 +224,9 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 		err = p.call(ctx, login, "POST", page+"/photo_stories", url.Values{"photo_id": have.Photos}, &got)
 	default:
 		q := url.Values{"message": {j.Text}}
+		if j.Options.Link != "" && len(have.Photos) == 0 {
+			q.Set("link", j.Options.Link)
+		}
 		for i, id := range have.Photos {
 			q.Set(fmt.Sprintf("attached_media[%d]", i), `{"media_fbid":"`+id+`"}`)
 		}

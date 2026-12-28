@@ -302,9 +302,17 @@ dialog::backdrop { background: light-dark(#2d1b1080, #000000a6); }
 #c-extra label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; padding: .5rem 0; font-weight: 600; }
 #c-extra p { padding-bottom: .5rem; color: var(--muted); font-size: .95rem; }
 #c-title-box input { flex: 1; min-width: 0; }
-:is(#c-options, #c-extra) :is(input:not([hidden]), select) { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--muted); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
-:is(#c-options, #c-extra) select:not([hidden]) { appearance: none; padding-right: 2.75rem; background: linear-gradient(45deg, #0000 50%, var(--ink) 50%) right 1.36rem center / .35rem .35rem no-repeat, linear-gradient(-45deg, #0000 50%, var(--ink) 50%) right 1.05rem center / .35rem .35rem no-repeat, var(--card); } #c-extra select { min-width: 11rem; }
+:is(#c-options, #c-extra, #c-poll) :is(input:not([hidden]), select) { min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--muted); border-radius: 9rem; background: var(--card); color: var(--ink); font: inherit; font-weight: 500; }
+:is(#c-options, #c-extra, #c-poll) select:not([hidden]) { appearance: none; padding-right: 2.75rem; background: linear-gradient(45deg, #0000 50%, var(--ink) 50%) right 1.36rem center / .35rem .35rem no-repeat, linear-gradient(-45deg, #0000 50%, var(--ink) 50%) right 1.05rem center / .35rem .35rem no-repeat, var(--card); } #c-extra select { min-width: 11rem; }
 #c-topic { width: 10rem; }
+#c-extra :is(#c-link, #c-people, #c-collaborators) { width: 16rem; max-width: 100%; }
+#c-link-on { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1rem; overflow-wrap: anywhere; }
+#c-poll { display: grid; gap: .6rem; margin-top: .9rem; }
+#c-poll input { flex: 1; min-width: 0; width: 100%; }
+#c-poll .choice { display: flex; align-items: center; gap: .25rem; }
+#c-poll .link { justify-self: start; }
+#c-poll label { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; font-weight: 600; }
+#c-poll p { color: var(--muted); font-size: .95rem; }
 #c-cover { display: flex; align-items: center; gap: .6rem; }
 #c-cover .pic { width: 2.75rem; height: 2.75rem; border-radius: .6rem; }
 #c-usual { display: flex; flex-wrap: wrap; gap: .3rem 1rem; margin-top: .75rem; }
@@ -363,6 +371,15 @@ summary { font-weight: 700; cursor: pointer; } #sheet summary { padding: .6rem 0
 .tabs button[aria-pressed=false] b { position: absolute; top: 0; right: 0; }
 #c-mode { display: none; }
 
+/* How a post did */
+.card .did { color: var(--muted); font-size: .95rem; overflow-wrap: anywhere; }
+.did-box { display: grid; gap: .6rem; }
+.rows .did-on { align-items: flex-start; gap: .75rem; padding: .35rem 0; }
+.did-on .badge { flex: none; } .did-on > span:last-child { min-width: 0; } .did-on :is(b, small, b + span) { display: block; }
+.rows :is(.did-on small, .why) { white-space: normal; }
+.best .rows b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.best .rows button { box-shadow: var(--shadow); }
+
 /* Previews */
 .pv { font-family: system-ui, sans-serif; font-size: .95rem; background: var(--card); border-radius: 1rem; box-shadow: var(--shadow); overflow: hidden; }
 .pv header { display: flex; align-items: center; gap: .65rem; padding: .85rem 1rem; background: none; line-height: 1.25; }
@@ -380,9 +397,14 @@ summary { font-weight: 700; cursor: pointer; } #sheet summary { padding: .6rem 0
 .reply p { min-width: 0; padding: .55rem .8rem; border-radius: 1rem; background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
 .reply strong { display: block; font-size: .85rem; }
 .icon { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.card-link { background: var(--soft); }
+.card-link .pic { display: grid; width: 100%; max-height: 16rem; border-radius: 0; }
+.card-link .doc { padding-bottom: .15rem; } .card-link .site { display: block; padding: 0 1rem .7rem; overflow-wrap: anywhere; }
+.poll { padding: 0 1rem .85rem; overflow-wrap: anywhere; } .side .poll { padding-inline: 0; }
+.poll ul { display: grid; gap: .4rem; margin: .5rem 0; } .poll li { padding: .5rem 1rem; border-radius: 9rem; box-shadow: var(--edge); font-weight: 600; }
 .pv-ig .face { width: 2.1rem; height: 2.1rem; }
 /* Facebook writes a few words alone in large letters. */
-.pv-fb .short:not(:has(~ .shots)) { font-size: 1.6rem; line-height: 1.25; }
+.pv-fb .short:not(:has(~ :is(.shots, .card-link))) { font-size: 1.6rem; line-height: 1.25; }
 .pv-fb .acts { justify-content: flex-start; gap: 1.75rem; padding-inline: 0; color: var(--ink); }
 .pv-ig .acts { justify-content: flex-start; gap: 1rem; border: 0; margin: 0; padding: .75rem 1rem .4rem; color: var(--ink); }
 .pv-ig .cap { display: block; padding: 0 1rem .5rem; }

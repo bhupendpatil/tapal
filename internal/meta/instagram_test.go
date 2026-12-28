@@ -187,7 +187,37 @@ func TestInstagramPosts(t *testing.T) {
 	// These two do not work with a direct upload.
 	goes(&post.Post{Text: "Quiet", Media: []int64{film}, Options: post.Options{Kind: "reel", ReelsOnly: true}}, q{"media_type": "REELS", "video_url": "FILM", "share_to_feed": "false", "caption": "Quiet"})
 	goes(&post.Post{Text: "Paid", Media: []int64{film}, Options: post.Options{Paid: true}}, q{"media_type": "REELS", "video_url": "FILM", "share_to_feed": "true", "caption": "Paid", "is_paid_partnership": "true"})
-	if len(f.shared) != 9 {
+	// People go on the first picture, each with a place of its own. Only pictures have places.
+	people := post.Options{People: []string{"tea.house", "fern_"}}
+	at := `[{"username":"tea.house","x":0.25,"y":0.5},{"username":"fern_","x":0.75,"y":0.5}]`
+	named := `[{"username":"tea.house"},{"username":"fern_"}]`
+	goes(&post.Post{Text: "Us", Media: []int64{a}, Options: people}, q{"image_url": "JPEG", "caption": "Us", "user_tags": at})
+	goes(&post.Post{Text: "Us", Media: []int64{film, a, b}, Options: people},
+		q{"is_carousel_item": "true", "media_type": "VIDEO", "upload_type": "resumable"},
+		q{"is_carousel_item": "true", "image_url": "JPEG", "user_tags": at},
+		q{"is_carousel_item": "true", "image_url": "JPEG"},
+		q{"media_type": "CAROUSEL", "children": "101,102,103", "caption": "Us"})
+	goes(&post.Post{Text: "Us", Media: []int64{film}, Options: people}, q{"media_type": "REELS", "upload_type": "resumable", "caption": "Us", "user_tags": named})
+	goes(&post.Post{Media: []int64{a}, Options: post.Options{Kind: "story", People: people.People}}, q{"media_type": "STORIES", "image_url": "JPEG", "user_tags": named})
+	// A direct upload takes tags only for a Reel.
+	goes(&post.Post{Media: []int64{film}, Options: post.Options{Kind: "story", People: people.People}}, q{"media_type": "STORIES", "video_url": "FILM", "user_tags": named})
+	film2 := r.Media("e.mp4", "video", []byte("0123456789"))
+	goes(&post.Post{Text: "Us", Media: []int64{film, film2}, Options: people},
+		q{"is_carousel_item": "true", "media_type": "VIDEO", "video_url": "FILM", "user_tags": named},
+		q{"is_carousel_item": "true", "media_type": "VIDEO", "upload_type": "resumable"},
+		q{"media_type": "CAROUSEL", "children": "101,102", "caption": "Us"})
+
+	f.fail["/900/collaborators"] = func() (int, string) {
+		return 200, `{"data":[{"username":"tea.house","invite_status":"Pending"}]}`
+	}
+	with := post.Options{Collaborators: []string{"Tea.House"}}
+	goes(&post.Post{Text: "Both", Media: []int64{a}, Options: with}, q{"image_url": "JPEG", "caption": "Both", "collaborators": `["Tea.House"]`})
+	goes(&post.Post{Text: "Both", Media: []int64{film}, Options: with}, q{"media_type": "REELS", "upload_type": "resumable", "caption": "Both", "collaborators": `["Tea.House"]`})
+	goes(&post.Post{Text: "Both", Media: []int64{a, b}, Options: with},
+		q{"is_carousel_item": "true", "image_url": "JPEG"},
+		q{"is_carousel_item": "true", "image_url": "JPEG"},
+		q{"media_type": "CAROUSEL", "children": "101,102", "caption": "Both", "collaborators": `["Tea.House"]`})
+	if len(f.shared) != 18 {
 		t.Fatal(len(f.shared), "files were public")
 	}
 	for _, address := range f.shared {
@@ -246,6 +276,30 @@ func TestInstagramProblems(t *testing.T) {
 	if got := r.Goes("ig", &post.Post{Text: "Hello", Media: []int64{pic}}); got.Status != store.Published || !strings.Contains(got.Error, "left out the text") {
 		t.Errorf("%+v", got)
 	}
+
+	f.fail["/media_publish"] = func() (int, string) { return 200, `{"id":"900","config_issue":"USER_TAGGING_FAILURE"}` }
+	if got := r.Goes("ig", &post.Post{Text: "Hello", Media: []int64{pic}, Options: post.Options{People: []string{"fern"}}}); got.Status != store.Published || !strings.Contains(got.Error, "did not tag") {
+		t.Errorf("%+v", got)
+	}
+	delete(f.fail, "/media_publish")
+
+	// Someone who cannot be invited: not said, not known, or refused.
+	with := post.Options{Collaborators: []string{"fern", "moss"}, People: []string{"ivy"}}
+	f.fail["/900/collaborators"] = func() (int, string) { return 200, `{"data":[{"username":"fern"}]}` }
+	if got := r.Goes("ig", &post.Post{Text: "Hello", Media: []int64{pic}, Options: with}); got.Status != store.Published || got.URL == "" || !strings.Contains(got.Error, "no invitation for @moss.") {
+		t.Errorf("%+v", got)
+	}
+	f.fail["/900/collaborators"] = func() (int, string) { return 500, "" }
+	if got := r.Goes("ig", &post.Post{Text: "Hello", Media: []int64{pic}, Options: with}); got.Status != store.Published || got.URL == "" || got.Error != "" {
+		t.Errorf("%+v", got)
+	}
+	for _, answer := range []string{why(210, 2207066), why(110, 0)} {
+		f.fail["/17/media"] = func() (int, string) { return 400, answer }
+		if got := r.Goes("ig", &post.Post{Text: "Hello", Media: []int64{pic}, Options: with}); got.Status != store.Failed || !strings.Contains(got.Error, "Check the names: @fern, @moss, @ivy.") || !strings.Contains(got.Error, "for people") {
+			t.Errorf("%+v", got)
+		}
+	}
+	delete(f.fail, "/17/media")
 
 	// Only pictures need the public address.
 	p.links = nil

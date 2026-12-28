@@ -31,6 +31,7 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 - One post for several platforms, with a preview for each, and a separate version where one needs other words
 - Photos, videos, GIFs and PDFs, plus Reels, Stories, YouTube videos and Shorts, and LinkedIn swipe carousels
 - Threads on Threads and X, with a button that splits a long text
+- Link previews on Facebook and LinkedIn, polls on Threads and LinkedIn, tags and collaborators on Instagram, playlists on YouTube
 - Alt text, first comments, video covers, saved texts, topics, who can see it or reply, and AI and paid partnership labels
 - Checks each platform's limits before you schedule, and converts pictures only where a platform needs it
 
@@ -41,6 +42,7 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 - Usual posting times for each platform
 - Ideas: posts that belong together, to schedule, move or copy at once
 - Import a whole month from [folders on your computer](GUIDE.md#importing-from-folders)
+- [How each post did](GUIDE.md#how-your-posts-did): views, likes, comments, shares and saves, as each platform tells them
 - A list of everything that went out, for Excel or Google Sheets
 
 **Safe**
@@ -63,12 +65,12 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 
 | Platform | What Tapal posts there | Good to know |
 |---|---|---|
-| **Facebook Page** | Text, photos, videos, Reels, Stories | Pages only, not personal profiles |
+| **Facebook Page** | Text, link previews, photos, videos, Reels, Stories | Pages only, not personal profiles |
 | **Instagram** | Photos, videos, carousels, Reels, Stories | Needs a Business or Creator account, and an address where Instagram can fetch your files |
-| **Threads** | Text, photos, videos, threads of several posts | Needs such an address too, for photos and videos |
+| **Threads** | Text, polls, photos, videos, threads of several posts | Needs such an address too, for photos and videos |
 | **X** | Text, photos, videos, GIFs. Threads of several posts only if you post yourself | Free if you press **Post** yourself |
 | **YouTube** | One video with a title, text and cover. Public, unlisted or private | Upright or square videos of up to 3 minutes become Shorts |
-| **LinkedIn profile** | Text, photos, videos, PDFs, swipe carousels | You need a LinkedIn Page to make the app |
+| **LinkedIn profile** | Text, link previews, polls, photos, videos, PDFs, swipe carousels | You need a LinkedIn Page to make the app |
 | **LinkedIn Page** | The same as the profile | LinkedIn has to approve your app first |
 
 For each platform, you make your own app there and give Tapal its keys. The [guide](GUIDE.md#posting-for-real) goes through it step by step, and says what each one costs. The [limits](GUIDE.md#what-each-platform-takes) for texts and files are there too.
@@ -321,6 +323,7 @@ Save it as UTF-8, which Notepad does by itself, then restart Tapal: stop it with
 |---|---|
 | `META_APP_ID`, `META_SYSTEM_USER_TOKEN` | Your own Meta app, and the token of its system user, for Facebook and Instagram. The [guide](GUIDE.md#preparing-facebook) shows how to get them |
 | `THREADS_APP_ID`, `THREADS_APP_SECRET` | Keys for Threads, from your own Meta app. The [guide](GUIDE.md#preparing-threads) shows how to get them |
+| `THREADS_RESULTS` | `yes` to see [how your Threads posts did](GUIDE.md#preparing-threads), once your app has the permission for it |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` | Keys of your own X app. X charges for each post. The [guide](GUIDE.md#preparing-x) shows how to get them |
 | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Keys of your own app at Google, for your YouTube channel. The [guide](GUIDE.md#preparing-youtube) shows how to get them |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Keys of your own LinkedIn app. The [guide](GUIDE.md#preparing-linkedin) shows how to get them |

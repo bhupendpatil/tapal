@@ -1,9 +1,12 @@
 package linkedin
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -57,6 +60,7 @@ func TestPagePosts(t *testing.T) {
 
 // After an answer that got lost, Tapal looks on the Page. It never sends the post again by itself.
 func TestPageLooksForAPost(t *testing.T) {
+	poll := &post.Poll{Question: "Tea?", Choices: []string{"Yes", "No"}, Days: 3}
 	for name, c := range map[string]struct {
 		post   post.Post
 		listed string // %d is when the post was sent
@@ -68,6 +72,11 @@ func TestPageLooksForAPost(t *testing.T) {
 		"failed later":     {post.Post{Text: "Soup"}, `{"id":"urn:li:share:9","lifecycleState":"PUBLISH_FAILED","createdAt":%d,"commentary":"Soup"}`, false},
 		"same file":        {post.Post{Media: []int64{1}}, `{"id":"urn:li:ugcPost:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"","content":{"media":{"id":"urn:li:image:1"}}}`, true},
 		"another file":     {post.Post{Text: "Soup", Media: []int64{1}}, `{"id":"urn:li:share:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"Soup","content":{"media":{"id":"urn:li:image:11"}}}`, false},
+		"same poll":        {post.Post{Options: post.Options{Poll: poll}}, `{"id":"urn:li:ugcPost:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"","content":{"poll":{"question":"Tea?"}}}`, true},
+		"another poll":     {post.Post{Text: "Soup", Options: post.Options{Poll: poll}}, `{"id":"urn:li:share:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"Soup","content":{"poll":{"question":"Coffee?"}}}`, false},
+		"same link":        {post.Post{Text: "Soup", Options: post.Options{Link: "https://a.example/x", Title: "Menu", Cover: 1}}, `{"id":"urn:li:share:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"Soup","content":{"article":{"source":"https://a.example/x","title":"Menu"}}}`, true},
+		"link, other text": {post.Post{Text: "Soup", Options: post.Options{Link: "https://a.example/x", Title: "Menu"}}, `{"id":"urn:li:share:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"Stew","content":{"article":{"source":"https://a.example/x","title":"Menu"}}}`, false},
+		"link is missing":  {post.Post{Text: "Soup", Options: post.Options{Link: "https://a.example/x", Title: "Menu"}}, `{"id":"urn:li:share:9","lifecycleState":"PUBLISHED","createdAt":%d,"commentary":"Soup"}`, false},
 		"nothing is there": {post.Post{Text: "Soup"}, ``, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -146,5 +155,105 @@ func TestPageLogins(t *testing.T) {
 	app.needs = "w_organization_social_feed_x"
 	if _, err := app.Finish(t.Context(), "back", "code"); err == nil || !strings.Contains(err.Error(), "no permission") {
 		t.Fatal(err)
+	}
+}
+
+func TestLinkCardsAndPolls(t *testing.T) {
+	r, f := pageRig(t)
+	content := func(want string) {
+		t.Helper()
+		var c any
+		r.Must(json.Unmarshal([]byte(want), &c))
+		if got := f.posts[len(f.posts)-1]["content"]; !reflect.DeepEqual(got, c) {
+			t.Fatalf("got %v, want %v", got, c)
+		}
+	}
+	link := post.Options{Link: "https://a.example/x_y?b=(1)", Title: " Our (new) menu "}
+	if got := r.Goes("lp", &post.Post{Text: "Look", Options: link}); got.Status != store.Published {
+		t.Fatalf("%+v", got)
+	}
+	content(`{"article":{"source":"https://a.example/x_y?b=(1)","title":"Our (new) menu"}}`)
+
+	link.Cover = r.Media("c.png", "image", pictures.PngFile(20, 10))
+	f.statuses = []string{"PROCESSING", "AVAILABLE"}
+	if got := r.Goes("lp", &post.Post{Text: "Look", Options: link}); got.Status != store.Published || len(f.statuses) != 0 || !strings.HasPrefix(string(f.files[0]), "\xff\xd8") {
+		t.Fatalf("%+v, left %v", got, f.statuses)
+	}
+	content(`{"article":{"source":"https://a.example/x_y?b=(1)","title":"Our (new) menu","thumbnail":"urn:li:image:1"}}`)
+
+	f.statuses = []string{"PROCESSING_FAILED"}
+	if got := r.Goes("lp", &post.Post{Text: "Look", Options: link}); got.Status != store.Failed || !strings.Contains(got.Error, "picture") || len(f.posts) != 2 {
+		t.Fatalf("a picture that LinkedIn refuses: %+v", got)
+	}
+	f.on("/up", func() (int, string) { return 400, "" })
+	if got := r.Goes("lp", &post.Post{Text: "Look", Options: link}); got.Status != store.Scheduled || len(f.posts) != 2 {
+		t.Fatalf("the picture did not arrive: %+v", got)
+	}
+
+	for days, want := range map[int]string{1: "ONE_DAY", 3: "THREE_DAYS", 7: "SEVEN_DAYS", 14: "FOURTEEN_DAYS"} {
+		if got := r.Goes("lp", &post.Post{Text: "Tell us", Options: post.Options{Poll: &post.Poll{Question: "Tea? ", Choices: []string{"Yes", " No (never)"}, Days: days}}}); got.Status != store.Published {
+			t.Fatalf("%+v", got)
+		}
+		content(`{"poll":{"question":"Tea?","options":[{"text":"Yes"},{"text":"No (never)"}],"settings":{"duration":"` + want + `"}}}`)
+	}
+
+	r, f, _ = liveRig(t) // a profile may not ask whether the picture is ready
+	link.Cover = r.Media("c.png", "image", pictures.PngFile(20, 10))
+	if got := r.Goes("li", &post.Post{Text: "Look", Options: link}); got.Status != store.Published || f.count("GET /rest/images") != 0 {
+		t.Fatalf("%+v", got)
+	}
+	content(`{"article":{"source":"https://a.example/x_y?b=(1)","title":"Our (new) menu","thumbnail":"urn:li:image:1"}}`)
+}
+
+func TestPageStats(t *testing.T) {
+	r, f := pageRig(t)
+	page := r.S.Pub.(schedule.Live)["lp"].(post.Measurer)
+	job := post.Job{Account: "lp", RemoteID: "urn:li:share:77", Sent: &post.Sent{At: time.Now()}}
+	f.stats = `{"share":"urn:li:share:77","totalShareStatistics":{"impressionCount":120,"likeCount":-1,"commentCount":3,"shareCount":2,"clickCount":9,"engagement":0.1}}`
+	got, err := page.Stats(t.Context(), job)
+	if want := (post.Stats{post.Views: 120, post.Likes: 0, post.Comments: 3, post.Shares: 2}); err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal(got, err)
+	}
+	const ask = "GET /rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=urn%3Ali%3Aorganization%3A5&"
+	if f.count(ask+"shares=List(urn%3Ali%3Ashare%3A77)") != 1 {
+		t.Fatal(f.calls)
+	}
+
+	job.RemoteID = "urn:li:ugcPost:8"
+	if got, err := page.Stats(t.Context(), job); err == nil {
+		t.Fatal("the numbers of another post:", got)
+	}
+	f.stats = "" // nobody has seen it yet
+	if got, err := page.Stats(t.Context(), job); err != nil || len(got) != 4 || got[post.Views] != 0 || f.count(ask+"ugcPosts=List(urn%3Ali%3AugcPost%3A8)") != 2 {
+		t.Fatal(got, err, f.calls)
+	}
+
+	const path = "/rest/organizationalEntityShareStatistics"
+	var no post.Rejected
+	f.on(path, func() (int, string) { return 403, "{}" })
+	if _, err := page.Stats(t.Context(), job); !errors.As(err, &no) || !strings.Contains(no.Reason, "super admin") {
+		t.Fatal(err)
+	}
+	for _, status := range []int{429, 500} {
+		f.on(path, func() (int, string) { return status, "{}" })
+		if _, err := page.Stats(t.Context(), job); err == nil || errors.As(err, &no) || errors.Is(err, post.ErrNoStats) {
+			t.Fatal(status, "may work later:", err)
+		}
+	}
+
+	calls := len(f.calls)
+	old, nameless := job, job
+	old.Sent, nameless.RemoteID = &post.Sent{At: time.Now().AddDate(-1, 0, -1)}, ""
+	for _, j := range []post.Job{old, nameless} {
+		if _, err := page.Stats(t.Context(), j); err != post.ErrNoStats {
+			t.Fatal(err)
+		}
+	}
+	if len(f.calls) != calls {
+		t.Fatal(f.calls[calls:])
+	}
+	_, f, profile := liveRig(t)
+	if _, err := profile.Stats(t.Context(), post.Job{Account: "li", RemoteID: "urn:li:share:77", Sent: job.Sent}); err != post.ErrNoStats || len(f.calls) != 0 {
+		t.Fatal(err, f.calls)
 	}
 }

@@ -190,6 +190,8 @@ func TestFacebookPosts(t *testing.T) {
 	goes(&post.Post{Text: "Hello & welcome + #tea", Comment: "Book here"}, "https://www.facebook.com/5_100")
 	is("POST /5/feed", map[string]string{"message": "Hello & welcome + #tea"})
 	is("POST /5_100/comments", map[string]string{"message": "Book here"})
+	goes(&post.Post{Text: "See https://example.com/a?b=1&c", Options: post.Options{Link: "https://example.com/a?b=1&c"}}, "https://www.facebook.com/5_100")
+	is("POST /5/feed", map[string]string{"message": "See https://example.com/a?b=1&c", "link": "https://example.com/a?b=1&c"})
 
 	goes(&post.Post{Text: "Two", Media: []int64{a, b}, Alt: map[int64]string{a: "A kettle"}}, "https://www.facebook.com/5_100")
 	var ids []string
@@ -268,6 +270,8 @@ func TestFacebookAnswers(t *testing.T) {
 		{403, why(200), store.Failed, "permissions"},
 		{400, why(368), store.Failed, "blocked"},
 		{400, why(4), store.Scheduled, "takes no more"},
+		{400, why(1609005), store.Failed, "could not open the link"},
+		{400, `{"error":{"code":1500,"error_subcode":1609005,"message":"This link could not be posted"}}`, store.Failed, "could not open the link"},
 		{400, why(506), store.Unknown, "may or may not"},
 		{500, why(1), store.Unknown, "may or may not"},
 		{400, why(2), store.Unknown, "may or may not"},
@@ -318,7 +322,7 @@ func TestFacebookFindsAPostAfterALostAnswer(t *testing.T) {
 			return 0, ""
 		}
 		f.feed = made(r, c.text, c.ago)
-		p := &post.Post{Text: "Hello"}
+		p := &post.Post{Text: "Hello", Options: post.Options{Link: "https://example.com"}}
 		if got := r.Goes("fb", p); got.Status != store.Unknown {
 			t.Fatalf("%+v", got)
 		}

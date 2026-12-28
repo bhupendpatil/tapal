@@ -98,6 +98,24 @@ Tap **Make a separate version** under a preview. That platform gets its own copy
 
 Tap **+ First comment** to add a link or more details right after the post goes out. On Threads and X it is a reply.
 
+#### Link previews
+
+Facebook and LinkedIn can show a web page as a card under your text. If your text has a web address, tap **Show a preview of …**. You can also type the address under **More options**.
+
+- **Facebook** takes the title and the picture from the page itself. The page must open for everyone, without a login, or Facebook refuses the post.
+- **LinkedIn** does not read the page. You write the title, and can add a picture.
+
+A post has files, a link preview or a poll, and only one of them.
+
+#### Polls
+
+Tap **+ Poll** for Threads or LinkedIn, and write 2 to 4 short choices.
+
+- **On Threads**, your text is the question, and the poll runs for a day. In a thread of several posts, it is on the first one. An emoji, or a letter that English does not have, counts as more than one character there.
+- **On LinkedIn**, you write a question and choose 1 day, 3 days, 1 week or 2 weeks. You can see who voted. LinkedIn allows no polls about politics, health and other sensitive subjects.
+
+A poll cannot be changed once it is out.
+
 #### Saved texts
 
 Keep hashtags, your address or a signature under a name, and add them with two taps.
@@ -114,6 +132,10 @@ What you rarely need is behind this one button. It shows only what fits the plac
 |---|---|---|
 | **Post it as** | Facebook, Instagram | A normal post, a **Reel** (one video), or a **Story** (one photo or video, without your text) |
 | **Reel shows in** | Instagram | The feed and the Reels tab, or the Reels tab only. Instagram decides in the end who sees it |
+| **Link preview** | Facebook, LinkedIn | Shows a web page as a card under your text |
+| **Tag people** | Instagram | Up to 20 names. In a carousel, they are tagged in the first picture. Their accounts must be public and allow tags |
+| **Collaborators** | Instagram | Invites up to 3 accounts. Once they accept, the post is on their profile too. Not for Stories |
+| **Add to playlist** | YouTube | Puts the video into one of your playlists as soon as it is out. Make the playlist on YouTube first |
 | **Threads topic** | Threads | The topic your post is listed under |
 | **Who can reply** | Threads, X | Anyone, people you follow, or people you mention. Threads can also limit it to your followers, and X to verified accounts. If you post to both, pick a choice that both have |
 | **AI label** | Facebook, Instagram, Threads, X, YouTube | Says that this was made with AI. Facebook does not take it for a normal video or a photo Story. On X it is about pictures and videos, not text |
@@ -226,12 +248,36 @@ Files go in by name, so number them: `slide-1`, `slide-2`. A picture with `cover
 
 Your own files are not changed.
 
+### How your posts did
+
+Tap **Posted** in the menu. About an hour after a post went out, Tapal starts to show its views, likes, comments, shares and saves, as far as the platform tells them. Tap a post to see all its numbers for each place. At the top are your best posts of the last 30 days.
+
+- Tapal looks often on the first day and less often later, for 30 days. It keeps checking YouTube videos about once a month after that.
+- **Update now** gets new numbers at once, at most every five minutes for each post.
+- The numbers of different platforms are never added up, because each one counts in its own way.
+- **Some platforms need one more permission first.** Posting works without it, and Tapal tells you in **Accounts** if it is missing:
+
+| Platform | What you need for the numbers |
+|---|---|
+| Facebook, Instagram | The permissions `read_insights` and `instagram_manage_insights`. The end of [Preparing Facebook](#preparing-facebook) shows how to add them |
+| Threads | The permission `threads_manage_insights`. The end of [Preparing Threads](#preparing-threads) shows how to add it |
+| YouTube | Nothing more |
+| LinkedIn Page | Nothing more, but you must be a super admin of the Page |
+| LinkedIn profile, X | No numbers. LinkedIn does not share them with an app like yours, and X charges for them |
+
+- Only posts that went out with this version of Tapal or a later one have numbers.
+- Facebook and Instagram can be up to two days late. Facebook shows views only for Pages with at least 100 likes. Instagram tells about a Story for 24 hours only, and only after about five people saw it.
+- On Threads, the numbers of a thread are those of its first post. Shares are reposts, quotes and shares together, and your own replies may count as comments.
+- LinkedIn allows few requests a day, so its numbers can be older. Paid ads do not count.
+- If you disconnect YouTube, Tapal deletes its numbers, as YouTube's rules ask. They come back when you connect the same channel again.
+
 ### The posted log
 
 Tap **Posted** in the menu, then **Download a list of everything posted**. It has everything that went out, newest first. It is a CSV file, which opens in Excel, Google Sheets and similar programs.
 
 - Each line is one post on one platform, with its date, time, idea, kind, text, files, link and first comment.
 - It shows what was really sent, even if you changed the post in Tapal afterwards.
+- It has a column for each number from [How your posts did](#how-your-posts-did). An empty cell means that the platform does not tell; 0 means none.
 - A chain that stopped halfway is in it, with the parts that are out. Posts that failed or were missed are not. One that says **Check this** comes in once you tell Tapal that it is there.
 - Times are in the time zone from **Settings**, or that of the computer running Tapal if none is saved there.
 - Deleting a post in Tapal also takes it out of the log. Download the log first if you want to keep a record.
@@ -340,6 +386,15 @@ One of Meta's pages says that only apps with access to its advertising API can b
 
 This works the same for Tapal on a server.
 
+#### To see how your posts did
+
+You can do this now or later. Posting works without it.
+
+1. In your Meta app, open the use case for Pages and add the permission `read_insights`. For Instagram, open its use case and add `instagram_manage_insights`.
+2. Make a new token as in step 4 above, with these and all the permissions from before.
+3. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one, and restart Tapal.
+4. Open **Accounts** and choose **Connect again** for Facebook, and for Instagram.
+
 **To use another Page,** choose **Disconnect** first. Posts that wait for the old one are stopped, so they never go out under the wrong name.
 
 ### Preparing Instagram
@@ -356,7 +411,7 @@ Instagram uses the same Meta app and token as Facebook, so follow [Preparing Fac
 4. If your token does not have these permissions yet, make a new one for the system user, with those for Facebook and the new ones. Put it in `.env` after `META_SYSTEM_USER_TOKEN=`, in place of the old one.
 5. Restart Tapal and open **Accounts**. Tap **Facebook Page** and choose **Connect Facebook**, or **Connect again** if it is there, so that it uses the new token. Then go back, tap **Instagram** and choose **Connect Instagram**. With more than one account, Tapal asks which one.
 
-For pictures, you also need [a public address](#a-public-address-for-files). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label.
+For pictures, you also need [a public address](#a-public-address-for-files). Most videos work without it. A video needs it if you give it a cover, show it in the Reels tab only, or add the paid partnership label, and so do a Story video and a carousel in which you tag people.
 
 If Meta asks your Page for two-factor login or for a **Page Publishing Authorization**, finish that first. Instagram refuses posts until then.
 
@@ -389,6 +444,16 @@ Threads has its own keys and login, inside a Meta app. First do the steps in [Be
 Your login lasts 60 days, and Tapal renews it every week by itself while it is running. If your Threads profile is private, you have to connect again every 90 days, and from 22 March 2027 only public profiles can use apps like this.
 
 Text works right away. For photos and videos you also need [a public address](#a-public-address-for-files).
+
+#### To see how your Threads posts did
+
+You can do this now or later. Posting works without it. Keep this order, because Threads may refuse a login that asks for a permission your app does not have.
+
+1. Open your app at [developers.facebook.com/apps](https://developers.facebook.com/apps/), then **Use cases** and the Threads one, and choose **Add** next to `threads_manage_insights`.
+2. Put `THREADS_RESULTS=yes` in `.env` and restart Tapal.
+3. Open **Accounts**, tap Threads and choose **Connect again**.
+
+If Threads refuses the login, take that line out again, restart Tapal and connect.
 
 ### Preparing X
 
@@ -869,6 +934,7 @@ Platforms change their rules, so these can become out of date.
 - Reels and Stories have no alt text, because Facebook takes it only for photos in a normal post.
 - If Facebook does not take the cover of a Reel, the Reel still goes out, with a cover that Facebook picks. Tap the post in Tapal to see this.
 - Facebook takes 30 Reels a day.
+- If it cannot open the link of a preview, the post does not go out, and Tapal tells you.
 
 #### On Instagram
 
@@ -876,6 +942,7 @@ Platforms change their rules, so these can become out of date.
 - Instagram crops all pictures of a carousel to the shape of the first one.
 - After an unclear answer, Tapal finds out by itself whether the post went out.
 - Videos, Reels and Stories have no alt text, because Instagram does not take it.
+- If Instagram leaves out a tag or an invitation, the post is still out. Tap it in Tapal to see who is missing.
 - Instagram limits how many posts apps may send in a day. After that, Tapal waits and tries again.
 
 #### On Threads
@@ -896,6 +963,7 @@ Platforms change their rules, so these can become out of date.
 - If YouTube keeps the video private, the post says **Check this**. Make the video visible in YouTube Studio, then tell Tapal that it is there. Do not schedule it again: that uploads it a second time.
 - An upright or square video of up to 3 minutes becomes a Short by itself. YouTube decides, and there is no switch for it.
 - Your own cover needs a phone number confirmed at [youtube.com/verify](https://www.youtube.com/verify). Without it, or if YouTube does not take the cover in time, the video still goes out, with a cover that YouTube picks. Tap the post in Tapal to see this.
+- If the playlist was deleted or is full, the video still goes out, and Tapal tells you. You can add it in YouTube Studio.
 - A video that is private or made for kids has no comments, so Tapal leaves out the first comment.
 - After an unclear answer, Tapal finds out by itself whether the video is visible.
 - YouTube says that subscribers are notified the first time a video becomes public, also if it was uploaded as private. It sends at most 3 such notifications a day for one channel. We have not tested this with Tapal yet.

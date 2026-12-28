@@ -255,8 +255,10 @@ func (p Publisher) put(ctx context.Context, session string, from io.Reader, size
 }
 
 type video struct {
-	Status  struct{ UploadStatus, PrivacyStatus, FailureReason, RejectionReason string }
-	Details struct{ ProcessingStatus string } `json:"processingDetails"`
+	Status     struct{ UploadStatus, PrivacyStatus, FailureReason, RejectionReason string }
+	Details    struct{ ProcessingStatus string } `json:"processingDetails"`
+	Snippet    struct{ ChannelID string }
+	Statistics map[string]string
 }
 
 // gone tells whether nobody can ever watch this video.
@@ -369,17 +371,22 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 	if _, err := p.call(ctx, "PUT", "/youtube/v3/videos?part=status", http.Header{"Content-Type": {"application/json; charset=UTF-8"}}, bytes.NewReader(body), &got); err != nil {
 		return post.Receipt{}, err
 	}
-	return have.receipt(got, j.Options)
+	return p.receipt(ctx, have, got, j.Options)
 }
 
-// receipt is only for a video that people can see the way the user wanted.
-func (u upload) receipt(v video, o post.Options) (post.Receipt, error) {
+// receipt is only for a video that people can see the way the user wanted. Such a video also goes into its playlist now:
+// YouTube does not say whether a playlist takes a private one, and a post that is changed would leave it there.
+func (p Publisher) receipt(ctx context.Context, u upload, v video, o post.Options) (post.Receipt, error) {
 	if v.gone() { // YouTube can still turn a video down after it was made ready
 		return post.Receipt{}, v.refused()
 	}
 	switch seen := v.Status.PrivacyStatus; seen {
 	case seenBy(o):
-		return post.Receipt{ID: u.ID, URL: "https://www.youtube.com/watch?v=" + u.ID, Warning: u.Cover}, nil
+		warning := u.Cover
+		if o.Playlist != "" {
+			warning = strings.TrimSpace(warning + " " + p.enlist(ctx, o.Playlist, u.ID))
+		}
+		return post.Receipt{ID: u.ID, URL: "https://www.youtube.com/watch?v=" + u.ID, Warning: warning}, nil
 	case "private":
 		return post.Receipt{}, errPrivate
 	default:
@@ -402,7 +409,7 @@ func (p Publisher) Check(ctx context.Context, j post.Job) (post.Receipt, error) 
 	if v == nil || v.Status.PrivacyStatus != seenBy(j.Options) {
 		return post.Receipt{}, post.NotThere{}
 	}
-	return have.receipt(*v, j.Options)
+	return p.receipt(ctx, have, *v, j.Options)
 }
 
 func (p Publisher) Comment(ctx context.Context, j post.Job) error {

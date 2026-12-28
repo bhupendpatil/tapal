@@ -487,7 +487,7 @@ func (s *Store) Posts() ([]*post.Post, error) { return readPosts(s.DB) }
 func readPosts(db interface {
 	Query(string, ...any) (*sql.Rows, error)
 }) ([]*post.Post, error) {
-	rows, err := db.Query(`SELECT p.id, p.text, ` + Attached + `, p.comment, p.options, p.more, p.revision, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0
+	rows, err := db.Query(`SELECT p.id, p.text, ` + Attached + `, p.comment, p.options, p.more, p.revision, coalesce(p.idea_id, 0), p.run_at, p.draft, t.account_id, t.text, t.status, t.error, t.url, t.comment_status, t.comment_error, t.sent, t.check_at > 0, t.stats, t.stats_at
 		FROM posts p LEFT JOIN targets t ON t.post_id = p.id ORDER BY p.run_at, p.id, t.id`)
 	if err != nil {
 		return nil, err
@@ -498,9 +498,10 @@ func readPosts(db interface {
 		var id, runAt, idea, revision int64
 		var text, files, comment, options, more string
 		var isDraft bool
-		var acc, own, st, msg, link, cst, cmsg, sent sql.NullString
+		var acc, own, st, msg, link, cst, cmsg, sent, stats sql.NullString
 		var checking sql.NullBool
-		if err := rows.Scan(&id, &text, &files, &comment, &options, &more, &revision, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking); err != nil {
+		var statsAt sql.NullInt64
+		if err := rows.Scan(&id, &text, &files, &comment, &options, &more, &revision, &idea, &runAt, &isDraft, &acc, &own, &st, &msg, &link, &cst, &cmsg, &sent, &checking, &stats, &statsAt); err != nil {
 			return nil, err
 		}
 		if len(out) == 0 || out[len(out)-1].ID != id {
@@ -519,10 +520,15 @@ func readPosts(db interface {
 		}
 		p := out[len(out)-1]
 		p.Acc = append(p.Acc, acc.String)
-		t := post.Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String, Checking: checking.Bool && st.String == Unknown,
+		t := post.Target{Status: st.String, Error: msg.String, URL: link.String, Comment: cst.String, CommentError: cmsg.String, StatsAt: statsAt.Int64, Checking: checking.Bool && st.String == Unknown,
 			Hand: st.String == Unknown && msg.String == post.ByHand{}.Error()}
 		if sent.String != "" {
 			if err := json.Unmarshal([]byte(sent.String), &t.Sent); err != nil {
+				return nil, err
+			}
+		}
+		if stats.String != "" {
+			if err := json.Unmarshal([]byte(stats.String), &t.Stats); err != nil {
 				return nil, err
 			}
 		}

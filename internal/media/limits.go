@@ -141,6 +141,10 @@ func Problem(platform string, p *post.Post, text string, files []post.File) stri
 		return "Choose again who can reply on " + l.Name + "."
 	}
 
+	if why := extras(platform, p.Options, text, files); why != "" {
+		return why
+	}
+
 	count := map[string]int{}
 	for _, f := range files {
 		count[f.Kind]++

@@ -56,6 +56,9 @@ func (p Publisher) Prepare(ctx context.Context, j post.Job) error {
 	if err != nil {
 		return err
 	}
+	if len(j.Files) == 0 && j.Options.Link != "" && j.CoverFile != "" {
+		j.Files = []string{j.CoverFile} // the picture of the link
+	}
 	if len(j.Files) == 0 {
 		return nil
 	}
@@ -225,7 +228,7 @@ func (p Publisher) fileReady(ctx context.Context, login post.Login, kind, id str
 		case got.Status == "AVAILABLE":
 			return nil
 		case got.Status == "PROCESSING_FAILED":
-			return post.Rejected{Reason: "LinkedIn could not process a file of this post. " + got.ProcessingFailureReason}
+			return post.Rejected{Reason: "LinkedIn could not process a file or picture of this post. " + got.ProcessingFailureReason}
 		}
 	}
 	return errors.New("LinkedIn is still processing the files")
@@ -244,15 +247,17 @@ func (p Publisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error
 		"author": login.ID, "commentary": littleText(j.Text), "visibility": seenBy, "lifecycleState": "PUBLISHED", "isReshareDisabledByAuthor": j.Options.NoReposts,
 		"distribution": map[string]any{"feedDistribution": "MAIN_FEED", "targetEntities": []string{}, "thirdPartyDistributionChannels": []string{}},
 	}
-	if j.Prepared != "" || len(j.Media) > 0 {
-		var files uploaded
+	var files uploaded
+	if j.Prepared != "" || len(j.Media) > 0 || j.Options.Link != "" && j.Options.Cover != 0 {
 		if err := json.Unmarshal([]byte(j.Prepared), &files); err != nil || len(files.IDs) == 0 {
 			return post.Receipt{}, post.Rejected{Reason: "The files of this post were not uploaded. Open it and schedule it again."}
 		}
 		if files.Owner != login.ID {
 			return post.Receipt{}, post.Rejected{Reason: "The files were uploaded for another LinkedIn account. Open this post and schedule it again."}
 		}
-		body["content"] = content(files, j)
+	}
+	if c := content(files, j); c != nil {
+		body["content"] = c
 	}
 	head, err := p.call(ctx, login, "POST", "/rest/posts", body, nil)
 	if err != nil {
@@ -272,12 +277,30 @@ func receipt(id string) post.Receipt {
 
 var postID = regexp.MustCompile(`^urn:li:(share|ugcPost):[0-9]+$`)
 
+var durations = map[int]string{1: "ONE_DAY", 3: "THREE_DAYS", 7: "SEVEN_DAYS", 14: "FOURTEEN_DAYS"}
+
+// content is what a post has besides its text, or nil.
 func content(files uploaded, j post.Job) map[string]any {
 	type image struct {
 		ID  string `json:"id"`
 		Alt string `json:"altText,omitempty"`
 	}
-	switch {
+	switch o := j.Options; {
+	case len(j.Media) == 0 && o.Poll != nil:
+		options := make([]map[string]string, len(o.Poll.Choices))
+		for i, c := range o.Poll.Choices {
+			options[i] = map[string]string{"text": strings.TrimSpace(c)}
+		}
+		return map[string]any{"poll": map[string]any{"question": strings.TrimSpace(o.Poll.Question), "options": options,
+			"settings": map[string]string{"duration": durations[o.Poll.Days]}}}
+	case len(j.Media) == 0 && o.Link != "":
+		article := map[string]any{"source": o.Link, "title": strings.TrimSpace(o.Title)} // LinkedIn does not read the page itself
+		if len(files.IDs) > 0 {
+			article["thumbnail"] = files.IDs[0]
+		}
+		return map[string]any{"article": article}
+	case len(files.IDs) == 0:
+		return nil
 	case files.Kind == "documents":
 		return map[string]any{"media": map[string]any{"id": files.IDs[0], "title": j.Options.Title}}
 	case files.Kind == "videos":

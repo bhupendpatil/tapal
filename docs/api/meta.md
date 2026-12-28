@@ -14,6 +14,21 @@ Every fact ends with its source key; the URLs are in section 10. For the `/docum
 - [C] Meta advises system user tokens that end after 60 days. Refreshing them needs the app secret, which Tapal does not ask for.
 - [C] v21, v22 and v23 end in 2027. v27.0 has no end date yet.
 
+### Links, people and results, read 2026-12-28
+
+- [C] A Facebook post whose `link` cannot be seen by Facebook or the viewer fails. [PAGE-FEED] 1609005 means that Facebook could not read the link. [ERR] `S` A report shows it as code 1500 with subcode 1609005. Tapal treats both as not posted. [U] A `message` that already contains the link: not mentioned. Tapal sends both as they are.
+- [C] Instagram `collaborators`: up to 3 names, for pictures, Reels and the carousel container, not Stories. The direct upload of a Reel takes them. [IG-MEDIA] [IG-RES] The format is shown both as a list and with commas; Tapal sends a JSON list.
+- [C] `GET /{media}/collaborators` shows only accounts that allow it. [IG-COL] Tapal looks after posting and warns about missing names. [U] Whether an invitation shows up at once.
+- [C] `user_tags`: public accounts. `x` and `y` are required on pictures, optional on Stories, and not for videos. The direct upload takes it for Reels, but not for Stories or carousel videos, so those go through the public address. [IG-MEDIA] [IG-RES] [U] Tags on a video in a carousel: allowed by the general description only. Tapal does it only if there is no picture.
+- [C] `config_issue: USER_TAGGING_FAILURE`: the post is out without its tags. [IG-MP]
+- Errors about names are not in Meta's table. `S` 210 / 2207066 "User not visible" (also for accounts with an age limit), and 110 "Invalid user id". https://developers.facebook.com/community/threads/958810042379350
+- [C] Results on Facebook need `read_insights`, `pages_read_engagement` and the ANALYZE task, for videos also `pages_manage_engagement`. Only Pages with 100 likes or more have them. [INS] [VID-INS]
+- [C] `post_impressions` and its relatives are gone; `post_media_view` replaces them. [INS-OLD] Reactions, comments and shares come from the post itself. `post_media_view` counts a play or display.
+- [C] `GET /{video}/video_insights` without `metric` gives everything. Reels: `fb_reels_total_plays` (with replays), `post_video_likes_by_reaction_type`, `post_video_social_actions`. Other videos: `total_video_views` (3 seconds), `total_video_reactions_by_type_total`, `total_video_stories_by_action_type`. [VID-INS] The names of the types inside are `I`.
+- [U] Facebook Stories: `STORY_MEDIA_VIEW` is named in the changes of v25.0, but the page about Stories insights is a 404. Without an answer, Tapal shows no results.
+- [C] Results on Instagram need `instagram_manage_insights`. Posts and Reels: `views`, `likes`, `comments`, `shares`, `reposts`, `saved`. Stories: `views`, `shares`, `reposts`, for 24 hours only, and error 10 with fewer than 5 viewers. `replies` is always 0 in Europe and Japan, so Tapal leaves it out. Up to 48 hours late. What is unknown is left out of the answer. [IG-INS]
+- [I] 100 / 33 means deleted or not allowed. Tapal stops asking.
+
 ## Read again 2026-12-24, for the setup steps in the guide
 
 All `C` unless marked.
@@ -108,6 +123,7 @@ Refreshing a 60-day system user token: the same `fb_exchange_token` call plus `s
 | `business_management` | Needed for Stories with a business system user; default in the Pages use case | `C` [STORIES] [PAGE-APP] |
 | `instagram_basic`, `instagram_content_publish` | Posting to Instagram | `C` [IG-PUB] |
 | `instagram_manage_comments` | Instagram first comment | `C` [IG-COM] |
+| `read_insights`, `instagram_manage_insights` | Results of posts, optional | `C` [INS] [IG-INS] |
 | `ads_management`, `ads_read` | Listed as also needed for Instagram when the Page role was granted through Business Manager | `C` [IG-PUB]; needed in practice `U` |
 
 `publish_video` is listed in the Posts guide, but its own entry says it is for **live** video. Skip it. `C!` [POSTS] [PERM]
@@ -505,6 +521,10 @@ Meta (all read 2026-12-22):
 - [UNI] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login
 - [UNI-START] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/get-started
 - [UNI-AUTH] https://developers.facebook.com/documentation/instagram-platform/instagram-api-with-unified-login/authentication
+- [INS] https://developers.facebook.com/docs/graph-api/reference/insights
+- [VID-INS] https://developers.facebook.com/docs/graph-api/reference/video/video_insights
+- [INS-OLD] https://developers.facebook.com/documentation/pages-api/platforminsights/page/deprecated-metrics
+- [IG-INS] https://developers.facebook.com/documentation/instagram-platform/reference/instagram-media/insights
 
 Secondary:
 

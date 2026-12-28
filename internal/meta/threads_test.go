@@ -2,6 +2,7 @@ package meta
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -122,7 +123,12 @@ func TestThreadsPosts(t *testing.T) {
 		t.Helper()
 		f.made, f.out = nil, map[string]int{}
 		got := r.Goes("th", p)
-		main := len(want)
+		if len(p.More) > 0 { // its second part
+			r.Clock = r.Clock.Add(time.Minute)
+			r.Tick()
+			got = r.Target("th", p.ID)
+		}
+		main := len(want) - len(p.More)
 		if p.Comment != "" {
 			main--
 		}
@@ -144,6 +150,10 @@ func TestThreadsPosts(t *testing.T) {
 		q{"is_carousel_item": "true", "media_type": "IMAGE", "image_url": "FILE"},
 		q{"is_carousel_item": "true", "media_type": "VIDEO", "video_url": "FILE", "alt_text": "Steam"},
 		q{"media_type": "CAROUSEL", "children": "101,102", "text": "Two", "is_made_with_ai": "true", "reply_control": "mentioned_only"})
+	goes(&post.Post{Text: "Tea or coffee?", More: []post.Part{{Text: "Tell us why"}}, Options: post.Options{Topic: "Food", Replies: "followers", AI: true, Poll: &post.Poll{Choices: []string{" Tea & \"cake\" ", "कॉफ़ी", "Both"}}}},
+		q{"media_type": "TEXT", "text": "Tea or coffee?", "topic_tag": "Food", "reply_control": "followers_only", "is_made_with_ai": "true",
+			"poll_attachment": `{"option_a":"Tea \u0026 \"cake\"","option_b":"कॉफ़ी","option_c":"Both"}`},
+		q{"media_type": "TEXT", "text": "Tell us why", "reply_to_id": "9101", "is_made_with_ai": "true"})
 	for _, address := range f.shared {
 		rec := httptest.NewRecorder()
 		if f.links.ServeHTTP(rec, httptest.NewRequest("GET", address, nil)); rec.Code != 404 {
@@ -316,6 +326,13 @@ func TestThreadsLogin(t *testing.T) {
 	if u := app.LoginURL("https://t.example/back", "STATE"); !strings.HasPrefix(u, "https://threads.com/oauth/authorize?") || !strings.Contains(u, "threads_manage_replies") || !strings.Contains(u, "state=STATE") || strings.Contains(u, "s3cret") {
 		t.Fatal(u)
 	}
+	if strings.Contains(app.LoginURL("", ""), seeThreads) {
+		t.Fatal("asks for a permission that the app may not have")
+	}
+	app.Results = true // and the answers below never have it, which must not matter
+	if !strings.Contains(app.LoginURL("", ""), "threads_read_replies%2C"+seeThreads) {
+		t.Fatal(app.LoginURL("", ""))
+	}
 	got, err := app.Finish(t.Context(), "https://t.example/back", "good")
 	if err != nil || len(got) != 1 || got[0].ID != "17" || got[0].Name != "@fern" || got[0].Token != "LONG" || time.Until(got[0].Expires) < 59*24*time.Hour {
 		t.Fatal(got, err)
@@ -371,5 +388,62 @@ func TestThreadsChain(t *testing.T) {
 	}
 	if fmt.Sprint(f.made) != fmt.Sprint(want) {
 		t.Fatalf("got  %v\nwant %v", f.made, want)
+	}
+}
+
+func TestThreadsStats(t *testing.T) {
+	r, f := threadsRig(t)
+	p := r.S.Pub.(schedule.Live)["th"].(ThreadsPublisher)
+	one := post.Job{Account: "th", Platform: "th", RemoteID: "9101", Sent: &post.Sent{Text: "One"}}
+	chain := one
+	chain.RemoteID, chain.Sent = "9103", &post.Sent{Text: "One", More: []post.Part{{Text: "Two"}, {Text: "Three"}}}
+	number := func(name string, n int) string {
+		return fmt.Sprintf(`{"name":%q,"period":"lifetime","values":[{"value":%d}]}`, name, n)
+	}
+	all := `{"data":[` + strings.Join([]string{number("views", 100), number("likes", 0), number("replies", 3), number("reposts", 4), number("quotes", 5), number("shares", 6)}, ",") + `]}`
+	full := post.Stats{post.Views: 100, post.Likes: 0, post.Comments: 3, post.Shares: 15}
+	why := func(code int) string { return fmt.Sprintf(`{"error":{"code":%d,"message":"for people"}}`, code) }
+	for name, c := range map[string]struct {
+		job           post.Job
+		root          string // what Threads says about the last part
+		status        int
+		answer        string
+		want          post.Stats
+		rejects, says string
+	}{
+		"one post":          {job: one, status: 200, answer: all, want: full},
+		"chain":             {job: chain, root: `{"root_post":{"id":"9101"},"id":"9103"}`, status: 200, answer: all, want: full},
+		"some are missing":  {job: one, status: 200, answer: `{"data":[` + number("likes", 2) + `,{"name":"views","values":[]},{"name":"shares","values":[{}]}]}`, want: post.Stats{post.Likes: 2}},
+		"none":              {job: one, status: 200, answer: `{"data":[]}`, says: "no results"},
+		"no permission":     {job: one, status: 500, answer: why(10), rejects: "threads_manage_insights"},
+		"no permission 200": {job: one, status: 403, answer: why(200), rejects: "connect Threads again"},
+		"trouble":           {job: one, status: 502, says: "502"},
+	} {
+		f.fail["GET /9103"] = func() (int, string) { return 200, c.root }
+		f.fail["GET /9101/insights"] = func() (int, string) { return c.status, c.answer }
+		got, err := p.Stats(t.Context(), c.job)
+		var no post.Rejected
+		rejected := errors.As(err, &no)
+		if fmt.Sprint(got) != fmt.Sprint(c.want) || (err == nil) != (c.want != nil) || rejected != (c.rejects != "") || !strings.Contains(no.Reason, c.rejects) || err != nil && !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+	}
+	// The user confirmed the second part, so the id is still that of the first, which has no root.
+	f.fail["GET /9101"] = func() (int, string) { return 200, `{"id":"9101"}` }
+	f.fail["GET /9101/insights"] = func() (int, string) { return 200, all }
+	chain.RemoteID = "9101"
+	if got, err := p.Stats(t.Context(), chain); err != nil || fmt.Sprint(got) != fmt.Sprint(full) {
+		t.Error(got, err)
+	}
+	f.fail["GET /9101/insights"] = func() (int, string) { return 401, why(190) }
+	for range 2 { // the second time, Tapal knows
+		var no post.Rejected
+		if _, err := p.Stats(t.Context(), one); !errors.As(err, &no) || !strings.Contains(no.Reason, "login has ended") {
+			t.Error(err)
+		}
+	}
+	one.RemoteID = ""
+	if _, err := p.Stats(t.Context(), one); !errors.Is(err, post.ErrNoStats) {
+		t.Error(err)
 	}
 }

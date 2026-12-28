@@ -66,6 +66,17 @@ function shots(id, list, alt, options) {
     shown.map((m, i) => h('div', {}, m.gone ? pic(m) : m.kind === 'video' ? h('video', { src: m.url + '#t=0.001', poster: covers(id) && !files.get(options?.cover)?.gone && files.get(options?.cover)?.url, controls: true, playsinline: true, preload: 'metadata' }) : m.kind === 'pdf' ? h('iframe', { src: m.url + '#toolbar=0&navpanes=0&view=FitH', title: m.name }) : pic(m, altOf({ alt }, m), true), !slide && i === 3 && list.length > 4 && h('b', { class: 'plus' }, `+${list.length - 4}`))));
   return slide || id === 'ig' ? shaped(id, box, list) : box;
 }
+// What Facebook and LinkedIn show for a web address. Facebook reads the page itself.
+function linkCard(id, o, list) {
+  if (!takesLink(id) || !o?.link || list.length || linked(id) && o.poll) return;
+  const cover = linked(id) && files.get(o.cover);
+  return h('div', { class: 'card-link' }, cover && pic(cover, '', true), h('p', { class: 'doc' }, linked(id) ? o.title?.trim() || 'Your title' : 'Facebook adds the title and picture of the page'), h('small', { class: 'site' }, hostOf(o.link) || 'example.com'));
+}
+const DAYS = { 1: '1 day', 3: '3 days', 7: '1 week', 14: '2 weeks' };
+const pollView = (id, o, list) => id in POLL && o?.poll && !list.length && h('div', { class: 'poll' }, linked(id) && h('strong', {}, o.poll.question?.trim() || 'Your question'),
+  h('ul', {}, o.poll.choices.map((c, i) => h('li', {}, c.trim() || `Choice ${i + 1}`))), h('small', {}, `Runs for ${linked(id) ? DAYS[o.poll.days] : DAYS[1]}`));
+// As Instagram says it: "fern and 2 others".
+const folk = list => list.length > 2 ? `${list[0]} and ${list.length - 1} others` : list.join(' and ');
 // How much of a text that is too long still fits.
 function fitting(id, text) {
   const c = [...text];
@@ -85,19 +96,19 @@ function onePost(id, text, list, date, alt, comment, options, part = '') {
   const face = h('span', { class: 'face', 'aria-hidden': 'true' }, a.who.replace('@', '')[0]?.toUpperCase());
   const words = h('p', { class: !text ? 'say none' : text.length <= 85 && !text.includes('\n') ? 'say short' : 'say' }, text ? [text.slice(0, fits), over && h('mark', {}, text.slice(fits))] : 'Your words appear here.');
   const ai = options?.ai && takesAI(id, options, list) && 'AI label';
-  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt, options);
-  if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, ['Story', ai].filter(Boolean).join(' · '))), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
+  const time = fmt(date, { day: 'numeric', month: 'short' }), media = shots(id, list, alt, options), under = [linkCard(id, options, list), pollView(id, options, list)], tagged = id === 'ig' && options?.people?.length > 0 && `With ${folk(options.people)}`;
+  if (kind === 'Story') return h('article', { class: 'pv pv-story', 'data-p': id, 'aria-label': `${a.name} Story preview` }, h('header', {}, face, h('strong', {}, a.who), h('small', {}, ['Story', ai, tagged].filter(Boolean).join(' · '))), media || h('div', { class: 'shots blank' }, 'Your photo or video goes here'), h('p', { class: 'say', hidden: true }));
   const topic = id === 'th' && options?.topic ? ` › ${options.topic}` : '', title = (linked(id) && list[0]?.kind === 'pdf' || swipes(id, options, list)) && options?.title;
   const reply = h('div', { class: 'reply', hidden: !comment || quiet(id, options) }, face.cloneNode(true), h('p', {}, h('strong', {}, a.who), comment));
-  const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
+  const head = sub => h('header', {}, face, h('div', {}, h('strong', {}, id === 'ig' ? folk([a.who, ...(options?.collaborators || [])]) : a.who), (sub || kind) && h('small', {}, [kind, sub].filter(Boolean).join(' · '))));
   const who = REPLIERS[options?.replies] && h('small', {}, REPLIERS[options.replies]);
   const body = {
-    fb: () => [head([time, 'Public', ai].filter(Boolean).join(' · ')), words, media, row(['thumb'], ['talk'], ['share'])],
-    ig: () => [head([options?.paid && 'Paid partnership', ai].filter(Boolean).join(' · ')), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
-    th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, [topic + ' ' + time, ai].filter(Boolean).join(' · '))), words, media, who, row(['heart'], ['talk'], ['again'], ['send']))],
+    fb: () => [head([time, 'Public', ai].filter(Boolean).join(' · ')), words, media, under, row(['thumb'], ['talk'], ['share'])],
+    ig: () => [head([options?.paid && 'Paid partnership', ai, tagged].filter(Boolean).join(' · ')), media, row(['heart'], ['talk'], ['send']), h('div', { class: 'cap' }, h('strong', {}, a.who.replace('@', '')), ' ', words), h('small', { class: 'cap' }, time)],
+    th: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, [topic + ' ' + time, ai].filter(Boolean).join(' · '))), words, media, under, who, row(['heart'], ['talk'], ['again'], ['send']))],
     x: () => [face, h('div', { class: 'side' }, h('div', {}, h('strong', {}, a.who.replace('@', '')), h('small', {}, [` ${a.who}`, time, options?.paid && 'Paid partnership', ai].filter(Boolean).join(' · '))), words, media, who, row(['talk'], ['again'], ['heart'], ['send']))],
     yt: () => [media, h('p', { class: 'doc' }, options?.title?.trim() || 'Your title'), head([time, SEEN[options?.visible] || 'Public', options?.paid && 'Includes paid promotion', options?.kids && 'Made for kids', ai].filter(Boolean).join(' · ')), words, row(['thumb', 'Like'], ['share', 'Share'])],
-    li: () => [head(`${time} · ${id === 'li' && options?.connections ? 'Connections only' : 'Anyone'}`), words, media, title && h('p', { class: 'doc' }, title), row(...[['thumb', 'Like'], ['talk', 'Comment'], !options?.noReposts && ['again', 'Repost'], ['send', 'Send']].filter(Boolean))],
+    li: () => [head(`${time} · ${id === 'li' && options?.connections ? 'Connections only' : 'Anyone'}`), words, media, under, title && h('p', { class: 'doc' }, title), row(...[['thumb', 'Like'], ['talk', 'Comment'], !options?.noReposts && ['again', 'Repost'], ['send', 'Send']].filter(Boolean))],
   }[id === 'lp' ? 'li' : id]();
   return h('article', { class: 'pv pv-' + (id === 'lp' ? 'li' : id), 'data-p': id, 'aria-label': `${a.name} preview${part}` }, body, reply);
 }

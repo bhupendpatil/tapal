@@ -15,6 +15,7 @@ function menu(p) {
   sheet(when(p.date), h('p', { class: 'quote' }, p.text),
     p.idea > 0 && pill('Show the whole idea', () => ideaSheet(p.idea)),
     xChoice(p),
+    (p.status !== 'published' || badComments(p).length > 0) && didOf([p]) && pill('See how it did', () => howItDid(p)),
     canMove(p) && pill('Move to another day', () => mover(p)), pill('Copy this post', closing(() => duplicate(p))),
     waits(p) && pill('Stop it, and keep it as a draft', closing(() => stop(p))),
     p.status !== 'publishing' && pill('Delete', () => remove(p), 'warn'), cancel());
@@ -119,6 +120,6 @@ function open(p) {
   if (p.status === 'unknown') return check(p);
   if (halfway(p)) return stopped(p);
   if (p.status === 'publishing') return toast('This post is being sent right now.');
-  if (p.status === 'published') return sheet(ahead(p) ? 'Scheduled on X' : 'Posted', shown(p), h('p', {}, ahead(p) ? `X posts it ${when(p.date)}. To change or stop it, do that on X too.` : `Went out ${when(p.date)} on ${which(p, 'published')}.`), p.acc.filter(id => p.targets[id].error).map(id => h('p', {}, `${ACC[id].name}: ${p.targets[id].error}`)), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
+  if (p.status === 'published') return sheet(ahead(p) ? 'Scheduled on X' : 'Posted', shown(p), h('p', {}, ahead(p) ? `X posts it ${when(p.date)}. To change or stop it, do that on X too.` : `Went out ${when(p.date)} on ${which(p, 'published')}.`), results(p), p.acc.filter(id => p.targets[id].error).map(id => h('p', {}, `${ACC[id].name}: ${p.targets[id].error}`)), p.acc.filter(id => p.targets[id].url).map(id => h('p', {}, h('a', { class: 'link', href: p.targets[id].url, target: '_blank', rel: 'noopener' }, `See it on ${ACC[id].name}`))), pill('Use it again', closing(() => duplicate(p)), 'primary'), cancel());
   compose(p, p);
 }

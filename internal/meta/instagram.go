@@ -3,6 +3,7 @@ package meta
 import (
 	"context"
 	"crypto/cipher"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -66,7 +67,41 @@ func NewInstagram(app *App, store *store.Store, vault cipher.AEAD, links *public
 }
 
 func (p InstagramPublisher) Prepare(ctx context.Context, j post.Job) error {
-	return p.ready(ctx, j, p.build)
+	return nameTrouble(p.ready(ctx, j, p.build), j.Options)
+}
+
+// nameTrouble explains an answer about the people in a post. Meta documents the numbers, but not for this use.
+func nameTrouble(err error, o post.Options) error {
+	names := slices.Concat(o.Collaborators, o.People)
+	var no refused
+	if len(names) == 0 || !errors.As(err, &no) || no.code != 110 && no.code != 210 && no.sub != 2207066 {
+		return err
+	}
+	return post.Rejected{Reason: "Instagram cannot tag or invite someone in this post. Check the names: @" + strings.Join(names, ", @") +
+		". Each account has to exist, be public, have no age limit and allow tags. (" + no.reason + ")"}
+}
+
+// tags is who is in a picture or video. A picture needs a place for each name, so they are spread over it in rows.
+// A Story mentions people without a place, and a video has none.
+func tags(people []string, places bool) string {
+	across := 1
+	if len(people) > 6 {
+		across = 3
+	} else if len(people) > 1 {
+		across = 2
+	}
+	down := (len(people) + across - 1) / across
+	var all []map[string]any
+	for i, who := range people {
+		tag := map[string]any{"username": who}
+		if places {
+			tag["x"] = (float64(i%across) + 0.5) / float64(across)
+			tag["y"] = (float64(i/across) + 0.5) / float64(down)
+		}
+		all = append(all, tag)
+	}
+	list, _ := json.Marshal(all) // plain names and numbers cannot fail
+	return string(list)
 }
 
 // build makes the containers of a post, and returns the one to publish.
@@ -74,7 +109,7 @@ func (p InstagramPublisher) build(ctx context.Context, login post.Login, j post.
 	if len(j.Files) == 0 {
 		return "", post.Rejected{Reason: "Instagram needs a photo or video."}
 	}
-	// The post as a whole has the labels. On a file of a carousel they are an error.
+	// The post as a whole has the labels and collaborators. On a file of a carousel they are an error.
 	label := func(q url.Values) {
 		if j.Options.AI {
 			q.Set("is_ai_generated", "true")
@@ -82,8 +117,14 @@ func (p InstagramPublisher) build(ctx context.Context, login post.Login, j post.
 		if j.Options.Paid {
 			q.Set("is_paid_partnership", "true")
 		}
+		if len(j.Options.Collaborators) > 0 {
+			names, _ := json.Marshal(j.Options.Collaborators) // names cannot fail
+			q.Set("collaborators", string(names))
+		}
 	}
 	single := len(j.Files) == 1
+	// In a carousel, people are tagged once: in the first picture, or in the first video if there is none.
+	tagged := max(0, slices.IndexFunc(j.Files, func(path string) bool { return !isVideo(path) }))
 	var items []string
 	for i, path := range j.Files {
 		q := url.Values{}
@@ -96,16 +137,22 @@ func (p InstagramPublisher) build(ctx context.Context, login post.Login, j post.
 		default:
 			q.Set("is_carousel_item", "true")
 		}
+		tag := i == tagged && len(j.Options.People) > 0
+		if tag {
+			q.Set("user_tags", tags(j.Options.People, !isVideo(path) && j.Options.Kind != "story"))
+		}
 		if isVideo(path) {
 			reel := single && j.Options.Kind != "story" // Instagram makes every lone video a Reel
-			if reel && (j.Options.ReelsOnly || j.Options.Paid) {
-				// A direct upload does not take these two, so Instagram fetches the video like a picture.
+			if reel && (j.Options.ReelsOnly || j.Options.Paid) || !reel && tag {
+				// A direct upload does not take these two, nor tags unless it is a Reel, so Instagram fetches the video like a picture.
 				address, err := share(path)
 				if err != nil {
 					return "", err
 				}
 				q.Set("video_url", address)
-				q.Set("share_to_feed", strconv.FormatBool(!j.Options.ReelsOnly))
+				if reel {
+					q.Set("share_to_feed", strconv.FormatBool(!j.Options.ReelsOnly))
+				}
 			} else {
 				q.Set("upload_type", "resumable")
 			}
@@ -149,6 +196,33 @@ func (p InstagramPublisher) build(ctx context.Context, login post.Login, j post.
 	q := url.Values{"media_type": {"CAROUSEL"}, "children": {strings.Join(items, ",")}, "caption": {j.Text}}
 	label(q)
 	return p.make(ctx, login, q, "")
+}
+
+// Publish also looks whether everyone was invited, because Instagram says nothing about an account that does not allow it.
+func (p InstagramPublisher) Publish(ctx context.Context, j post.Job) (post.Receipt, error) {
+	out, err := p.containers.Publish(ctx, j)
+	if err != nil || out.ID == "" || len(j.Options.Collaborators) == 0 {
+		return out, err
+	}
+	login, err := p.store.Login(j.Account, p.vault)
+	if err != nil {
+		return out, nil // the post is out
+	}
+	var got struct{ Data []struct{ Username string } }
+	if err := p.call(ctx, login, "GET", "/"+out.ID+"/collaborators", nil, &got); err != nil {
+		log.Printf("the Instagram post is out, but its collaborators could not be looked up: %v", err)
+		return out, nil
+	}
+	var missing []string
+	for _, who := range j.Options.Collaborators {
+		if !slices.ContainsFunc(got.Data, func(c struct{ Username string }) bool { return strings.EqualFold(c.Username, who) }) {
+			missing = append(missing, "@"+who)
+		}
+	}
+	if len(missing) > 0 {
+		out.Warning = strings.TrimSpace(out.Warning + " This is out, but Instagram shows no invitation for " + strings.Join(missing, ", ") + ". Look at the post in the Instagram app.")
+	}
+	return out, nil
 }
 
 // make creates a container, and uploads the video if it is for one.

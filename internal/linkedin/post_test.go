@@ -57,6 +57,7 @@ type fakeLinkedIn struct {
 	final    map[string]any
 	cover    []byte
 	listed   string                          // the newest posts of the Page
+	stats    string                          // of posts
 	statuses []string                        // of the video, one for each look
 	fail     map[string]func() (int, string) // by path; 0 answers as usual
 	upload   string                          // where files go instead
@@ -126,6 +127,11 @@ func (f *fakeLinkedIn) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			panic("searching needs its own header")
 		}
 		fmt.Fprintf(rw, `{"elements":[%s]}`, f.listed)
+	case r.URL.Path == "/rest/organizationalEntityShareStatistics":
+		if r.Header.Get("X-RestLi-Method") != "FINDER" {
+			panic("searching needs its own header")
+		}
+		fmt.Fprintf(rw, `{"elements":[%s]}`, f.stats)
 	case r.RequestURI == "/rest/posts":
 		f.posts = append(f.posts, in)
 		rw.Header().Set("x-restli-id", "urn:li:share:77")

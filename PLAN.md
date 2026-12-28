@@ -116,7 +116,7 @@ Shown only when that platform is picked, behind "More options".
 | LinkedIn | Photos as a swipe carousel, PDF or carousel title (required), who can see it, no reshares, video cover |
 | X | Who can reply, AI label, paid label |
 | YouTube | Title (required), who can see it, made for kids, video cover, AI label, paid label |
-| Later, if someone asks | Collaborators, polls, link cards, LinkedIn video captions, Threads spoilers |
+| Later, if someone asks | LinkedIn video captions, Threads spoilers |
 
 Left out: native drafts and native scheduling (Tapal does this), locations and tagging by ID (need lookups or review), GIF search, quote posts (X sells them only to enterprises), communities, ghost posts, reshares.
 
@@ -359,7 +359,7 @@ Tests cover status changes, stopping at each publishing step, restart recovery, 
 | 4. X | Media, alt text, cost ledger and monthly cap; reply and chains only if the test passes | Real posts appear, and the cost shown matches the bill |
 | 5. Workflow | Posted log, reminders, saved hashtags and signatures, duplicate warning, phone install. Then queue, recurring posts and API, if they are missed | Each works in mock mode and on one real platform |
 | 6. First release | Builds for every OS, developer app guides for each platform, README and guide brought up to date | Someone else installs it using only the guide |
-| 7. More | YouTube (built), then polls, link cards, then others | Per platform |
+| 7. More | YouTube, link previews, polls, people on Instagram, playlists and results (all built), then others | Per platform |
 
 **The whole app is built first, and real posts come last.** Until every platform and feature works against stand-in servers, Tapal stays in practice mode. The real tests of all platforms then happen together, with the phase 0 checklist. So "exit" steps in the table that need a real post wait for the end too. LinkedIn profiles, LinkedIn Pages, Facebook Pages, Instagram, Threads, X and YouTube are built and wait for their first real post.
 
@@ -404,6 +404,8 @@ Left: nothing.
 ### Phase 7, in order
 
 1. **YouTube, built** (`internal/youtube`): connecting with a login that Tapal keeps alive, one video with a title, text and cover, who can see it, made for kids, AI and paid labels, first comment. The video is uploaded as private and resumed after a break; at the planned time only its visibility changes, so nothing goes out twice and an unclear answer always gets settled. Since 2 November 2026 Google no longer keeps videos of unverified apps private. **Left, all needing a real channel:** that a video really becomes public, whether subscribers are notified, the cover of a Short, whether YouTube turns down a second upload of the same file as a duplicate while a private copy from an earlier try is still there, and whether Google asks for a home page before the app can be published. Tags, category, playlists and subtitles are not built.
+2. **Link previews, polls, people on Instagram and playlists, built:** link cards on Facebook and LinkedIn, polls on Threads and LinkedIn, tags and collaborators on Instagram, and a playlist on YouTube. Tapal does not read web pages itself, so LinkedIn's title and picture come from the user. **Left, needing real accounts:** link cards and polls with a self-service LinkedIn app, how Threads counts the characters of a choice, tags in a carousel of videos, and how soon Instagram shows an invitation.
+3. **Results, built** (`internal/schedule/results.go`): asked in the background, an hour after a post and then ever less often for 30 days. Never for X, which charges for it, nor for a LinkedIn profile, which has none. Each post remembers which account sent it, so another login is never used. YouTube's and LinkedIn's rules on keeping numbers are followed: 30 days without asking again, and a year. **Left, needing real accounts:** the names of Facebook's numbers for Reels and Stories, and what Threads does with a login that asks for a permission the app does not have.
 
 ### Phase 6, in order
 

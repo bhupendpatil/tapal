@@ -124,6 +124,7 @@ func serve(dir string) error {
 	var th *meta.Threads
 	if id, secret := os.Getenv("THREADS_APP_ID"), os.Getenv("THREADS_APP_SECRET"); id != "" && secret != "" {
 		th = meta.NewThreads(id, secret)
+		th.Results = os.Getenv("THREADS_RESULTS") == "yes"
 	}
 	xID, xSecret := os.Getenv("X_CLIENT_ID"), os.Getenv("X_CLIENT_SECRET")
 	hasX := xID != "" && xSecret != ""
@@ -235,6 +236,13 @@ func serve(dir string) error {
 		Secure: strings.HasPrefix(base, "https://"),
 		Base:   cmp.Or(base, fmt.Sprintf("http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)),
 		Live:   mode == "live", Guide: guide, LinkedIn: li, LinkedInPage: page, Facebook: fb, Threads: th, Links: links, Vault: vault, Alert: tell}
+	site.Measures = func(platform string) bool { return schedule.Measures(pub, platform) != nil }
+	site.AskNow = func(r context.Context, id int64) error {
+		r, cancel := context.WithCancel(r)
+		defer cancel()
+		defer context.AfterFunc(ctx, cancel)() // never holds up a stop
+		return sched.AskNow(r, id)
+	}
 	if xApp != nil { // a nil *x.App in there would not count as nil
 		site.X = xApp
 	}

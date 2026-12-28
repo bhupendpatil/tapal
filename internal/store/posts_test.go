@@ -87,7 +87,7 @@ func TestSplitPost(t *testing.T) {
 	if !reflect.DeepEqual(old.Acc, []string{"fb"}) || old.Text != "All\nmore" || old.Idea == 0 {
 		t.Errorf("%+v", old)
 	}
-	if !reflect.DeepEqual(made.Acc, []string{"x"}) || made.Text != "Own" || len(made.Per) != 0 || made.Idea != old.Idea || !made.Date.Equal(old.Date) || !reflect.DeepEqual(made.Media, old.Media) || !reflect.DeepEqual(made.Alt, old.Alt) || made.Options != old.Options || made.Comment != "c" {
+	if !reflect.DeepEqual(made.Acc, []string{"x"}) || made.Text != "Own" || len(made.Per) != 0 || made.Idea != old.Idea || !made.Date.Equal(old.Date) || !reflect.DeepEqual(made.Media, old.Media) || !reflect.DeepEqual(made.Alt, old.Alt) || !reflect.DeepEqual(made.Options, old.Options) || made.Comment != "c" {
 		t.Errorf("%+v", made)
 	}
 	if ideas, err := r.Store.Ideas(); err != nil || len(ideas) != 1 || ideas[0].Name != "All" {

@@ -25,6 +25,8 @@ type FakePub struct {
 	OnPrepare    func(context.Context, post.Job) error
 	Checked      []post.Job
 	OnCheck      func(post.Job) (post.Receipt, error)
+	Measured     []post.Job
+	OnStats      func(context.Context, post.Job) (post.Stats, error)
 }
 
 func (f *FakePub) Prepare(ctx context.Context, j post.Job) error {
@@ -67,6 +69,17 @@ func (f *FakePub) Comment(_ context.Context, j post.Job) error {
 		return f.CommentReply(j)
 	}
 	return nil
+}
+
+// Stats has numbers only if a test gives them.
+func (f *FakePub) Stats(ctx context.Context, j post.Job) (post.Stats, error) {
+	f.Mu.Lock()
+	f.Measured = append(f.Measured, j)
+	f.Mu.Unlock()
+	if f.OnStats != nil {
+		return f.OnStats(ctx, j)
+	}
+	return nil, post.ErrNoStats
 }
 
 type Rig struct {

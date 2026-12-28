@@ -73,12 +73,14 @@ func TestPostedLog(t *testing.T) {
 		r.Tick()
 	}
 	r.Add(time.Hour, false, "fb") // still to come
+	_, err = r.Store.DB.Exec(`UPDATE targets SET stats = '{"views":120,"likes":0}', stats_at = ? WHERE account_id = 'fb' AND status = 'published'`, r.Clock.UnixMilli())
+	r.Must(err)
 	rec, rows := c.log()
 	if h := rec.Header(); h.Get("Content-Type") != "text/csv; charset=utf-8" || !strings.HasPrefix(h.Get("Content-Disposition"), `attachment; filename="tapal-posted-2`) {
 		t.Error(h)
 	}
 	want := [][]string{
-		{"Date", "Time (Asia/Kolkata)", "Idea", "Platform", "Kind", "Text", "Files", "Link", "First comment", "Is the comment out?", "Note"},
+		{"Date", "Time (Asia/Kolkata)", "Idea", "Platform", "Kind", "Text", "Files", "Link", "First comment", "Is the comment out?", "Note", "Views", "Likes", "Comments", "Shares", "Saves", "Counted on"},
 		{"2026-12-23", "01:35", "", "Threads", "Chain, 2 parts", "one\n\ntwo", "a.jpg, b.mp4", "https://example.com/th", "", "", ""},
 		{"2026-12-23", "01:34", "", "Instagram", "Story", "", "a.jpg", "https://example.com/ig", "", "", ""},
 		{"2026-12-23", "01:33", "", "Instagram", "Reel", "film", "b.mp4", "https://example.com/ig", "", "", ""},
@@ -90,6 +92,13 @@ func TestPostedLog(t *testing.T) {
 		t.Fatalf("%d rows, want %d: %q", len(rows), len(want), rows)
 	}
 	for i := range want {
+		switch i {
+		case 0:
+		case 6:
+			want[i] = append(want[i], "120", "0", "", "", "", "2026-12-23")
+		default:
+			want[i] = append(want[i], "", "", "", "", "", "")
+		}
 		if !slices.Equal(rows[i], want[i]) {
 			t.Errorf("row %d:\n got %q\nwant %q", i, rows[i], want[i])
 		}
@@ -102,11 +111,11 @@ func TestPostedLog(t *testing.T) {
 	}
 	r.Must(r.Store.DeletePost(first.ID))
 	rec, rows = c.log()
-	if !strings.Contains(rec.Header().Get("Content-Disposition"), "tapal-practice-posts-") || len(rows) != 6 || rows[0][11] != "Practice mode" || rows[1][6] != "a deleted file, a deleted file" {
+	if !strings.Contains(rec.Header().Get("Content-Disposition"), "tapal-practice-posts-") || len(rows) != 6 || rows[0][17] != "Practice mode" || rows[1][6] != "a deleted file, a deleted file" {
 		t.Error(rec.Header(), rows)
 	}
 	for _, row := range rows[1:] {
-		if row[11] != "Practice post, not really posted" {
+		if row[17] != "Practice post, not really posted" {
 			t.Error(row)
 		}
 	}

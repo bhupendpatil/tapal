@@ -24,6 +24,44 @@ const xPrice = t => hasLink(t) || MAYBE_LINK.test(t) ? 200000 : 15000;
 const xCost = (text, reply, files, altTexts) => xPrice(text) + 15000 * files + (reply.trim() ? xPrice(reply) : 0) + 5000 * altTexts;
 const usd = n => '$' + (n / 1e6).toFixed(3).replace(/0$/, '');
 const FILES = { fb: 10, ig: 20, th: 20, x: 20, li: 20, lp: 20, yt: 1 };
+/* Link previews, polls and people on Instagram. extras.go says the same. */
+const takesLink = id => id === 'fb' || linked(id);
+const POLL = { th: 25, li: 30, lp: 30 }; // where Tapal can make polls, and how long a choice can be: Threads counts bytes
+const IG_NAME = /^[A-Za-z0-9._]{1,30}$/;
+const hostOf = link => { try { return /^https?:\/\/[^\s/?#@]+\.[^\s/?#@]+/i.test(link) && !/\s|%(?![\da-f]{2})/i.test(link) ? new URL(link).hostname.replace(/^www\./, '') : ''; } catch { return ''; } }; // empty for anything but a whole web address
+const whole = link => link && !/^[a-z]+:/i.test(link) ? 'https://' + link : link;
+const linkIn = text => whole(links(text.replace(/[^\s/]+@\S+/g, ' '))[0] || ''); // the first one, but not the end of an email address
+const goTo = el => () => { if ($('c-extra').contains($(el))) $('c-extra').open = true; $(el).focus(); };
+function extraIssue(id, v, text, strict) {
+  const o = v.options || {}, name = linked(id) ? 'LinkedIn' : ACC[id].name, { poll, collaborators = [], people = [] } = o;
+  if (o.link && takesLink(id)) {
+    if (v.media.length) return [`${name} shows either files or a link preview. Remove one of them.`, 'Remove the link preview', dropLink];
+    if (linked(id) && poll) return ['LinkedIn shows either a poll or a link preview. Remove one of them.', 'Remove the link preview', dropLink];
+    if (strict && !hostOf(o.link)) return ['The link needs a whole web address, such as https://example.com.', 'Change it', goTo('c-link')];
+    if (linked(id) && !o.title?.trim()) return ['LinkedIn needs a title for the link.', 'Write one', goTo('c-title')];
+    if (linked(id) && [...o.title.trim()].length > 399) return ['The title of a LinkedIn link can have at most 399 characters.', 'Shorten it', goTo('c-title')];
+  }
+  if (poll) {
+    const most = POLL[id], list = poll.choices.map(c => c.trim()), long = list.findIndex(c => (id === 'th' ? new TextEncoder().encode(c) : [...c]).length > most), twice = list.findIndex((c, i) => c && list.findIndex(d => d.toLowerCase() === c.toLowerCase()) < i);
+    if (!most) return [`Tapal can make polls only on Threads and LinkedIn. Leave out ${name}, or give it its own version.`, ...(v.acc.length > 1 ? [`Leave out ${name}`, () => toggle(id)] : ['Remove the poll', dropPoll])];
+    if (v.media.length) return [`${name} takes a poll only without files. Remove one of them.`, 'Remove the poll', dropPoll];
+    if (list.length < 2) return ['A poll needs 2 to 4 choices.', 'Add one', addChoice];
+    if (list.length > 4) return ['A poll needs 2 to 4 choices.', 'Keep the first 4', () => { poll.choices.length = 4; changed(); }];
+    if (long >= 0) return [`A choice of the poll can have at most ${most} characters on ${name}.`, 'Shorten it', goTo('c-choice-' + long)];
+    if (twice >= 0) return ['Two choices of the poll are the same.', 'Change it', goTo('c-choice-' + twice)];
+    if (linked(id) && [...(poll.question || '').trim()].length > 140) return ['The question of a LinkedIn poll can have at most 140 characters.', 'Shorten it', goTo('c-question')];
+    if (linked(id) && !DAYS[poll.days]) return ['Choose how long the LinkedIn poll runs.', 'Choose', goTo('c-days')];
+    if (strict && id === 'th' && !text.trim()) return ['Write the question of the poll as the text of the post.', 'Write it', goTo('c-text')];
+    if (strict && linked(id) && !poll.question?.trim()) return ['LinkedIn needs a question for the poll.', 'Write one', goTo('c-question')];
+    if (strict && list.includes('')) return ['A choice of the poll is empty.', 'Fill it in', goTo('c-choice-' + list.indexOf(''))];
+  }
+  if (id !== 'ig') return;
+  const odd = [...collaborators, ...people].find(n => !IG_NAME.test(n)), keep = (k, n) => () => { w.options[k] = w.options[k].slice(0, n); changed(); };
+  if (collaborators.length > 3) return ['Instagram takes at most 3 collaborators.', 'Keep the first 3', keep('collaborators', 3)];
+  if (collaborators.length && o.kind === 'story') return ['An Instagram Story cannot have collaborators. Remove them, or make it a normal post.', 'Remove them', keep('collaborators', 0)];
+  if (people.length > 20) return ['Instagram takes at most 20 tagged people.', 'Keep the first 20', keep('people', 20)];
+  if (odd) return [`"${odd}" is not an Instagram name. Use the name after the @.`, 'Change it', goTo(collaborators.includes(odd) ? 'c-collaborators' : 'c-people')];
+}
 function issue(id, v = w, strict = tried) {
   const kind = kindOf(id, v.options), title = v.options?.title?.trim() || '', t = kind === 'Story' ? '' : textOf(id, v), over = size(id, t) - ACC[id].limit, pdf = v.media.some(m => m.kind === 'pdf');
   const long = (id === 'x' || id === 'th') && size(id, v.comment || '') - ACC[id].limit;
@@ -37,6 +75,8 @@ function issue(id, v = w, strict = tried) {
   if (id === 'yt' && !title && (v.media.length || strict)) return ['YouTube needs a title.', 'Write one', () => $('c-title').focus()];
   if (id === 'yt' && [...title].length > 100) return [`The YouTube title is ${[...title].length - 100} characters too long.`, 'Shorten it', () => $('c-title').focus()];
   if (id === 'yt' && /[<>]/.test(title + t)) return ['YouTube does not take < or > in the title or the text.', 'Change it', () => $(/[<>]/.test(title) ? 'c-title' : 'c-text').focus()];
+  const extra = extraIssue(id, v, t, strict);
+  if (extra) return extra;
   if (kind && (v.media.length !== 1 || kind === 'Reel' && v.media[0].kind !== 'video' || pdf)) return [kind === 'Reel' ? 'A Reel needs one video, and nothing else.' : 'A Story needs one photo or one video.', 'Make it a normal post', () => { delete w.options.kind; changed(); }];
   if (pdf && !linked(id)) return v.acc.length > 1 ? ['PDFs only work on LinkedIn.', `Leave out ${ACC[id].name}`, () => toggle(id)] : ['PDFs only work on LinkedIn.', 'Remove the PDF', () => { w.media = w.media.filter(m => m.kind !== 'pdf'); changed(); }];
   if (pdf && !v.options?.title?.trim()) return ['LinkedIn needs a title for the PDF.', 'Write one', () => $('c-title').focus()];

@@ -40,6 +40,10 @@ type fakeGoogle struct {
 	lose     bool                            // makes the video visible, but the answer gets lost
 	upload   string                          // what YouTube says about the video
 	working  string                          // how far YouTube is with it, if it is not done
+	listed   []string                        // the playlists that the video is in
+	loseAdd  bool                            // puts the video into the playlist, but the answer gets lost
+	stats    string                          // the statistics of the video
+	owner    string                          // the channel of the video, if it is not the connected one
 }
 
 const videoData = "this is a video, of thirty-odd bytes"
@@ -58,7 +62,8 @@ func (f *fakeGoogle) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	video := func() {
-		fmt.Fprintf(rw, `{"id":"vid_-1","status":{"uploadStatus":"%s","privacyStatus":"%s"},"processingDetails":{"processingStatus":"%s"}}`, f.upload, f.seen, cmp.Or(f.working, "succeeded"))
+		fmt.Fprintf(rw, `{"id":"vid_-1","snippet":{"channelId":"%s"},"statistics":%s,"status":{"uploadStatus":"%s","privacyStatus":"%s"},"processingDetails":{"processingStatus":"%s"}}`,
+			cmp.Or(f.owner, "UC1"), cmp.Or(f.stats, "{}"), f.upload, f.seen, cmp.Or(f.working, "succeeded"))
 	}
 	switch r.Method + " " + r.URL.Path {
 	case "POST /token":
@@ -114,6 +119,37 @@ func (f *fakeGoogle) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		video()
 	case "POST /upload/youtube/v3/thumbnails/set":
 		f.cover = body
+	case "GET /youtube/v3/playlists":
+		if r.URL.Query().Get("mine") != "true" {
+			panic("asked for the playlists of others")
+		}
+		if r.URL.Query().Get("pageToken") == "" {
+			io.WriteString(rw, `{"nextPageToken":"2","items":[{"id":"PLb","snippet":{"title":"plants"}}]}`)
+		} else {
+			io.WriteString(rw, `{"items":[{"id":"PLa","snippet":{"title":"Ferns"}}]}`)
+		}
+	case "GET /youtube/v3/playlistItems":
+		if q := r.URL.Query(); q.Get("videoId") != "vid_-1" || !slices.Contains(f.listed, q.Get("playlistId")) {
+			io.WriteString(rw, `{"items":[]}`)
+			return
+		}
+		io.WriteString(rw, `{"items":[{"id":"item"}]}`)
+	case "POST /youtube/v3/playlistItems":
+		var in struct {
+			Snippet struct {
+				PlaylistID string
+				ResourceID struct{ Kind, VideoID string }
+			}
+		}
+		if json.Unmarshal(body, &in) != nil || in.Snippet.ResourceID.Kind != "youtube#video" || in.Snippet.ResourceID.VideoID != "vid_-1" || f.seen == "private" {
+			panic("wrong video for a playlist: " + string(body))
+		}
+		f.listed = append(f.listed, in.Snippet.PlaylistID)
+		if f.loseAdd {
+			f.loseAdd = false
+			panic(http.ErrAbortHandler)
+		}
+		io.WriteString(rw, `{"id":"item"}`)
 	case "POST /youtube/v3/commentThreads":
 		f.comments = append(f.comments, string(body))
 	default:

@@ -75,6 +75,13 @@ var migrations = []string{
 	`ALTER TABLE targets ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0;
 	ALTER TABLE ideas ADD COLUMN reminded INTEGER NOT NULL DEFAULT 0`, // of a post: 1 once told; of an idea: the end of the last day that was told
 	`ALTER TABLE media ADD COLUMN gone INTEGER NOT NULL DEFAULT 0`, // 1 once the file is deleted, after every post with it went out
+	`ALTER TABLE targets ADD COLUMN stats TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN stats_at INTEGER NOT NULL DEFAULT 0;
+	ALTER TABLE targets ADD COLUMN stats_next INTEGER NOT NULL DEFAULT 0`, // how the post did, when that was asked, and when to ask again; -1 is never
+	`ALTER TABLE targets ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+	ALTER TABLE targets ADD COLUMN first_id TEXT NOT NULL DEFAULT '';
+	ALTER TABLE accounts ADD COLUMN stats_error TEXT NOT NULL DEFAULT '';
+	ALTER TABLE accounts ADD COLUMN stats_next INTEGER NOT NULL DEFAULT 0`, // accounts.remote_id when it was sent, and the platform's id of a chain's first part; why results are refused, and no asking before then
 }
 
 func (s *Store) migrate() error {

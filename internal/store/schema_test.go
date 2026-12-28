@@ -67,7 +67,7 @@ func TestFilesMoveToTheirOwnTable(t *testing.T) {
 			t.Fatal(posts, err)
 		}
 		p := posts[0]
-		if !reflect.DeepEqual(p.Media, []int64{2, 1}) || !reflect.DeepEqual(p.Alt, map[int64]string{1: `A "red" kettle`}) || p.Options != (post.Options{Kind: "reel", Cover: 3}) {
+		if !reflect.DeepEqual(p.Media, []int64{2, 1}) || !reflect.DeepEqual(p.Alt, map[int64]string{1: `A "red" kettle`}) || !reflect.DeepEqual(p.Options, post.Options{Kind: "reel", Cover: 3}) {
 			t.Errorf("%+v", p)
 		}
 		if fb := p.Targets["fb"]; fb.Status != Published || fb.URL != "u" || fb.Sent == nil || fb.Sent.Text != "went out" || p.Targets["x"].Status != Failed {
