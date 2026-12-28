@@ -180,6 +180,44 @@ Posts from one idea share a card. Tap it to see them all, and to:
 - **Move to another day** or **Copy to another day.** Posts keep their times and their distance from each other. Copies are drafts.
 - **Edit name and notes.** Notes are for you and are never posted. They show again while you write, and on the day itself.
 
+### Planning with an AI app
+
+You can ask an AI app that you already use to plan your posts, in your own words: "Write three posts about our spring menu for next week, and schedule them on Facebook and LinkedIn at 9:00." It works with apps that can use an **MCP server**, also called a **custom connector**. Tapal itself needs no AI and no extra key. Your AI app may need a paid plan for this.
+
+**What the app can do:** see your posts and how they did, write drafts, schedule posts, change or stop them, and add files.
+
+**What it cannot do:** delete posts, post right away, or reach your accounts, keys and settings. What it schedules goes out 10 minutes later at the earliest, so you can still stop it.
+
+#### Connect the app
+
+1. In Tapal, open **Settings** and choose **Connect an AI app**. Tapal shows an address and a key. The key shows only once.
+2. In your AI app, look for **MCP servers**, **Connectors** or **Custom connectors**, and add one with that address.
+3. Where it asks how to sign in, choose an API key or a header, not OAuth. Paste the key. If it asks for a whole header, copy the third line.
+4. Ask it: "Which places are connected in Tapal?"
+
+Some apps want this in a settings file instead:
+
+```json
+{
+  "mcpServers": {
+    "tapal": {
+      "type": "http",
+      "url": "https://social.example.com/mcp",
+      "headers": { "Authorization": "Bearer your-key" }
+    }
+  }
+}
+```
+
+#### Good to know
+
+- **Where Tapal runs matters.** An app on the same computer reaches `http://localhost:8080/mcp`. An AI app on the web or on your phone reaches only a Tapal with its own `https://` address, such as one on a server.
+- **Pictures and videos:** apps that can run commands on your computer can add files by themselves. With others, let the app save a draft, and add the picture in Tapal. Instagram always needs one.
+- **YouTube:** the app writes the draft, and you press **Schedule**. YouTube wants you to see its terms first.
+- **Look before it goes out.** An AI can get facts, prices and dates wrong. Ask for drafts if you want to read everything first.
+- **Your posts go to the AI app** when it reads them, so its own privacy rules count for them.
+- **Keep the key to yourself.** Whoever has it can plan posts for you. **Make a new key** or **Turn it off** in **Settings** stops the old one at once, and so does a new Tapal password.
+
 ### Importing from folders
 
 Useful if you prepare posts as files, or someone else does. This works on a computer.

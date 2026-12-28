@@ -119,6 +119,17 @@ func (s *Store) Reminders() (comments, notes int64, err error) {
 	return comments, notes, err
 }
 
+// AIKey is the hash of the key that the user's AI app has, or empty.
+func (s *Store) AIKey() (hash string, err error) {
+	err = s.DB.QueryRow(`SELECT coalesce((SELECT value FROM settings WHERE key = 'ai_key'), '')`).Scan(&hash)
+	return hash, err
+}
+
+func (s *Store) SetAIKey(hash string) error {
+	_, err := s.DB.Exec(`INSERT INTO settings (key, value) VALUES ('ai_key', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, hash)
+	return err
+}
+
 // ByHand tells whether the user posts on X themselves. Once X is connected, Tapal does it.
 func (s *Store) ByHand() (on bool, err error) { return byHand(s.DB) }
 

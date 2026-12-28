@@ -48,6 +48,9 @@ var Platforms = map[string]Limits{
 	"x":  {Name: "X", text: 280, files: 20, gif: true, image: []string{".jpg", ".png", ".webp", ".gif"}, ImageSize: 5e6, video: []string{".mp4", ".mov"}, videoSize: 512 * Mb, min: time.Second / 2, max: 20 * time.Minute},
 }
 
+// MaxText is how many characters a post can have.
+func MaxText(platform string) int { return Platforms[platform].text }
+
 const (
 	maxGIF = 15 * Mb // X
 	MaxPDF = 100 * Mb

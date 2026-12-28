@@ -257,7 +257,7 @@ dialog::backdrop { background: light-dark(#2d1b1080, #000000a6); }
 #c-text:focus-visible { outline: 2px solid var(--main); outline-offset: 0; }
 ::placeholder { color: var(--muted); opacity: 1; }
 .link { min-height: 2.75rem; padding: 0; color: var(--main); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-#head a.link { display: inline-flex; align-items: center; }
+#head a.link, .box .ask a.link { display: inline-flex; align-items: center; }
 .tools { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.1rem; margin-top: .9rem; }
 #c-count { color: var(--muted); font-size: .95rem; text-align: right; }
 :is(#c-media, .files) { display: flex; flex-wrap: wrap; gap: .75rem; }
@@ -620,3 +620,7 @@ html:has(.guide) { scroll-padding-top: 6rem; } /* nothing lands under the bar, a
   #sheet { background: var(--bg); --card: #ffffff; --soft: #f8eed8; }
   .theme { display: none !important; }
 }
+#sheet .copy { display: flex; align-items: flex-end; gap: .5rem; }
+#sheet .copy .field { flex: 1; min-width: 0; margin: 0; } #sheet .copy input { text-overflow: ellipsis; }
+#sheet .copy .pill { flex: none; width: auto; margin: 0; }
+.box .ask { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }

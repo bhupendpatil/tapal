@@ -153,8 +153,31 @@ const alertsTab = () => [h('p', {}, alerts ? '✓ Alerts are on. Tapal writes to
 const otherTab = () => [h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an address or a signature, to add while you write.'), pill('Manage saved texts', savedSheet),
   h('h3', {}, 'Does everything work?'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
   !ACC.x.hand && xSection()];
+// An AI app of the user plans posts with a key of its own.
+const aiTab = () => [h('p', {}, aiOn ? '✓ An AI app can plan posts for you.' : 'Ask the AI app you already use to write and schedule your posts here. Tapal needs no AI of its own, and costs nothing extra.'),
+  h('p', {}, 'It can see your posts, write drafts, and schedule or stop them. It cannot delete anything, post right away, or reach your accounts.'),
+  h('div', { class: 'ask' }, aiOn ? [pill('Make a new key', () => sheet('Make a new key?', h('p', {}, 'The app you connected before stops working until it has the new key.'), pill('Make a new key', () => aiKey(true), 'primary'), cancel())), pill('Turn it off', () => aiKey(false))] : pill('Connect an AI app', () => aiKey(true)),
+  h('a', { class: 'link', href: '/guide#planning-with-an-ai-app' }, 'How this works'))];
+async function aiKey(on) {
+  try {
+    const { state, key, address } = await api('POST', '/settings/ai', { on });
+    apply(state);
+    show('settings');
+    if (!on) return toast('It is off. No AI app can reach Tapal any more.');
+    const row = (name, text) => {
+      const box = h('input', { readonly: true, value: text, onfocus: () => box.select() });
+      const did = pill('Copy', async () => { const ok = await copyWords(text); if (ok) did.textContent = 'Copied'; else if (ok === false) { box.focus(); toast('Your browser did not copy it. Select the text and copy it yourself.'); } });
+      did.setAttribute('aria-label', `Copy the ${name.toLowerCase()}`);
+      return h('div', { class: 'copy' }, h('label', { class: 'field' }, name, box), did);
+    };
+    sheet('Connect your AI app', h('p', {}, 'In the app, add an MCP server or a custom connector. Give it these two:'),
+      row('Address', address), row('Key', key), row('Header, if it asks for one', `Authorization: Bearer ${key}`),
+      h('p', {}, 'Tapal shows the key only now. Whoever has it can plan posts for you, so give it to nobody else.'),
+      address.startsWith('http://localhost') && h('p', {}, 'This Tapal is on your computer, so only apps that run on this computer can reach it.'), pill('Done', () => $('sheet').close(), 'primary'));
+  } catch (e) { tell(e); }
+}
 const settingsPage = () => [h('form', { class: 'phone', method: 'post', action: '/logout' }, h('button', { type: 'button', class: 'pill theme', role: 'switch', 'aria-label': 'Dark mode', 'aria-checked': String(isDark()) }, h('span', {}, 'Light'), h('i'), h('span', {}, 'Dark')), h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out')), // the menu has no room for them on a phone
-  ...[['Usual posting times', timesTab], ['Alerts', alertsTab], ['Tools', otherTab]].map(([name, body]) => h('section', { class: 'box' }, h('h2', {}, name), body()))];
+  ...[['Usual posting times', timesTab], ['Alerts', alertsTab], ['AI app', aiTab], ['Tools', otherTab]].map(([name, body]) => h('section', { class: 'box' }, h('h2', {}, name), body()))];
 // Where every way to connect ends.
 function settings() {
   $('sheet').close();

@@ -41,6 +41,7 @@ For Facebook, Instagram, Threads, X, YouTube, and LinkedIn (your profile and a c
 - A line that always says in plain words what goes out next, and what needs you
 - Usual posting times for each platform
 - Ideas: posts that belong together, to schedule, move or copy at once
+- Ask [the AI app you already use](GUIDE.md#planning-with-an-ai-app) to write and schedule posts, over MCP. Tapal needs no AI key for it
 - Import a whole month from [folders on your computer](GUIDE.md#importing-from-folders)
 - [How each post did](GUIDE.md#how-your-posts-did): views, likes, comments, shares and saves, as each platform tells them
 - A list of everything that went out, for Excel or Google Sheets
@@ -429,7 +430,7 @@ Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and 
 | `internal/public/` | Handing files to platforms that fetch them. Nothing else in Tapal opens without a login |
 | `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
 | `internal/folder/` | Reading ideas from folders |
-| `internal/web/` | The web server: login, and every request from the page |
+| `internal/web/` | The web server: login, every request from the page, and AI apps (`mcp.go`) |
 | `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order. `app/` has the icons, and the manifest that lets a phone install Tapal |
 | `internal/testkit/` | What the tests share: a pretend platform, a clock, test pictures |
 | `docs/api/` | What each platform's API allows, with sources |

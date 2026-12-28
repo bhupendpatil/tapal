@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -66,6 +65,8 @@ type Web struct {
 	window time.Time
 	try    loginTry
 	choice pageChoice
+
+	aiFiles map[string]time.Time // addresses that take one file from an AI app, and until when
 }
 
 type Account struct {
@@ -99,6 +100,7 @@ type State struct {
 	X        XCosts          `json:"x"`
 	Alerts   bool            `json:"alerts"` // there is an address to send to
 	Remind   Remind          `json:"remind"`
+	AI       bool            `json:"ai"` // an AI app has a key
 }
 
 // Remind says which reminders are on.
@@ -176,6 +178,9 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/x-limit", w.private(w.saveXLimit))
 	mux.HandleFunc("POST /settings/x-by-hand", w.private(w.saveByHand))
 	mux.HandleFunc("POST /settings/reminder", w.private(w.saveReminder))
+	mux.HandleFunc("POST /settings/ai", w.private(w.saveAI))
+	mux.HandleFunc("POST /mcp", w.forAI(w.mcp)) // these two have a key of their own
+	mux.HandleFunc("PUT /mcp/files/{key}", w.aiUpload)
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
 	mux.HandleFunc("POST "+connectPath, w.private(w.connect(w.profile)))
 	mux.HandleFunc("GET "+connectPath, w.private(w.connected(w.profile)))
@@ -223,20 +228,8 @@ type userError struct{ msg string }
 func (e userError) Error() string { return e.msg }
 
 func (w *Web) fail(rw http.ResponseWriter, err error) {
-	var u userError
-	if errors.As(err, &u) {
-		http.Error(rw, u.msg, http.StatusBadRequest)
-		return
-	}
-	for _, known := range []error{store.ErrBusy, store.ErrSending, store.ErrCheck, store.ErrNoTarget, store.ErrNotFound, store.ErrSettled, store.ErrPosted, store.ErrPartOut, store.ErrNoLink, store.ErrNoComment, store.ErrOnly, store.ErrPast, store.ErrStale, store.ErrEdited, store.ErrTaken, store.ErrNoSnippet} {
-		if errors.Is(err, known) {
-			msg := known.Error()
-			http.Error(rw, strings.ToUpper(msg[:1])+msg[1:]+".", http.StatusConflict)
-			return
-		}
-	}
-	log.Printf("web: %v", err)
-	http.Error(rw, "Something went wrong inside Tapal. Its log has the details.", http.StatusInternalServerError)
+	msg, status := said(err)
+	http.Error(rw, msg, status)
 }
 
 func (w *Web) state() (*State, error) {
@@ -300,6 +293,11 @@ func (w *Web) state() (*State, error) {
 		return nil, err
 	}
 	st.Remind = Remind{comments > 0, notes > 0}
+	ai, err := w.Store.AIKey()
+	if err != nil {
+		return nil, err
+	}
+	st.AI = ai != ""
 	st.Posts, err = w.Store.Posts()
 	return st, err
 }

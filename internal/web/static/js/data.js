@@ -1,9 +1,9 @@
 'use strict';
 // What the page knows, talking to the server, and the message bar.
 
-let posts = [], ideas = new Map(), files = new Map(), snippets = [], watched = 0, xCosts = { spent: 0, cap: 0 }, alerts = false, remind = {}, seen = ''; // watched: sent just now, to say when it is out
-function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x, alerts: canTell, remind: told }) {
-  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x, canTell, told, list.filter(p => Date.parse(p.date) - Date.now() > 6e4).length]); // the day, so "Today" is right after midnight, and what is still ahead
+let posts = [], ideas = new Map(), files = new Map(), snippets = [], watched = 0, xCosts = { spent: 0, cap: 0 }, alerts = false, remind = {}, aiOn = false, seen = ''; // watched: sent just now, to say when it is out
+function apply({ live: real, zone: home, accounts, media, ideas: names, posts: list, snippets: texts, x, alerts: canTell, remind: told, ai }) {
+  const text = JSON.stringify([key(now()), real, home, accounts, media, names, list, texts, x, canTell, told, ai, list.filter(p => Date.parse(p.date) - Date.now() > 6e4).length]); // the day, so "Today" is right after midnight, and what is still ahead
   if (text === seen) return;
   seen = text;
   live = real;
@@ -11,6 +11,7 @@ function apply({ live: real, zone: home, accounts, media, ideas: names, posts: l
   snippets = texts;
   alerts = canTell;
   remind = told;
+  aiOn = ai;
   $('practice').hidden = live;
   zone = home || hereZone();
   zoneKnown = !!home;
