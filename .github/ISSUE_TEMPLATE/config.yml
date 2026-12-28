@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the guide first
+    url: https://github.com/bhupendpatil/tapal/blob/master/GUIDE.md#when-something-goes-wrong
+    about: What to do when a post or a login does not work

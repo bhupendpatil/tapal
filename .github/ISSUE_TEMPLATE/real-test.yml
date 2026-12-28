@@ -1,0 +1,44 @@
+name: I tried something with a real account
+description: Whether it worked or not, it helps
+title: "Real test: "
+body:
+  - type: markdown
+    attributes:
+      value: "The list of what is still open is in docs/real-tests.md. **Never paste passwords, keys or tokens here.**"
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platform?
+      options: [Facebook, Instagram, Threads, X by hand, X through the API, YouTube, LinkedIn profile, LinkedIn Page]
+    validations:
+      required: true
+  - type: input
+    id: what
+    attributes:
+      label: What did you try?
+      placeholder: A Reel with a cover and a first comment
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options: ["Yes, everything", "Partly", "No"]
+    validations:
+      required: true
+  - type: dropdown
+    id: seen
+    attributes:
+      label: Can someone who is not logged in see the post?
+      options: ["Yes", "No", "I did not look"]
+  - type: textarea
+    id: more
+    attributes:
+      label: What was different from what you expected?
+      description: Also the message that Tapal showed.
+  - type: input
+    id: version
+    attributes:
+      label: What does "tapal version" print?
+    validations:
+      required: true

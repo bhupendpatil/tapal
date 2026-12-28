@@ -1,6 +1,6 @@
 # Tapal plan
 
-Last updated: 2026-12-27. Phases 1 to 6 are built, and YouTube of phase 7. Real tests are under way. API facts, with a source for each, are in `docs/api/`. Items marked **(test)** are not settled by the platforms' docs and must be tried with a real account before the feature is promised.
+Last updated: 2026-12-29. Phases 1 to 6 are built, and YouTube of phase 7. Real tests are under way. API facts, with a source for each, are in `docs/api/`. Items marked **(test)** are not settled by the platforms' docs and must be tried with a real account before the feature is promised.
 
 ## 1. What it is
 
@@ -8,7 +8,7 @@ A small, fast, self-hosted social post scheduler for one person who does their o
 
 - Written in Go. Runs on Windows, macOS and Linux (x86 and ARM). Main target: a Proxmox CT.
 - Licence: AGPL-3.0.
-- **Not included:** AI, inbox, teams, analytics, image or video editors, a hosted service.
+- **Not included:** an AI of its own, inbox, teams, reports beyond how each post did, image or video editors, a hosted service.
 
 ### Goal
 
@@ -341,7 +341,7 @@ Each user creates their own developer apps. A platform with empty keys is shown 
 
 Go standard library plus `modernc.org/sqlite`. One HTML page with plain CSS and JS, embedded in the binary. Another dependency needs a strong reason.
 
-The files that exist are listed in [README.md](README.md#the-code). Each has one job, and its tests sit next to it.
+The files that exist are listed in [CONTRIBUTING.md](CONTRIBUTING.md#the-code). Each has one job, and its tests sit next to it.
 
 Each part has a folder of its own under `internal/`, so a platform cannot reach into the web page, and the page cannot reach into the scheduler. `internal/post` depends on nothing else in Tapal; everything else may use it.
 
@@ -416,6 +416,8 @@ Left: nothing.
 3. **Easy first start, built:** without settings, Tapal asks for a password and writes `.env` next to the program. Settings that exist already are used as before. The server steps were followed in Debian 13 and Ubuntu 26.04 containers, and in a real Proxmox CT, where Tapal came back after a restart and sent the post that was waiting. **Left:** a real Windows computer, a downloaded copy on a Mac, and someone else who installs it with only the guide.
 
 ### Real tests, from 2026-12-26
+
+What has been tried is ticked off in [docs/real-tests.md](docs/real-tests.md).
 
 - One Meta app holds Facebook, Instagram and Threads. The system user token works for Facebook and Instagram. Text posts with a first comment or reply went out on a Facebook Page and on Threads. **An Instagram picture went out** from a server with its own domain, with the files under `/files`.
 - **Files, built:** a file is deleted a day after every post with it has gone out. Its row stays, marked `gone`, so the calendar still shows what was there.

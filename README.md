@@ -8,7 +8,7 @@ For **Facebook, Instagram, Threads, X, YouTube** and **LinkedIn** (your profile 
 
 ![The calendar: a line at the top says what goes out next, with the week and its posts below it](docs/images/home.png)
 
-> **Early version.** There is no finished download yet, so for now you build Tapal yourself, or run it on Dokploy. Posting for real is built for every platform above, but it is new, so [start with a small post](GUIDE.md#posting-for-real). YouTube is the newest, and has not been tried with a real channel yet.
+> **Early version.** There is no finished download yet, so for now you build Tapal yourself, or run it on Dokploy. Posting for real is built for every platform above, but it is new, so [start with a small post](GUIDE.md#posting-for-real). [This list](docs/real-tests.md) says what has been tried with real accounts so far.
 
 ## Quick start
 
@@ -36,7 +36,7 @@ Tapal starts in **practice mode**: you can try everything, and nothing is really
 | keep my posts safe | [Back up](#back-up) · [Restore](#restore) · [Update](#update) · [Commands](#commands) |
 | know who can see what | [Security and privacy](#security-and-privacy) |
 | fix a problem | [When something goes wrong](GUIDE.md#when-something-goes-wrong), in the guide |
-| change the code | [For developers](#for-developers) |
+| help, or change the code | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 There are two more documents:
 
@@ -456,45 +456,15 @@ An older Tapal cannot open data from a newer one, so keep that backup until you 
 - **Your AI app has a key of its own,** which opens nothing else. **Settings** shows when it was last used, and you can replace it or turn it off at once. What the app reads goes to the company that runs it.
 - **On the internet, use HTTPS** and a long password. Without HTTPS, keep Tapal in your home network.
 
-**Found a security problem?** Please do not describe it in a public issue. Open an issue that only asks for a private way to report it.
+**Found a security problem?** Please report it privately, as [SECURITY.md](SECURITY.md) says.
 
 ## For developers
 
-### The code
+Tapal is Go, SQLite, and plain HTML, CSS and JavaScript, with no build step for the page. `go run .` starts it in practice mode, where you need no keys and no accounts.
 
-Go, SQLite, and plain HTML, CSS and JavaScript. No build step for the page, and everything ends up in one program.
+**[CONTRIBUTING.md](CONTRIBUTING.md)** has the map of the code, how a post travels through it, steps for common changes, and good places to start. What each platform's API allows is in [docs/api](docs/api).
 
-| Where | What is in it |
-|---|---|
-| `main.go`, `first.go` | Starting up, the first start, `.env`, commands |
-| `internal/post/` | What a post is, and what every platform has to offer (`Publisher`) |
-| `internal/store/` | The database: posts, ideas, accounts with their encrypted logins, files, upgrades, backup and restore |
-| `internal/media/` | What each platform accepts, converting pictures, reading videos, making LinkedIn carousels |
-| `internal/schedule/` | Getting posts ready, sending what is due, checking unclear answers, and the practice platform |
-| `internal/meta/`, `internal/linkedin/`, `internal/x/`, `internal/youtube/` | Connecting to a platform, and posting there. `meta` has everything from Meta, because it all works alike |
-| `internal/public/` | Handing files to platforms that fetch them. Nothing else in Tapal opens without a login |
-| `internal/alert/` | Sending alerts to ntfy, Discord, Slack or any web address |
-| `internal/folder/` | Reading ideas from folders |
-| `internal/web/` | The web server: login, every request from the page, and AI apps (`mcp.go`) |
-| `internal/web/static/` | The page. `js/` has one file for each part of it, and `index.html` loads them in order. `app/` has the icons, and the manifest that lets a phone install Tapal |
-| `internal/testkit/` | What the tests share: a pretend platform, a clock, test pictures |
-| `docs/api/` | What each platform's API allows, with sources |
-| `Dockerfile`, `docker-compose.yml` | Running Tapal in a container, such as on Dokploy |
-| `deploy/` | The service file for a server |
-| `release/`, `.github/workflows/` | Making the downloads, and the tests that GitHub runs on Windows, macOS and Linux |
-
-Tests sit next to the code: `posts.go` has `posts_test.go`.
-
-### Help and changes
-
-**Found a problem?** Open an issue with what you did, what happened, what you expected, and what `tapal version` prints. Leave out passwords and keys.
-
-**Changing the code?**
-
-1. Run it with `go run .` and open <http://localhost:8080>. It asks for a password the first time. Practice mode never posts anything.
-2. Read the part of [PLAN.md](PLAN.md) about what you are changing. It explains the reasons behind the rules.
-3. Add a test for new behaviour, then run `gofmt -l .`, `go vet ./...` and `go test ./...`. They should all pass, and `gofmt` should list nothing.
-4. If you change what the user sees, change [GUIDE.md](GUIDE.md) too. It is also the guide page inside Tapal.
+**No code needed:** many things still wait for [a try with a real account](docs/real-tests.md).
 
 ## License
 

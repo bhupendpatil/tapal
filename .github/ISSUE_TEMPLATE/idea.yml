@@ -1,0 +1,21 @@
+name: An idea
+description: Something that would make Tapal easier or more reliable
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is hard, slow or missing today?
+      description: What you are trying to get done helps more than a finished solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What could Tapal do?
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Do you want to build it?
+      options:
+        - label: Yes, or help with it

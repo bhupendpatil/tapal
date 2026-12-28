@@ -1,0 +1,44 @@
+name: Something does not work
+description: A post, a login, the page or the guide
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "**Never paste passwords, keys or tokens here.** Everyone can read this. For a security problem, see SECURITY.md instead."
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what happened, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Which platform?
+      options: [None or all, Facebook, Instagram, Threads, X, YouTube, LinkedIn profile, LinkedIn Page]
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Practice mode, or posting for real?
+      options: [Practice mode, Posting for real]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: What does "tapal version" print?
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where does Tapal run, and in which browser do you open it?
+      placeholder: Windows 11, Chrome
+  - type: textarea
+    id: log
+    attributes:
+      label: The last lines in Tapal's window or log
+      description: Read them first, and take out names, addresses and keys.
+      render: text
