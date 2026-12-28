@@ -154,10 +154,17 @@ const otherTab = () => [h('h3', {}, 'Saved texts'), h('p', {}, 'Hashtags, an add
   h('h3', {}, 'Does everything work?'), h('p', {}, 'Tests your keys and logins, and sends a test alert.'), pill('Check setup', checkSetup),
   !ACC.x.hand && xSection()];
 // An AI app of the user plans posts with a key of its own.
-const aiTab = () => [h('p', {}, aiOn ? '✓ An AI app can plan posts for you.' : 'Ask the AI app you already use to write and schedule your posts here. Tapal needs no AI of its own, and costs nothing extra.'),
-  h('p', {}, 'It can see your posts, write drafts, and schedule or stop them. It cannot delete anything, post right away, or reach your accounts.'),
-  h('div', { class: 'ask' }, aiOn ? [pill('Make a new key', () => sheet('Make a new key?', h('p', {}, 'The app you connected before stops working until it has the new key.'), pill('Make a new key', () => aiKey(true), 'primary'), cancel())), pill('Turn it off', () => aiKey(false))] : pill('Connect an AI app', () => aiKey(true)),
+const aiTab = () => [h('p', {}, ai.on ? `✓ An AI app can plan posts for you. ${ai.used ? `Last here: ${when(new Date(ai.used))}.` : 'It has not been here yet.'}` : 'Ask the AI app you already use to write and schedule your posts here. Tapal needs no AI of its own, and costs nothing extra.'),
+  h('p', {}, `It can see your posts${ai.drafts ? ' and write drafts. It cannot schedule' : ', write drafts, and schedule or stop them. It cannot delete'} anything, post right away, or reach your accounts.`),
+  ai.on && aiDrafts(),
+  h('div', { class: 'ask' }, ai.on ? [pill('Make a new key', () => sheet('Make a new key?', h('p', {}, 'The app you connected before stops working until it has the new key.'), pill('Make a new key', () => aiKey(true), 'primary'), cancel())), pill('Turn it off', () => aiKey(false))] : pill('Connect an AI app', () => aiKey(true)),
   h('a', { class: 'link', href: '/guide#planning-with-an-ai-app' }, 'How this works'))];
+function aiDrafts() {
+  const box = h('input', { type: 'checkbox', checked: ai.drafts, onchange: async () => {
+    try { apply((await api('POST', '/settings/ai/drafts', { only: box.checked })).state); show('settings'); toast(box.checked ? 'It only writes drafts now. You schedule them.' : 'It can schedule posts now.'); } catch (e) { box.checked = !box.checked; tell(e); }
+  } });
+  return h('div', { class: 'picks' }, h('label', { class: 'pick' }, box, h('span', {}, h('b', {}, 'Only drafts'), h('small', {}, 'You read and schedule each post yourself'))));
+}
 async function aiKey(on) {
   try {
     const { state, key, address } = await api('POST', '/settings/ai', { on });
@@ -173,7 +180,8 @@ async function aiKey(on) {
     sheet('Connect your AI app', h('p', {}, 'In the app, add an MCP server or a custom connector. Give it these two:'),
       row('Address', address), row('Key', key), row('Header, if it asks for one', `Authorization: Bearer ${key}`),
       h('p', {}, 'Tapal shows the key only now. Whoever has it can plan posts for you, so give it to nobody else.'),
-      address.startsWith('http://localhost') && h('p', {}, 'This Tapal is on your computer, so only apps that run on this computer can reach it.'), pill('Done', () => $('sheet').close(), 'primary'));
+      address.startsWith('http://localhost') && h('p', {}, 'This Tapal is on your computer, so only apps that run on this computer can reach it.'),
+      address.startsWith('http://') && !address.startsWith('http://localhost') && h('p', { class: 'why' }, 'This address has no https, so others on the way can read the key. Use it only in a network you trust.'), pill('Done', () => $('sheet').close(), 'primary'));
   } catch (e) { tell(e); }
 }
 const settingsPage = () => [h('form', { class: 'phone', method: 'post', action: '/logout' }, h('button', { type: 'button', class: 'pill theme', role: 'switch', 'aria-label': 'Dark mode', 'aria-checked': String(isDark()) }, h('span', {}, 'Light'), h('i'), h('span', {}, 'Dark')), h('a', { class: 'pill', href: '/guide' }, 'Guide'), h('button', { class: 'pill' }, 'Log out')), // the menu has no room for them on a phone

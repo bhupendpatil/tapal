@@ -67,6 +67,7 @@ type Web struct {
 	choice pageChoice
 
 	aiFiles map[string]time.Time // addresses that take one file from an AI app, and until when
+	aiHour  aiHour
 }
 
 type Account struct {
@@ -100,7 +101,14 @@ type State struct {
 	X        XCosts          `json:"x"`
 	Alerts   bool            `json:"alerts"` // there is an address to send to
 	Remind   Remind          `json:"remind"`
-	AI       bool            `json:"ai"` // an AI app has a key
+	AI       AI              `json:"ai"`
+}
+
+// AI is what the user's AI app may do.
+type AI struct {
+	On     bool  `json:"on"` // it has a key
+	Drafts bool  `json:"drafts"`
+	Used   int64 `json:"used"`
 }
 
 // Remind says which reminders are on.
@@ -179,6 +187,7 @@ func (w *Web) Handler() http.Handler {
 	mux.HandleFunc("POST /settings/x-by-hand", w.private(w.saveByHand))
 	mux.HandleFunc("POST /settings/reminder", w.private(w.saveReminder))
 	mux.HandleFunc("POST /settings/ai", w.private(w.saveAI))
+	mux.HandleFunc("POST /settings/ai/drafts", w.private(w.saveAIDrafts))
 	mux.HandleFunc("POST /mcp", w.forAI(w.mcp)) // these two have a key of their own
 	mux.HandleFunc("PUT /mcp/files/{key}", w.aiUpload)
 	mux.HandleFunc("POST /check", w.private(w.checkSetup))
@@ -293,11 +302,11 @@ func (w *Web) state() (*State, error) {
 		return nil, err
 	}
 	st.Remind = Remind{comments > 0, notes > 0}
-	ai, err := w.Store.AIKey()
+	ai, err := w.Store.AI()
 	if err != nil {
 		return nil, err
 	}
-	st.AI = ai != ""
+	st.AI = AI{ai.Hash != "", ai.Drafts, ai.Used}
 	st.Posts, err = w.Store.Posts()
 	return st, err
 }

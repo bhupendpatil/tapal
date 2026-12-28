@@ -186,7 +186,7 @@ You can ask an AI app that you already use to plan your posts, in your own words
 
 **What the app can do:** see your posts and how they did, write drafts, schedule posts, change or stop them, and add files.
 
-**What it cannot do:** delete posts, post right away, or reach your accounts, keys and settings. What it schedules goes out 10 minutes later at the earliest, so you can still stop it.
+**What it cannot do:** delete posts, post right away, or reach your accounts, keys and settings. What it schedules goes out 10 minutes later at the earliest, so you can still stop it. If you want to read everything first, switch on **Only drafts** in **Settings**: then it can neither schedule nor change what is scheduled.
 
 #### Connect the app
 
@@ -213,10 +213,12 @@ Some apps want this in a settings file instead:
 
 - **Where Tapal runs matters.** An app on the same computer reaches `http://localhost:8080/mcp`. An AI app on the web or on your phone reaches only a Tapal with its own `https://` address, such as one on a server.
 - **Pictures and videos:** apps that can run commands on your computer can add files by themselves. With others, let the app save a draft, and add the picture in Tapal. Instagram always needs one.
-- **YouTube:** the app writes the draft, and you press **Schedule**. YouTube wants you to see its terms first.
-- **Look before it goes out.** An AI can get facts, prices and dates wrong. Ask for drafts if you want to read everything first.
+- **YouTube:** the app writes the draft, and you press **Schedule**. YouTube wants you to see its terms first. After that, the app can only move or stop the video.
+- **Your own changes are safe.** If you changed a post after the app read it, the app has to read it again first.
+- **Look before it goes out.** An AI can get facts, prices and dates wrong. **Only drafts** makes sure that you read everything first.
 - **Your posts go to the AI app** when it reads them, so its own privacy rules count for them.
-- **Keep the key to yourself.** Whoever has it can plan posts for you. **Make a new key** or **Turn it off** in **Settings** stops the old one at once, and so does a new Tapal password.
+- **Keep the key to yourself.** Whoever has it can plan posts for you. **Make a new key** or **Turn it off** in **Settings** stops the old one at once, and so does a new Tapal password. **Settings** also shows when it was last used: if that was not you, make a new one.
+- **An app that runs wild is stopped:** it can save at most 200 times an hour, and send at most 3 GB of files.
 
 ### Importing from folders
 

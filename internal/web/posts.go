@@ -96,6 +96,9 @@ func (w *Web) check(p *post.Post, asDraft bool) error {
 	for _, part := range p.More {
 		files = append(files, part.Media...)
 	}
+	if len(files) > maxParts*20 {
+		return userError{"That is too many files for one post."}
+	}
 	if p.Options.Cover != 0 {
 		var kind string
 		if err := w.Store.DB.QueryRow(`SELECT coalesce((SELECT kind FROM media WHERE id = ?), '')`, p.Options.Cover).Scan(&kind); err != nil {

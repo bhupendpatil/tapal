@@ -119,14 +119,41 @@ func (s *Store) Reminders() (comments, notes int64, err error) {
 	return comments, notes, err
 }
 
-// AIKey is the hash of the key that the user's AI app has, or empty.
-func (s *Store) AIKey() (hash string, err error) {
-	err = s.DB.QueryRow(`SELECT coalesce((SELECT value FROM settings WHERE key = 'ai_key'), '')`).Scan(&hash)
-	return hash, err
+// AI is what the user's AI app may do.
+type AI struct {
+	Hash   string // of its key, or empty
+	Drafts bool   // it may only write drafts
+	Used   int64  // when the key was last used, to the minute, or 0
 }
 
+func (s *Store) AI() (ai AI, err error) {
+	err = s.DB.QueryRow(`SELECT coalesce((SELECT value FROM settings WHERE key = 'ai_key'), ''), EXISTS (SELECT 1 FROM settings WHERE key = 'ai_drafts'),
+		coalesce((SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'ai_used'), 0)`).Scan(&ai.Hash, &ai.Drafts, &ai.Used)
+	return ai, err
+}
+
+// SetAIKey also forgets when the old key was used.
 func (s *Store) SetAIKey(hash string) error {
-	_, err := s.DB.Exec(`INSERT INTO settings (key, value) VALUES ('ai_key', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, hash)
+	return s.tx(func(tx *sql.Tx) error {
+		if _, err := tx.Exec(`DELETE FROM settings WHERE key IN ('ai_key', 'ai_used')`); err != nil || hash == "" {
+			return err
+		}
+		_, err := tx.Exec(`INSERT INTO settings (key, value) VALUES ('ai_key', ?)`, hash)
+		return err
+	})
+}
+
+func (s *Store) SetAIDrafts(only bool) error {
+	do := `DELETE FROM settings WHERE key = 'ai_drafts'`
+	if only {
+		do = `INSERT OR IGNORE INTO settings (key, value) VALUES ('ai_drafts', '1')`
+	}
+	_, err := s.DB.Exec(do)
+	return err
+}
+
+func (s *Store) SetAIUsed(now time.Time) error {
+	_, err := s.DB.Exec(`INSERT INTO settings (key, value) VALUES ('ai_used', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, fmt.Sprint(now.UnixMilli()))
 	return err
 }
 

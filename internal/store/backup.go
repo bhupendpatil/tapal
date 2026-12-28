@@ -153,7 +153,7 @@ func Restore(dir, from string, now time.Time, keepSchedule bool) error {
 		_, err = store.DB.Exec(`UPDATE settings SET value = ? WHERE key IN ('remind_comments', 'remind_notes')`, fmt.Sprint(now.UnixMilli()))
 	}
 	if err == nil {
-		_, err = store.DB.Exec(`DELETE FROM sessions; DELETE FROM settings WHERE key = 'ai_key'`)
+		_, err = store.DB.Exec(`DELETE FROM sessions; DELETE FROM settings WHERE key IN ('ai_key', 'ai_used')`)
 	}
 	if err == nil {
 		_, err = store.DB.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`)
